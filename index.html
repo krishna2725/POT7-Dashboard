@@ -301,6 +301,42 @@ main{max-width:760px;margin:auto;padding:25px 17px 40px}.head{display:flex;align
 }
 </style>
 
+<style id="pot-section-longpress-follow-style">
+#potSectionBar .pot-section-tab[data-section-name]{touch-action:none!important;-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important;}
+#potSectionBar .pot-section-tab.pot-section-dragging{position:fixed!important;pointer-events:none!important;opacity:1!important;z-index:10070!important;background:transparent!important;}
+#potSectionBar .pot-section-placeholder{pointer-events:none!important;}
+</style>
+<style id="pot-section-hold-motion-animation">
+/* Animated hold feedback: an electric-blue sweep completes a ring before move mode. */
+#potSectionBar .pot-section-tab[data-section-name]{position:relative;isolation:isolate;overflow:visible;transition:transform .22s cubic-bezier(.2,.8,.2,1),color .18s ease,filter .18s ease;}
+#potSectionBar .pot-section-tab[data-section-name]::after{content:"";position:absolute;inset:-4px;border-radius:999px;padding:2px;background:conic-gradient(from 0deg,transparent 0deg,transparent 300deg,#4263ff 330deg,#65d7ff 360deg);opacity:0;pointer-events:none;z-index:-1;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;}
+#potSectionBar .pot-section-tab.pot-section-hold-ready{color:#fff!important;transform:translateY(-2px) scale(1.06);filter:drop-shadow(0 0 7px #4263ff88);}
+#potSectionBar .pot-section-tab.pot-section-hold-ready::after{opacity:1;animation:potSectionRingSweep .7s linear infinite;}
+#potSectionBar .pot-section-tab.pot-section-dragging{opacity:1!important;color:inherit!important;transform:translateY(-5px) scale(1.08);background:transparent!important;border-radius:999px;outline:2px solid #65d7ff;box-shadow:0 0 0 4px #4263ff44,0 12px 30px #315cff66;z-index:10;}
+#potSectionBar .pot-section-tab.pot-section-dragging::after{opacity:1;animation:potSectionRingSweep .8s linear infinite;}
+#potSectionBar .pot-section-tab.pot-section-drop-flash{animation:potSectionDropFlash .34s ease-out;}
+@keyframes potSectionRingSweep{to{transform:rotate(360deg)}}
+@keyframes potSectionDropFlash{0%{transform:scale(1.12);filter:brightness(1.8)}65%{transform:scale(.96)}100%{transform:scale(1);filter:brightness(1)}}
+@media(prefers-reduced-motion:reduce){#potSectionBar .pot-section-tab,#potSectionBar .pot-section-tab::after{animation:none!important;transition:none!important}}
+</style>
+
+<style id="pot-module-tap-to-move-animation">
+.grid > .tile:not(.add){position:relative;transition:transform .22s cubic-bezier(.2,.8,.2,1),box-shadow .22s ease,filter .22s ease}
+.grid > .tile.pot-module-move-selected{z-index:5;transform:translateY(-5px) scale(1.045);outline:2px solid #65d7ff;box-shadow:0 0 0 4px #4263ff44,0 12px 30px #315cff66;animation:potModuleMovePulse .85s ease-in-out infinite alternate}
+.grid > .tile.pot-module-move-selected::after{content:"";position:absolute;inset:-4px;border-radius:24px;padding:2px;background:conic-gradient(from 0deg,transparent 0deg,transparent 300deg,#4263ff 330deg,#65d7ff 360deg);pointer-events:none;z-index:4;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:potSectionRingSweep .8s linear infinite}
+.grid > .tile.pot-module-move-complete{animation:potSectionDropFlash .34s ease-out}
+@keyframes potModuleMovePulse{to{filter:brightness(1.18);transform:translateY(-7px) scale(1.055)}}
+@media(prefers-reduced-motion:reduce){.grid > .tile.pot-module-move-selected,.grid > .tile.pot-module-move-selected::after{animation:none!important}}
+</style>
+<style id="pot-module-hold-move-animation">
+.grid > .tile:not(.add){touch-action:none!important;-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important}
+.grid > .tile.pot-module-move-selected{z-index:5;transform:translateY(-5px) scale(1.045);outline:2px solid #65d7ff;box-shadow:0 0 0 4px #4263ff44,0 12px 30px #315cff66;animation:potModuleMovePulse .85s ease-in-out infinite alternate}
+.grid > .tile.pot-module-move-selected::after{content:"";position:absolute;inset:-4px;border-radius:24px;padding:2px;background:conic-gradient(from 0deg,transparent 0deg,transparent 300deg,#4263ff 330deg,#65d7ff 360deg);pointer-events:none;z-index:4;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:potSectionRingSweep .8s linear infinite}
+.grid > .tile.pot-module-moving{opacity:.94;outline:2px solid #65d7ff;box-shadow:0 0 0 5px #4263ff55,0 18px 42px #0009}
+.grid > .tile.pot-module-move-complete{animation:potSectionDropFlash .34s ease-out}
+@keyframes potModuleMovePulse{to{filter:brightness(1.18);transform:translateY(-7px) scale(1.055)}}
+@media(prefers-reduced-motion:reduce){.grid > .tile.pot-module-move-selected,.grid > .tile.pot-module-move-selected::after{animation:none!important}}
+</style>
 </head>
 <body>
 <main>
@@ -314,7 +350,7 @@ main{max-width:760px;margin:auto;padding:25px 17px 40px}.head{display:flex;align
 <svg aria-hidden="true" viewbox="0 0 24 24"><path d="M7.5 18.5h10a4 4 0 0 0 .4-8A6 6 0 0 0 6.4 9.3a4.6 4.6 0 0 0 1.1 9.2Z"></path><path d="M12 12v7m-3-3 3 3 3-3"></path></svg>
 <span>Cloud Sync</span>
 </button>
-<button aria-label="Add Module" class="header-add-module" onclick="choose('Add Module')" title="Add Module" type="button">
+<button aria-label="Add Module / Double tap to create section" class="header-add-module" onclick="potHeaderPlusTap(event)" title="Tap: Add Module · Double tap: Create Section" type="button">
 <svg aria-hidden="true" viewbox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></svg>
 </button>
 <button aria-label="Settings" class="header-settings" onclick="potOpenSettingsPlaceholder()" title="Settings" type="button">
@@ -1365,75 +1401,64 @@ function potApplyModuleOrder(){
  const byKey=new Map(tiles.map(t=>[potModuleKey(t),t]));
  order.forEach(k=>{const t=byKey.get(k);if(t)grid.insertBefore(t,add);});
 }
-let potDragState=null;
+let potModuleMoveSource=null,potModuleMoveArmedClick=false;
+function potSaveModuleOrder(){const grid=document.querySelector('.grid');if(!grid)return;const order=[...grid.querySelectorAll(':scope > .tile:not(.add)')].map(potModuleKey);try{localStorage.setItem('POT7_ModuleOrder',JSON.stringify(order));}catch(_){}}
+function potAnimateModuleOrder(grid,before){const after=[...grid.querySelectorAll(':scope > .tile:not(.add)')];after.forEach(el=>{const old=before.find(x=>x.el===el)?.rect;if(!old)return;const now=el.getBoundingClientRect(),dx=old.left-now.left,dy=old.top-now.top;if(dx||dy){el.style.transition='none';el.style.transform=`translate(${dx}px,${dy}px)`;requestAnimationFrame(()=>{el.style.transition='transform .34s cubic-bezier(.2,.8,.2,1)';el.style.transform='';});}});potSaveModuleOrder();}
 function setupModuleLongPress(tile){
- if(tile.dataset.longPressReady==="2")return;
- tile.dataset.longPressReady="2";
- let armTimer=null,optionTimer=null,dragReady=false,dragStarted=false,startX=0,startY=0,pointerId=null,moveHandler=null,upHandler=null,cancelHandler=null;
- const grid=document.querySelector(".grid");
- const clearTimers=()=>{if(armTimer){clearTimeout(armTimer);armTimer=null;}if(optionTimer){clearTimeout(optionTimer);optionTimer=null;}};
- const isAction=e=>!!(e.target.closest(".module-update-option,.builtin-delete-option,.user-module-delete-option,.module-rename-option,.module-photo-option,.module-photo-clear,.module-icon-option,.module-lock-option,.module-actions-plus"));
- const detachTracking=()=>{if(moveHandler)document.removeEventListener("pointermove",moveHandler,true);if(upHandler)document.removeEventListener("pointerup",upHandler,true);if(cancelHandler)document.removeEventListener("pointercancel",cancelHandler,true);moveHandler=upHandler=cancelHandler=null;};
- const finishDrag=()=>{
-   detachTracking();
-   if(!potDragState||potDragState.tile!==tile)return;
-   const {placeholder,originalStyle}=potDragState;
-   if(placeholder.parentNode){placeholder.parentNode.insertBefore(tile,placeholder);placeholder.remove();}
-   tile.classList.remove("pot-dragging");tile.setAttribute("style",originalStyle);potDragState=null;
-   const order=[...grid.querySelectorAll(".tile:not(.add)")].map(potModuleKey);
-   try{localStorage.setItem("POT7_ModuleOrder",JSON.stringify(order));}catch(_){}
-   dragReady=false;dragStarted=false;clearTimers();
+ if(tile.dataset.longPressReady==='5')return;tile.dataset.longPressReady='5';
+ let holdTimer=null,ready=false,moving=false,pointerId=null,startX=0,startY=0,lastX=0,lastY=0,offsetX=0,offsetY=0,placeholder=null,originalStyle='',sectionEdge='';
+ const grid=document.querySelector('.grid');
+ const ignored='.module-update-option,.builtin-delete-option,.user-module-delete-option,.module-rename-option,.module-photo-option,.module-photo-clear,.module-icon-option,.module-lock-option,.module-actions-plus,input,a,select,textarea';
+ const clearTimer=()=>{if(holdTimer){clearTimeout(holdTimer);holdTimer=null;}};
+ const cleanup=()=>{document.removeEventListener('pointermove',onMove,true);document.removeEventListener('pointerup',onUp,true);document.removeEventListener('pointercancel',onCancel,true);};
+ const finish=()=>{
+  clearTimer();cleanup();
+  if(moving){
+   // Drop directly onto the module under the finger. Swap the two DOM
+   // positions so the dragged module occupies that exact module's slot.
+   const hit=document.elementFromPoint(lastX,lastY);
+   const target=hit?.closest?.('.grid > .tile:not(.add)')||null;
+   if(target&&target!==tile&&target.parentNode===grid&&placeholder&&placeholder.parentNode===grid){
+    grid.insertBefore(tile,target);
+    grid.insertBefore(target,placeholder);
+   }else if(placeholder&&placeholder.parentNode===grid){
+    // If released on empty grid space, keep the module at its original slot.
+    placeholder.parentNode.insertBefore(tile,placeholder);
+   }
+   if(placeholder)placeholder.remove();
+   tile.classList.remove('pot-module-move-selected','pot-module-moving');tile.setAttribute('style',originalStyle);tile.style.touchAction='none';
+   potSaveModuleOrder();if(typeof window.potRefreshModuleSections==='function')window.potRefreshModuleSections();tile.classList.add('pot-module-move-complete');setTimeout(()=>tile.classList.remove('pot-module-move-complete'),380);
+   moving=false;ready=false;pointerId=null;placeholder=null;potModuleMoveSource=null;potModuleMoveArmedClick=false;return;
+  }
+  if(ready){tile.classList.remove('pot-module-move-selected');tile.classList.add('pot-actions-visible');}
+  ready=false;pointerId=null;
  };
- const startDrag=(ev)=>{
-   if(dragStarted||!dragReady)return;
-   dragStarted=true;clearTimers();detachTracking();
-   document.querySelectorAll(".pot-actions-visible").forEach(t=>t.classList.remove("pot-actions-visible"));
-   const rect=tile.getBoundingClientRect(),placeholder=document.createElement("div");
-   placeholder.className="pot-drag-placeholder";
-   placeholder.style.cssText=`width:${rect.width}px;height:${rect.height}px;min-height:${rect.height}px;border:2px dashed #b69aff;border-radius:${getComputedStyle(tile).borderRadius};background:#9b7aff18;box-sizing:border-box`;
-   tile.parentNode.insertBefore(placeholder,tile.nextSibling);
-   const originalStyle=tile.getAttribute("style")||"";
-   potDragState={tile,placeholder,originalStyle,offsetX:startX-rect.left,offsetY:startY-rect.top};
-   tile.classList.add("pot-dragging");
-   Object.assign(tile.style,{position:"fixed",left:rect.left+"px",top:rect.top+"px",width:rect.width+"px",height:rect.height+"px",zIndex:"99999",pointerEvents:"none",margin:"0",transform:"scale(1.035)"});
-   if(navigator.vibrate)navigator.vibrate(40);
-   moveHandler=move=>{
-     if(!potDragState||potDragState.tile!==tile||move.pointerId!==pointerId)return;
-     move.preventDefault();
-     tile.style.left=(move.clientX-potDragState.offsetX)+"px";tile.style.top=(move.clientY-potDragState.offsetY)+"px";
-     const under=document.elementFromPoint(move.clientX,move.clientY),target=under&&under.closest(".grid > .tile:not(.add)");
-     if(target&&target!==tile){const r=target.getBoundingClientRect();grid.insertBefore(placeholder,move.clientY>r.top+r.height/2?target.nextSibling:target);}
-     else if(under&&under.closest(".tile.add"))grid.insertBefore(placeholder,grid.querySelector(".tile.add"));
-   };
-   upHandler=up=>{if(up.pointerId===pointerId)finishDrag();};
-   cancelHandler=cancel=>{if(cancel.pointerId===pointerId)finishDrag();};
-   document.addEventListener("pointermove",moveHandler,{passive:false,capture:true});
-   document.addEventListener("pointerup",upHandler,true);
-   document.addEventListener("pointercancel",cancelHandler,true);
+ const onMove=e=>{
+  if(e.pointerId!==pointerId)return;lastX=e.clientX;lastY=e.clientY;
+  if(!ready){if(Math.abs(e.clientX-startX)+Math.abs(e.clientY-startY)>10)clearTimer();return;}
+  // A stationary long-press should reveal the module action menu on release.
+  // Only begin drag after the finger has clearly moved away from the hold point.
+  if(!moving && Math.hypot(e.clientX-startX,e.clientY-startY)<14)return;
+  e.preventDefault();
+  if(!moving){
+   moving=true;clearTimer();document.querySelectorAll('.pot-actions-visible,.pot-module-tools-open').forEach(el=>{if(el!==tile)el.classList.remove('pot-actions-visible','pot-module-tools-open');});
+   const rect=tile.getBoundingClientRect();offsetX=startX-rect.left;offsetY=startY-rect.top;originalStyle=tile.getAttribute('style')||'';
+   placeholder=document.createElement('div');placeholder.className='pot-drag-placeholder';placeholder.style.cssText=`width:${rect.width}px;height:${rect.height}px;min-height:${rect.height}px;visibility:hidden;pointer-events:none;flex:none;box-sizing:border-box`;
+   grid.insertBefore(placeholder,tile);
+   tile.classList.add('pot-module-moving');tile.style.position='fixed';tile.style.left=rect.left+'px';tile.style.top=rect.top+'px';tile.style.width=rect.width+'px';tile.style.height=rect.height+'px';tile.style.zIndex='10060';tile.style.pointerEvents='none';tile.style.margin='0';tile.style.transform='scale(1.045)';if(navigator.vibrate)navigator.vibrate(35);
+  }
+  tile.style.left=(e.clientX-offsetX)+'px';tile.style.top=(e.clientY-offsetY)+'px';
+  const edge=42;
+  if(e.clientX>innerWidth-edge){
+   if(sectionEdge!=='right'){sectionEdge='right';if(typeof window.potMoveModuleAcrossSection==='function')window.potMoveModuleAcrossSection(tile,1);}
+  }else if(e.clientX<edge){
+   if(sectionEdge!=='left'){sectionEdge='left';if(typeof window.potMoveModuleAcrossSection==='function')window.potMoveModuleAcrossSection(tile,-1);}
+  }else sectionEdge='';
+  if(e.clientY<edge)window.scrollBy(0,-14);else if(e.clientY>innerHeight-edge)window.scrollBy(0,14);
  };
- tile.addEventListener("pointerdown",e=>{
-   if(isAction(e)||e.target.closest("input,a,select,textarea"))return;
-   if(e.pointerType==="mouse"&&e.button!==0)return;
-   clearTimers();detachTracking();dragReady=false;dragStarted=false;startX=e.clientX;startY=e.clientY;pointerId=e.pointerId;
-   // Start drag eligibility at 0.35s. Actual movement after this point drags the tile.
-   armTimer=setTimeout(()=>{armTimer=null;dragReady=true;if(navigator.vibrate)navigator.vibrate(18);},350);
-   // If the finger is still stationary at 0.50s, show Delete/Update instead.
-   optionTimer=setTimeout(()=>{optionTimer=null;if(!dragStarted){if(typeof window.potCloseModuleActionMenus==="function")window.potCloseModuleActionMenus(tile);else document.querySelectorAll(".grid > .tile").forEach(other=>{other.classList.remove("pot-actions-visible","pot-module-tools-open");});tile.classList.add("pot-actions-visible");}},500);
-   moveHandler=move=>{
-     if(move.pointerId!==pointerId)return;
-     const dx=Math.abs(move.clientX-startX),dy=Math.abs(move.clientY-startY);
-     if(dx>9||dy>9){
-       if(dragReady){startDrag(move);}
-       else clearTimers();
-     }
-   };
-   upHandler=up=>{if(up.pointerId!==pointerId)return;if(!dragStarted){clearTimers();dragReady=false;}detachTracking();};
-   cancelHandler=cancel=>{if(cancel.pointerId!==pointerId)return;if(!dragStarted){clearTimers();dragReady=false;}detachTracking();};
-   document.addEventListener("pointermove",moveHandler,{passive:false,capture:true});
-   document.addEventListener("pointerup",upHandler,true);
-   document.addEventListener("pointercancel",cancelHandler,true);
- },{passive:true});
- tile.addEventListener("contextmenu",e=>e.preventDefault());
+ const onUp=e=>{if(e.pointerId===pointerId){lastX=e.clientX;lastY=e.clientY;finish();}};const onCancel=e=>{if(e.pointerId===pointerId)finish();};
+ tile.addEventListener('pointerdown',e=>{if(e.target.closest(ignored))return;if(e.pointerType==='mouse'&&e.button!==0)return;clearTimer();ready=false;moving=false;pointerId=e.pointerId;startX=lastX=e.clientX;startY=lastY=e.clientY;swipeScrolling=false;sectionEdge='';tile.classList.remove('pot-actions-visible','pot-module-tools-open');holdTimer=setTimeout(()=>{holdTimer=null;ready=true;tile.classList.add('pot-module-move-selected');if(navigator.vibrate)navigator.vibrate(18);},520);document.addEventListener('pointermove',onMove,{passive:false,capture:true});document.addEventListener('pointerup',onUp,true);document.addEventListener('pointercancel',onCancel,true);},{passive:true});
+ tile.addEventListener('contextmenu',e=>e.preventDefault());
 }
 const POT_BUILTIN_RENAME_KEY="POT7_BuiltInModuleNames";
 function getBuiltinModuleNames(){try{return JSON.parse(localStorage.getItem(POT_BUILTIN_RENAME_KEY)||"{}");}catch(_){return {};}}
@@ -4121,7 +4146,7 @@ window.potSettingsAuthCreate=async()=>{
 }
 </style>
 <style id="pot-whatsapp-sections-style">
-#potSectionBar{display:flex;align-items:center;gap:8px;overflow-x:auto;overflow-y:hidden;white-space:nowrap;padding:4px 2px 12px;margin:0 0 4px;scrollbar-width:none;touch-action:pan-x;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;min-width:0;max-width:100%}
+#potSectionBar{display:flex;align-items:center;gap:8px;overflow-x:auto;overflow-y:hidden;white-space:nowrap;padding:4px 2px 12px;margin:0 0 4px;scrollbar-width:none;touch-action:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;min-width:0;max-width:100%}
 #potSectionBar::-webkit-scrollbar{display:none}
 #potSectionBar .pot-section-tab{flex:0 0 auto;border:0;border-bottom:2px solid transparent;background:transparent;color:#aaa2bd;padding:9px 12px 8px;font:700 12px system-ui;cursor:pointer}
 #potSectionBar .pot-section-tab.active{color:#d8c6ff;border-bottom-color:#b69aff}
@@ -4137,13 +4162,20 @@ window.potSettingsAuthCreate=async()=>{
  const KEY='POT7_ModuleSections_v1',ASSIGN='POT7_ModuleSectionAssignments_v1';
  const bar=document.getElementById('potSectionBar'),grid=document.querySelector('main .grid');
  if(!bar||!grid||bar.dataset.ready==='1')return;bar.dataset.ready='1';
+ // Prevent Android Chrome's native horizontal viewport pan from dragging the
+ // page/wallpaper during a section swipe. Keep horizontal pan only on the tab strip.
+ if(!document.getElementById('pot-section-swipe-stability')){
+  const stable=document.createElement('style');stable.id='pot-section-swipe-stability';
+  stable.textContent='html,body{overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior-x:none!important}body{touch-action:pan-y!important}main,.grid,.grid>.tile:not(.add){touch-action:pan-y!important;overscroll-behavior-y:auto!important}#potSectionBar{touch-action:pan-x!important;overscroll-behavior-x:contain!important;-webkit-overflow-scrolling:touch}#potSectionBar .pot-section-tab{touch-action:pan-x!important}';
+  document.head.append(stable);
+ }
  const read=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))??f}catch(_){return f}};
  let sections=read(KEY,['CHATS','UPDATE','COMMUNITY','CALL']);
  if(!Array.isArray(sections)||!sections.length)sections=['CHATS','UPDATE','COMMUNITY','CALL'];
  sections=sections.map(name=>String(name).toLocaleUpperCase());
  let assignments=read(ASSIGN,{});
  Object.keys(assignments).forEach(k=>{assignments[k]=String(assignments[k]||'CHATS').toLocaleUpperCase()});
- let active='__all',manage=false;
+ let active='__all',manage=false,lastSectionTapName='',lastSectionTapAt=0;
  const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(sections));localStorage.setItem(ASSIGN,JSON.stringify(assignments))}catch(e){console.warn('Section settings could not be saved',e)}};
  save();
  const keyFor=tile=>{try{return typeof potModuleKey==='function'?potModuleKey(tile):(tile.dataset.moduleId?'user:'+tile.dataset.moduleId:(tile.querySelector('strong')?.textContent||''))}catch(_){return tile.querySelector('strong')?.textContent||''}};
@@ -4153,121 +4185,155 @@ window.potSettingsAuthCreate=async()=>{
   const all=document.createElement('button');all.type='button';all.className='pot-section-tab'+(active==='__all'?' active':'');all.textContent='All';all.setAttribute('aria-pressed',String(active==='__all'));all.addEventListener('click',()=>{active='__all';apply();drawTabs()});bar.append(all);
   sections.forEach(name=>{
    const b=document.createElement('button');b.type='button';b.className='pot-section-tab'+(active===name?' active':'');b.textContent=name;b.setAttribute('aria-pressed',String(active===name));
-   let holdTimer=null,holdReady=false,dragging=false,dragged=false,suppressClick=false,startX=0,startY=0,pointerId=null;
-   b.dataset.sectionName=name;
-   b.style.touchAction='pan-x';
-   b.style.userSelect='none';
-   const clearHoldTimer=()=>{if(holdTimer!==null){clearTimeout(holdTimer);holdTimer=null}};
-   const moveSection=(x,y)=>{
-    if(!holdReady||pointerId===null)return;
-    if(Math.abs(x-startX)+Math.abs(y-startY)<8)return;
-    dragging=true;dragged=true;
-    b.classList.add('pot-section-dragging');
-    const stripRect=bar.getBoundingClientRect();
-    if(x<stripRect.left+42)bar.scrollLeft-=18;
-    else if(x>stripRect.right-42)bar.scrollLeft+=18;
-    const under=document.elementFromPoint(x,y);
-    const target=under&&under.closest('#potSectionBar .pot-section-tab[data-section-name]');
-    if(target&&target!==b){
-     const rect=target.getBoundingClientRect();
-     if(x<rect.left+rect.width/2)bar.insertBefore(b,target);
-     else bar.insertBefore(b,target.nextSibling);
-    }
-   };
-   const finishSection=(cancelled=false)=>{
-    clearHoldTimer();
-    if(pointerId===null)return;
-    if(dragged){
-     suppressClick=true;
-     const ordered=[...bar.querySelectorAll('.pot-section-tab[data-section-name]')].map(tab=>tab.dataset.sectionName);
-     if(ordered.length===sections.length){sections=ordered;save()}
-     b.classList.remove('pot-section-dragging','pot-section-hold-ready');
-     holdReady=false;dragged=false;dragging=false;pointerId=null;
-     drawTabs();apply();
-    }else if(holdReady&&!cancelled){
-     suppressClick=true;holdReady=false;pointerId=null;
-     const next=prompt('Rename section:',name);
-     if(next&&next.trim()){
-      const clean=next.trim().slice(0,24).toLocaleUpperCase();
-      if(sections.some(x=>x!==name&&x.toLowerCase()===clean.toLowerCase()))alert('This section already exists.');
-      else{sections=sections.map(x=>x===name?clean:x);Object.keys(assignments).forEach(k=>{if(assignments[k]===name)assignments[k]=clean});if(active===name)active=clean;save();drawTabs();apply()}
+   let holdTimer=null,holdReady=false,moving=false,suppressClick=false,swipeScrolling=false,pointerId=null,startX=0,startY=0,lastX=0,lastY=0,offsetX=0,offsetY=0,placeholder=null,originalStyle='';
+   b.dataset.sectionName=name;b.style.touchAction='none';b.style.userSelect='none';b.style.webkitUserSelect='none';b.draggable=false;
+   const clearHold=()=>{if(holdTimer){clearTimeout(holdTimer);holdTimer=null;}};
+   const cleanup=()=>{clearHold();document.removeEventListener('pointermove',onMove,true);document.removeEventListener('pointerup',onUp,true);document.removeEventListener('pointercancel',onCancel,true);};
+   const finish=()=>{
+    cleanup();
+    if(moving){
+     const hit=document.elementFromPoint(lastX,lastY);
+     const target=hit?.closest?.('#potSectionBar .pot-section-tab[data-section-name]')||null;
+     if(target&&target!==b&&target.parentNode===bar&&placeholder&&placeholder.parentNode===bar){
+      // Swap only with the section tab directly underneath the finger.
+      bar.insertBefore(b,target);
+      bar.insertBefore(target,placeholder);
+     }else if(placeholder&&placeholder.parentNode===bar){
+      placeholder.parentNode.insertBefore(b,placeholder);
      }
-    }else{holdReady=false;pointerId=null;b.classList.remove('pot-section-hold-ready')}
+     if(placeholder)placeholder.remove();
+     b.classList.remove('pot-section-dragging','pot-section-hold-ready');b.setAttribute('style',originalStyle);b.style.touchAction='none';b.style.userSelect='none';b.style.webkitUserSelect='none';
+     const from=sections.indexOf(name),ordered=[...bar.querySelectorAll('.pot-section-tab[data-section-name]')].map(x=>x.dataset.sectionName);
+     if(from>=0&&ordered.length===sections.length){sections=ordered;save();}
+     b.classList.add('pot-section-drop-flash');setTimeout(()=>b.classList.remove('pot-section-drop-flash'),380);
+    }else if(holdReady){b.classList.remove('pot-section-hold-ready');}
+    moving=false;holdReady=false;pointerId=null;placeholder=null;swipeScrolling=false;
    };
-   let touchStartAt=0,touchX=0,touchY=0,touchReady=false,touchDragged=false,touchTimer=null,touchSuppressClick=false;
-   const clearTouchTimer=()=>{if(touchTimer!==null){clearTimeout(touchTimer);touchTimer=null}};
-   const reorderAt=(x,y)=>{
-    const stripRect=bar.getBoundingClientRect();
-    if(x<stripRect.left+36)bar.scrollLeft=Math.max(0,bar.scrollLeft-22);
-    else if(x>stripRect.right-36)bar.scrollLeft+=22;
-    const under=document.elementFromPoint(x,y);
-    const target=under&&under.closest('#potSectionBar .pot-section-tab[data-section-name]');
-    if(target&&target!==b){
-     const rect=target.getBoundingClientRect();
-     if(x<rect.left+rect.width/2)bar.insertBefore(b,target);
-     else bar.insertBefore(b,target.nextSibling);
+   const onMove=e=>{
+    if(e.pointerId!==pointerId)return;
+    const dx=e.clientX-lastX,dy=e.clientY-lastY;
+    if(!holdReady){
+     if(!swipeScrolling&&Math.abs(e.clientX-startX)>10&&Math.abs(e.clientX-startX)>Math.abs(e.clientY-startY)*1.15){swipeScrolling=true;suppressClick=true;clearHold();}
+     if(swipeScrolling){e.preventDefault();bar.scrollLeft-=dx;lastX=e.clientX;lastY=e.clientY;return;}
+     if(Math.abs(e.clientX-startX)+Math.abs(e.clientY-startY)>10)clearHold();
+     lastX=e.clientX;lastY=e.clientY;return;
     }
+    e.preventDefault();
+    if(!moving){moving=true;clearHold();const r=b.getBoundingClientRect();offsetX=startX-r.left;offsetY=startY-r.top;originalStyle=b.getAttribute('style')||'';
+     placeholder=document.createElement('span');placeholder.className='pot-section-placeholder';placeholder.style.cssText=`display:inline-block;flex:0 0 ${r.width}px;width:${r.width}px;height:${r.height}px;border:2px dashed #72d9ff;border-radius:10px;background:transparent;box-sizing:border-box;vertical-align:middle`;
+     bar.insertBefore(placeholder,b.nextSibling);b.classList.add('pot-section-dragging');b.style.position='fixed';b.style.left=r.left+'px';b.style.top=r.top+'px';b.style.width=r.width+'px';b.style.height=r.height+'px';b.style.zIndex='10070';b.style.pointerEvents='none';b.style.margin='0';b.style.boxSizing='border-box';if(navigator.vibrate)navigator.vibrate(35);
+    }
+    b.style.left=(e.clientX-offsetX)+'px';b.style.top=(e.clientY-offsetY)+'px';
+    const edge=42;if(e.clientX<edge)bar.scrollLeft-=16;else if(e.clientX>innerWidth-edge)bar.scrollLeft+=16;
    };
-   b.addEventListener('touchstart',event=>{
-    if(!event.touches||event.touches.length!==1)return;
-    const t=event.touches[0];touchStartAt=Date.now();touchX=t.clientX;touchY=t.clientY;
-    touchReady=false;touchDragged=false;touchSuppressClick=false;clearTouchTimer();
-    touchTimer=setTimeout(()=>{touchTimer=null;touchReady=true;b.classList.add('pot-section-hold-ready')},500);
+   const onUp=e=>{if(e.pointerId===pointerId)finish();};const onCancel=e=>{if(e.pointerId===pointerId)finish();};
+   b.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;clearHold();holdReady=false;moving=false;pointerId=e.pointerId;startX=lastX=e.clientX;startY=lastY=e.clientY;
+    holdTimer=setTimeout(()=>{holdTimer=null;holdReady=true;suppressClick=true;b.classList.add('pot-section-hold-ready');if(navigator.vibrate)navigator.vibrate(25);},500);
+    document.addEventListener('pointermove',onMove,{passive:false,capture:true});document.addEventListener('pointerup',onUp,true);document.addEventListener('pointercancel',onCancel,true);
    },{passive:true});
-   bar.addEventListener('touchmove',event=>{
-    if(!touchStartAt||!event.touches||event.touches.length!==1)return;
-    const t=event.touches[0];
-    if(!touchReady)return;
-    event.preventDefault();
-    if(Math.abs(t.clientX-touchX)+Math.abs(t.clientY-touchY)>7){
-     touchDragged=true;b.classList.add('pot-section-dragging');reorderAt(t.clientX,t.clientY);
+   b.addEventListener('contextmenu',e=>e.preventDefault());
+   b.addEventListener('click',event=>{
+    if(suppressClick||holdReady||moving){suppressClick=false;event.preventDefault();event.stopPropagation();return;}
+    const now=Date.now();
+    if(lastSectionTapName===name&&now-lastSectionTapAt<420){
+     lastSectionTapName='';lastSectionTapAt=0;event.preventDefault();event.stopPropagation();
+     const proposed=prompt('Rename section:',name);
+     if(proposed===null)return;
+     const clean=proposed.trim().slice(0,24).toLocaleUpperCase();
+     if(!clean){alert('Section name cannot be empty.');return;}
+     if(clean!==name&&sections.some(x=>x.toLocaleLowerCase()===clean.toLocaleLowerCase())){alert('This section already exists.');return;}
+     sections=sections.map(x=>x===name?clean:x);
+     Object.keys(assignments).forEach(k=>{if(assignments[k]===name)assignments[k]=clean;});
+     if(active===name)active=clean;
+     save();drawTabs();apply();return;
     }
-   },{passive:false});
-   const finishTouch=(cancelled=false)=>{
-    clearTouchTimer();
-    if(!touchStartAt)return;
-    if(touchDragged){
-     touchSuppressClick=true;
-     const ordered=[...bar.querySelectorAll('.pot-section-tab[data-section-name]')].map(tab=>tab.dataset.sectionName);
-     if(ordered.length===sections.length){sections=ordered;save()}
-     b.classList.remove('pot-section-dragging','pot-section-hold-ready');
-     drawTabs();apply();
-    }else if(touchReady&&!cancelled){
-     touchSuppressClick=true;
-     const next=prompt('Rename section:',name);
-     if(next&&next.trim()){
-      const clean=next.trim().slice(0,24).toLocaleUpperCase();
-      if(sections.some(x=>x!==name&&x.toLowerCase()===clean.toLowerCase()))alert('This section already exists.');
-      else{sections=sections.map(x=>x===name?clean:x);Object.keys(assignments).forEach(k=>{if(assignments[k]===name)assignments[k]=clean});if(active===name)active=clean;save();drawTabs();apply()}
-     }
-    }
-    touchStartAt=0;touchReady=false;touchDragged=false;
-   };
-   b.addEventListener('touchend',()=>finishTouch(false),{passive:true});
-   b.addEventListener('touchcancel',()=>finishTouch(true),{passive:true});
-   // Desktop mouse: hold for 500ms, then drag to reorder.
-   let mouseTimer=null,mouseReady=false,mouseDrag=false,mouseStartX=0;
-   b.addEventListener('mousedown',event=>{
-    if(event.button!==0)return;mouseReady=false;mouseDrag=false;mouseStartX=event.clientX;
-    mouseTimer=setTimeout(()=>{mouseReady=true;b.classList.add('pot-section-hold-ready')},500);
+    lastSectionTapName=name;lastSectionTapAt=now;
+    active=name;apply();drawTabs();
+    requestAnimationFrame(()=>{const selected=[...bar.querySelectorAll('.pot-section-tab')].find(tab=>tab.dataset.sectionName===name);if(selected)selected.scrollIntoView({block:'nearest',inline:'nearest',behavior:'smooth'});});
    });
-   b.addEventListener('mousemove',event=>{
-    if(!mouseReady||!(event.buttons&1))return;
-    if(Math.abs(event.clientX-mouseStartX)>6){mouseDrag=true;b.classList.add('pot-section-dragging');reorderAt(event.clientX,event.clientY)}
-   });
-   b.addEventListener('mouseup',()=>{
-    if(mouseTimer){clearTimeout(mouseTimer);mouseTimer=null}
-    if(mouseDrag){const ordered=[...bar.querySelectorAll('.pot-section-tab[data-section-name]')].map(tab=>tab.dataset.sectionName);if(ordered.length===sections.length){sections=ordered;save()}drawTabs();apply();touchSuppressClick=true}
-    else if(mouseReady){touchSuppressClick=true;const next=prompt('Rename section:',name);if(next&&next.trim()){const clean=next.trim().slice(0,24).toLocaleUpperCase();if(!sections.some(x=>x!==name&&x.toLowerCase()===clean.toLowerCase())){sections=sections.map(x=>x===name?clean:x);Object.keys(assignments).forEach(k=>{if(assignments[k]===name)assignments[k]=clean});if(active===name)active=clean;save();drawTabs();apply()}}}
-    mouseReady=false;mouseDrag=false;b.classList.remove('pot-section-hold-ready','pot-section-dragging');
-   });
-   b.addEventListener('click',event=>{if(touchSuppressClick||mouseReady||mouseDrag){touchSuppressClick=false;event.preventDefault();event.stopPropagation();return}active=name;apply();drawTabs();requestAnimationFrame(()=>{const selected=[...bar.querySelectorAll('.pot-section-tab')].find(tab=>tab.dataset.sectionName===name);if(selected)selected.scrollIntoView({block:'nearest',inline:'nearest',behavior:'smooth'})})});
    bar.append(b);
   });
-  const plusBtn=document.createElement('button');plusBtn.type='button';plusBtn.className='pot-section-manage';plusBtn.textContent='+';plusBtn.setAttribute('aria-label','Add section');plusBtn.title='Add section';plusBtn.addEventListener('click',()=>{const name=prompt('New section name:');if(!name||!name.trim())return;const clean=name.trim().slice(0,24).toLocaleUpperCase();if(sections.some(x=>x.toLowerCase()===clean.toLowerCase()))return alert('This section already exists.');sections.push(clean);active=clean;save();drawTabs();apply()});bar.append(plusBtn);
-  const moveBtn=document.createElement('button');moveBtn.type='button';moveBtn.className='pot-section-manage';moveBtn.textContent=manage?'Done':'Move Modules';moveBtn.addEventListener('click',()=>{manage=!manage;grid.classList.toggle('pot-section-manage-mode',manage);moveBtn.textContent=manage?'Done':'Move Modules';tiles().forEach(addMoveControl)});bar.append(moveBtn);
-  const manageBtn=document.createElement('button');manageBtn.type='button';manageBtn.className='pot-section-manage';manageBtn.textContent='Sections ⚙';manageBtn.addEventListener('click',manageSections);bar.append(manageBtn);
+  // Keep the currently active tab visible in the horizontal section strip.
+  requestAnimationFrame(()=>{
+   const selected=active==='__all'?bar.querySelector('.pot-section-tab'):bar.querySelector('.pot-section-tab[data-section-name="'+CSS.escape(active)+'"]');
+   if(!selected)return;
+   const br=bar.getBoundingClientRect(),sr=selected.getBoundingClientRect();
+   if(sr.left<br.left)bar.scrollTo({left:bar.scrollLeft-(br.left-sr.left)-8,behavior:'smooth'});
+   else if(sr.right>br.right)bar.scrollTo({left:bar.scrollLeft+(sr.right-br.right)+8,behavior:'smooth'});
+  });
+  // Section action buttons intentionally removed; section tabs remain touch-reorderable.
  }
+ // WhatsApp-like section transition: the outgoing section slides away
+ // while the incoming section enters from the opposite side.
+ let sectionTransitionBusy=false;
+ const switchSectionAnimated=(next,direction)=>{
+  if(!next||next===active||sectionTransitionBusy)return;
+  const rect=grid.getBoundingClientRect();
+  const snapshot=grid.cloneNode(true);
+  snapshot.removeAttribute('id');
+  snapshot.setAttribute('aria-hidden','true');
+  snapshot.style.cssText+=';position:fixed!important;left:'+rect.left+'px!important;top:'+rect.top+'px!important;width:'+rect.width+'px!important;height:'+rect.height+'px!important;margin:0!important;z-index:119990!important;pointer-events:none!important;overflow:hidden!important;will-change:auto!important;background:transparent!important;background-image:none!important;';
+  snapshot.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));
+  // Keep the dashboard wallpaper/background fixed: animate only module tiles,
+  // never the grid or its background layer.
+  snapshot.style.background='transparent';
+  snapshot.style.backgroundImage='none';
+  document.body.append(snapshot);
+  const outgoingTiles=[...snapshot.children].filter(el=>el.matches('.tile:not(.add)')&&!el.classList.contains('pot-section-hidden'));
+  active=next;apply();drawTabs();sectionTransitionBusy=true;
+  const distance=Math.max(90,Math.min(rect.width*.32,190));
+  const incomingFrom=direction>0?distance:-distance;
+  const outgoingTo=direction>0?-distance:distance;
+  const duration=270,easing='cubic-bezier(.22,.75,.25,1)';
+  const animations=[];
+  outgoingTiles.forEach(tile=>animations.push(tile.animate([
+   {transform:'translate3d(0,0,0)',opacity:1},
+   {transform:'translate3d('+outgoingTo+'px,0,0)',opacity:.08}
+  ],{duration,easing})));
+  const incomingTiles=[...grid.children].filter(el=>el.matches('.tile:not(.add)')&&!el.classList.contains('pot-section-hidden'));
+  incomingTiles.forEach(tile=>animations.push(tile.animate([
+   {transform:'translate3d('+incomingFrom+'px,0,0)',opacity:.25},
+   {transform:'translate3d(0,0,0)',opacity:1}
+  ],{duration,easing})));
+  Promise.allSettled(animations.map(a=>a.finished)).then(()=>{
+   snapshot.remove();sectionTransitionBusy=false;
+  });
+  requestAnimationFrame(()=>{
+   const selected=[...bar.querySelectorAll('.pot-section-tab[data-section-name]')].find(tab=>tab.dataset.sectionName===active);
+   if(selected)selected.scrollIntoView({block:'nearest',inline:'nearest',behavior:'smooth'});
+  });
+ };
+ // WhatsApp-style navigation: a horizontal swipe anywhere on the page
+ // switches to the adjacent section, wrapping at either end.
+ let pageSwipeStart=null;
+ document.addEventListener('touchstart',e=>{
+  if(!e.touches||e.touches.length!==1){pageSwipeStart=null;return;}
+  const t=e.touches[0],fromSectionBar=!!e.target.closest?.('#potSectionBar');
+  // Section-name strip is reserved for horizontally revealing section names.
+  // WhatsApp-style page navigation applies everywhere outside that strip.
+  pageSwipeStart={x:t.clientX,y:t.clientY,time:Date.now(),fromSectionBar};
+ },{passive:true,capture:true});
+ document.addEventListener('touchend',e=>{
+  if(!pageSwipeStart||!e.changedTouches||!e.changedTouches.length){pageSwipeStart=null;return;}
+  const start=pageSwipeStart;pageSwipeStart=null;
+  if(start.fromSectionBar)return;
+  const t=e.changedTouches[0],dx=t.clientX-start.x,dy=t.clientY-start.y,elapsed=Date.now()-start.time;
+  if(elapsed>900||Math.abs(dx)<65||Math.abs(dx)<Math.abs(dy)*1.25)return;
+  // Include the virtual All view in the same circular swipe order.
+  // Left swipe: All -> first section -> ... -> last -> All.
+  // Right swipe: All <- first section <- ... <- last <- All.
+  if(!sections.length)return;
+  const swipeOrder=['__all',...sections];
+  const current=Math.max(0,swipeOrder.indexOf(active));
+  const next=(current+(dx<0?1:-1)+swipeOrder.length)%swipeOrder.length;
+  const nextSection=swipeOrder[next];
+  if(nextSection==='__all'){
+   if(active==='__all')return;
+   active='__all';apply();drawTabs();
+   return;
+  }
+  switchSectionAnimated(nextSection,dx<0?1:-1);
+ },{passive:true,capture:true});
  function addMoveControl(tile){
   if(tile.querySelector('.pot-section-move'))return;
   const sel=document.createElement('select');sel.className='pot-section-move';sel.setAttribute('aria-label','Move module to section');
@@ -4281,7 +4347,7 @@ window.potSettingsAuthCreate=async()=>{
  function apply(){
   tiles().forEach(tile=>{
    const assigned=assignments[keyFor(tile)]||'CHATS';
-   tile.classList.toggle('pot-section-hidden',active!=='__all'&&assigned!==active);
+   if(!tile.classList.contains('pot-module-moving'))tile.classList.toggle('pot-section-hidden',active!=='__all'&&assigned!==active);
    if(manage)addMoveControl(tile);
   });
  }
@@ -4342,6 +4408,57 @@ window.potSettingsAuthCreate=async()=>{
   };
   requestAnimationFrame(()=>requestAnimationFrame(restoreView));
  }
+ // While a module is held, reaching the right/left screen edge moves it
+ // into the next/previous section and switches the visible section in place.
+ window.potMoveModuleAcrossSection=(tile,direction)=>{
+  if(!tile||!tile.classList.contains('pot-module-moving'))return false;
+  const current=assignments[keyFor(tile)]||sections[0]||'CHATS';
+  const index=sections.indexOf(current);
+  if(index<0)return false;
+  const nextIndex=index+(direction>0?1:-1);
+  if(nextIndex<0||nextIndex>=sections.length)return false;
+  const next=sections[nextIndex];
+  assignments[keyFor(tile)]=next;
+  active=next;
+  save();drawTabs();apply();
+  return true;
+ };
+ // Header + icon: single tap opens Add Module; double tap opens Create Section.
+ let headerPlusTapTimer=null,headerPlusLastTap=0;
+ window.potHeaderPlusTap=(event)=>{
+  if(event){event.preventDefault();event.stopPropagation();}
+  const now=Date.now();
+  if(headerPlusTapTimer&&now-headerPlusLastTap<360){
+   clearTimeout(headerPlusTapTimer);headerPlusTapTimer=null;headerPlusLastTap=0;
+   window.potOpenCreateSectionPopup();return;
+  }
+  headerPlusLastTap=now;
+  headerPlusTapTimer=setTimeout(()=>{
+   headerPlusTapTimer=null;headerPlusLastTap=0;
+   if(typeof window.choose==='function')window.choose('Add Module');
+  },360);
+ };
+ window.potOpenCreateSectionPopup=()=>{
+  if(document.getElementById('potCreateSectionOverlay'))return;
+  const overlay=document.createElement('div');overlay.id='potCreateSectionOverlay';
+  overlay.style.cssText='position:fixed;inset:0;z-index:120000;background:rgba(4,4,12,.76);backdrop-filter:blur(9px);display:grid;place-items:center;padding:20px';
+  const panel=document.createElement('div');panel.style.cssText='width:min(100%,380px);padding:20px;border:1px solid #a78bfa77;border-radius:18px;background:linear-gradient(145deg,#29213c,#11111d);box-shadow:0 22px 70px #000b;color:#f7f5ff;font-family:inherit';
+  panel.innerHTML='<div style="font-size:17px;font-weight:800;margin-bottom:15px">CREATE SECTION</div><label for="potCreateSectionName" style="display:block;font-size:12px;color:#cfc4e8;margin-bottom:7px">SECTION NAME</label><input id="potCreateSectionName" maxlength="24" autocomplete="off" placeholder="Enter section name" style="width:100%;box-sizing:border-box;padding:13px;border:1px solid #ffffff35;border-radius:11px;background:#090912;color:#fff;font:inherit;outline:none"><div id="potCreateSectionError" style="min-height:18px;margin-top:6px;color:#ff9baf;font-size:11px"></div><div style="display:flex;gap:9px;margin-top:10px"><button type="button" data-cancel style="flex:1;padding:11px;border:1px solid #ffffff35;border-radius:10px;background:#ffffff0c;color:#eee">CANCEL</button><button type="button" data-create style="flex:1;padding:11px;border:0;border-radius:10px;background:linear-gradient(135deg,#8e69e8,#6041bc);color:#fff;font-weight:800">CREATE</button></div>';
+  overlay.append(panel);document.body.append(overlay);
+  const input=panel.querySelector('#potCreateSectionName'),error=panel.querySelector('#potCreateSectionError');
+  const close=()=>overlay.remove();
+  panel.querySelector('[data-cancel]').addEventListener('click',close);
+  overlay.addEventListener('click',e=>{if(e.target===overlay)close();});
+  const create=()=>{
+   const clean=String(input.value||'').trim().slice(0,24).toLocaleUpperCase();
+   if(!clean){error.textContent='Please enter a section name.';input.focus();return;}
+   if(sections.some(x=>x.toLocaleLowerCase()===clean.toLocaleLowerCase())){error.textContent='This section already exists.';input.focus();return;}
+   sections.push(clean);active=clean;save();drawTabs();apply();close();
+  };
+  panel.querySelector('[data-create]').addEventListener('click',create);
+  input.addEventListener('keydown',e=>{if(e.key==='Enter')create();if(e.key==='Escape')close();});
+  setTimeout(()=>input.focus(),40);
+ };
  // expose a small API for existing module search and future module actions
  window.potAssignModuleToSection=(moduleId,section)=>{const name=String(section||sections[0]||"CHATS").toLocaleUpperCase();if(!sections.includes(name))return;assignments["user:"+moduleId]=name;save();apply()};
  window.potEnsureModuleSection=(section)=>{const name=String(section||"").trim().toLocaleUpperCase();if(!name)return false;if(!sections.includes(name))sections.push(name);save();drawTabs();apply();return true};
@@ -4955,10 +5072,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
  window.potApplySettingsLockAppearance();
 })();
 </script>
-<style id="pot-section-drag-touch-fix">
-#potSectionBar .pot-section-tab[data-section-name]{touch-action:none!important;-webkit-user-select:none!important;user-select:none!important}
-#potSectionBar .pot-section-dragging{opacity:.6;outline:2px solid #c4aaff;outline-offset:2px;z-index:5;position:relative}
-</style>
+
 </html>
 <style id="pot-module-custom-icon-left-of-pencil">
 /* Place the ✨ photo/custom-icon control immediately left of the pencil (Rename),
