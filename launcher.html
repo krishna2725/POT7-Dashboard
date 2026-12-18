@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="mr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <title>POT 7 – 8 Apps Launcher</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0b1220;--panel:#151f30;--line:#29364b;--text:#f3f6fc;--muted:#a9b6ca;--accent:#77a7ff}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#1b2c48 0,#0b1220 58%);font-family:system-ui,-apple-system,"Noto Sans Devanagari",sans-serif;color:var(--text);padding:28px 16px 40px}
+    main{width:min(900px,100%);margin:auto}
+    header{text-align:center;margin:12px 0 26px}
+    h1{font-size:clamp(25px,5vw,36px);margin:0 0 8px;letter-spacing:.2px}
+    header p{margin:0;color:var(--muted);font-size:14px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:13px}
+    a.app{display:flex;align-items:center;gap:14px;min-height:82px;padding:16px;text-decoration:none;color:inherit;background:linear-gradient(145deg,#19263a,#121c2c);border:1px solid var(--line);border-radius:17px;box-shadow:0 8px 24px #0003;transition:transform .15s,border-color .15s,background .15s}
+    a.app:hover,a.app:focus-visible{transform:translateY(-2px);border-color:var(--accent);background:#1b2b43;outline:none}
+    .num{flex:0 0 42px;height:42px;border-radius:13px;display:grid;place-items:center;background:#263b5b;color:#cfe0ff;font-weight:750;font-size:17px}
+    .name{font-size:15px;font-weight:650;line-height:1.35}
+    .hint{display:block;color:var(--muted);font-size:12px;font-weight:400;margin-top:4px}
+    footer{text-align:center;color:var(--muted);font-size:12px;margin-top:22px}
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>POT 7</h1>
+      <p>तुमचे 8 स्वतंत्र Apps — उघडण्यासाठी बटण निवडा</p>
+    </header>
+    <section class="grid" aria-label="POT 7 स्वतंत्र Apps">
+      <a class="app" href="POT%207%20CREDIT%20TRACKER%20CALCULATOR%20EDITION.html" target="_blank" rel="noopener"><span class="num">1</span><span class="name">Credit Tracker<span class="hint">स्वतंत्र HTML App</span></span></a>
+      <a class="app" href="POT%207%20DEVICE%20VIDEOS%20REGISTER%20CALCULATOR%20EDITION.html" target="_blank" rel="noopener"><span class="num">2</span><span class="name">Device Videos Register<span class="hint">स्वतंत्र HTML App</span></span></a>
+      <a class="app" href="POT%207%20GOOGLE%20PHOTOS%20BACKUP%20CALCULATOR%20EDITION.html" target="_blank" rel="noopener"><span class="num">3</span><span class="name">Google Photos Backup<span class="hint">स्वतंत्र HTML App</span></span></a>
+      <a class="app" href="POT%207%20KEYBOARD.html" target="_blank" rel="noopener"><span class="num">4</span><span class="name">POT 7 Keyboard<span class="hint">स्वतंत्र HTML App</span></span></a>
+      <a class="app" href="POT%207%20MILL%20CALCULATOR%20EDITION%20%281%29.html" target="_blank" rel="noopener"><span class="num">5</span><span class="name">Mill Calculator<span class="hint">पहिली स्वतंत्र फाइल</span></span></a>
+      <a class="app" href="POT%207%20SAVING%20TRACKER%20CALCULATOR%20EDITION.html" target="_blank" rel="noopener"><span class="num">6</span><span class="name">Saving Tracker<span class="hint">स्वतंत्र HTML App</span></span></a>
+      <a class="app" href="POT_7_TIME_DIFFERENCE_WITH_MILL_QUICK_ACCESS.html" target="_blank" rel="noopener"><span class="num">7</span><span class="name">Time Difference with Mill Quick Access<span class="hint">स्वतंत्र HTML App</span></span></a>
+      <a class="app" href="index.html" target="_blank" rel="noopener"><span class="num">8</span><span class="name">POT 7 Main Dashboard<span class="hint">मूळ index.html — बदल न करता उघडेल</span></span></a>
+    </section>
+    <footer>प्रत्येक App स्वतंत्र टॅबमध्ये उघडेल. मूळ HTML फाइल्स एकत्र केलेल्या नाहीत.</footer>
+  </main>
+</body>
+</html>
