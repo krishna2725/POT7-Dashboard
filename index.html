@@ -10591,25 +10591,37 @@ img,svg,canvas,video {
 })();
 </script>
 
-<script id="pot-json-backup-cloud-gestures-v2">
+<script id="pot-json-backup-cloud-gestures-v3">
 (function(){
  const btn=document.getElementById('potHeaderCloudButton'); if(!btn)return;
- let tapTimer=null,lastTapCount=0;
- const MULTI_TAP_WAIT=450;
- function clearTap(){if(tapTimer!==null){clearTimeout(tapTimer);tapTimer=null;}}
- btn.addEventListener('click',function(e){
-  e.preventDefault();e.stopPropagation();
-  const count=Math.max(1,Number(e.detail)||1);
-  clearTap();
-  // Native click detail identifies the tap count in the current sequence.
-  // Wait briefly so a single tap is not fired before a second/third tap arrives.
-  if(count>=3){lastTapCount=0;pot7DriveModalOpen();return;}
-  if(count===2){lastTapCount=0;potJSONBackupOpen();return;}
-  lastTapCount=1;
-  tapTimer=setTimeout(function(){tapTimer=null;if(lastTapCount===1)potCloudOpen();lastTapCount=0;},MULTI_TAP_WAIT);
- });
+ let tapCount=0, sequenceTimer=null, downAt=0, downX=0, downY=0, validPointer=false;
+ const MULTI_TAP_WAIT=650, MAX_TAP_DURATION=450, MOVE_LIMIT=18;
+ function clearSequence(){if(sequenceTimer!==null){clearTimeout(sequenceTimer);sequenceTimer=null;}tapCount=0;}
+ function runSequence(){
+  const count=tapCount;clearSequence();
+  if(count>=3){pot7DriveModalOpen();}
+  else if(count===2){potJSONBackupOpen();}
+  else if(count===1){potCloudOpen();}
+ }
+ btn.addEventListener('pointerdown',function(e){
+  if(e.pointerType==='mouse'&&e.button!==0)return;
+  validPointer=true;downAt=Date.now();downX=e.clientX;downY=e.clientY;
+ },{capture:true});
+ btn.addEventListener('pointerup',function(e){
+  if(!validPointer)return;validPointer=false;
+  const elapsed=Date.now()-downAt;
+  const moved=Math.hypot(e.clientX-downX,e.clientY-downY);
+  if(elapsed>MAX_TAP_DURATION||moved>MOVE_LIMIT){clearSequence();return;}
+  if(sequenceTimer!==null)clearTimeout(sequenceTimer);
+  tapCount++;
+  if(tapCount>=3){runSequence();return;}
+  sequenceTimer=setTimeout(runSequence,MULTI_TAP_WAIT);
+ },{capture:true});
+ btn.addEventListener('pointercancel',function(){validPointer=false;clearSequence();},{capture:true});
+ // Prevent the browser's synthesized click from invoking any legacy single-tap behavior.
+ btn.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();},{capture:true});
  btn.addEventListener('contextmenu',function(e){e.preventDefault();});
- window.addEventListener('blur',function(){clearTap();lastTapCount=0;});
+ window.addEventListener('blur',function(){validPointer=false;clearSequence();});
 })();
 function potJSONBackupOpen(){const m=document.getElementById('potJSONBackupModal');if(m)m.hidden=false;}
 function potJSONBackupClose(){const m=document.getElementById('potJSONBackupModal');if(m)m.hidden=true;}
