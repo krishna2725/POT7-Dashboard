@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="mr">
+<html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#090d1b">
@@ -47,7 +47,7 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.18;ba
 <div class="cloud-modal" id="cloudModal" hidden><div class="cloud-card"><div class="cloud-head"><h2>☁ POT Cloud &amp; Sync</h2><button type="button" id="cloudClose" class="cloud-x" aria-label="Close">×</button></div>
 <section class="panel glass" id="cloudPanel" style="margin:0 0 16px;border-color:var(--cyan)">
 <div class="section-head" style="margin:0 0 10px"><h2>☁️ Cloud Login &amp; Sync</h2><span class="tag" id="cloudBadge">OFFLINE / LOCAL</span></div>
-<p class="notice">Email आणि Password ने Login करा. तुमचे सर्व Bank Accounts, Opening Balances आणि Transactions Cloud मध्ये जतन होतील.</p>
+<p class="notice">Email Log in with your Password. All your bank accounts, opening balances, and transactions will be saved to the Cloud.</p>
 <div class="formgrid" style="margin-top:10px">
 <div class="field"><label>Email</label><input class="input" id="cloudEmail" type="email" autocomplete="username" placeholder="name@example.com"></div>
 <div class="field"><label>Password</label><input class="input" id="cloudPassword" type="password" autocomplete="current-password" placeholder="Password"></div>
@@ -58,20 +58,20 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.18;ba
 <button class="btn" id="cloudSync">SYNC NOW</button>
 <button class="btn" id="cloudLogout" hidden>Logout</button>
 </div>
-<p class="notice" id="cloudStatus" aria-live="polite">Cloud Sync साठी इंटरनेट आवश्यक आहे. Local Backup पर्यायही उपलब्ध आहे.</p>
+<p class="notice" id="cloudStatus" aria-live="polite">Cloud Sync Internet is required. A local backup option is also available.</p>
 </section></div></div>
-<div class="section-head"><h2>▤ Transaction History</h2><div class="actions"><button class="btn primary" id="addTxnBtn">＋ ADD TRANSACTION</button><button class="btn small" id="toggleTxnEdit" title="Show edit and delete controls">✏️</button><span class="tag" id="txnCount">18 Active · 1 Cancelled</span></div></div><section class="panel glass"><div class="toolbar"><span class="notice">नोंदी Edit / Delete करता येतील. बदल आपोआप या ब्राउझरमध्ये Save होतील.</span></div><div class="filters"><input class="input" id="search" placeholder="Search ID, description, account…"><select id="typeFilter"><option value="all">All transactions</option><option value="credit">Credits</option><option value="debit">Debits</option><option value="transfer">Internal transfers</option><option value="cancelled">Cancelled</option></select><select id="bankFilter"><option value="all">All banks</option></select></div><div class="table-wrap"><table><thead><tr><th>ID / Date</th><th>Account / Description</th><th>Type</th><th>Amount</th><th>Status</th><th id="actionHead" style="display:none">Actions</th></tr></thead><tbody id="txnRows"></tbody></table></div></section>
+<div class="section-head"><h2>▤ Transaction History</h2><div class="actions"><button class="btn primary" id="addTxnBtn">＋ ADD TRANSACTION</button><button class="btn small" id="toggleTxnEdit" title="Show edit and delete controls">✏️</button><span class="tag" id="txnCount">18 Active · 1 Cancelled</span></div></div><section class="panel glass"><div class="toolbar"><span class="notice">Edit entries / Delete Changes can be made. Changes are saved automatically in this browser.</span></div><div class="filters"><input class="input" id="search" placeholder="Search ID, description, account…"><select id="typeFilter"><option value="all">All transactions</option><option value="credit">Credits</option><option value="debit">Debits</option><option value="transfer">Internal transfers</option><option value="cancelled">Cancelled</option></select><select id="bankFilter"><option value="all">All banks</option></select></div><div class="table-wrap"><table><thead><tr><th>ID / Date</th><th>Account / Description</th><th>Type</th><th>Amount</th><th>Status</th><th id="actionHead" style="display:none">Actions</th></tr></thead><tbody id="txnRows"></tbody></table></div></section>
 <div class="section-head"><h2>◌ Analytics Overview</h2></div><section class="charts"><div class="chartbox glass"><h3>Bank-wise Available Balance</h3><canvas id="balanceChart"></canvas></div><div class="chartbox glass"><h3>External Credits vs Debits</h3><canvas id="flowChart"></canvas></div><div class="chartbox glass"><h3>Balance Distribution</h3><canvas id="pieChart"></canvas></div><div class="chartbox glass"><h3>Account Transaction Activity</h3><canvas id="activityChart"></canvas></div></section>
-<section class="panel glass"><div class="section-head" style="margin:0 0 12px"><h2>✓ Reconciliation & Alerts</h2><span class="tag" id="recon">Checking…</span></div><div class="stats" id="reconStats"></div><p class="notice">Low balance alert threshold: ₹200. Internal transfers खात्यांच्या शिल्लकीत दिसतात; मात्र एकूण बाह्य Credit/Debit मध्ये मोजले जात नाहीत. SB-011 रद्द व्यवहार audit साठी जतन आहे आणि balance मध्ये धरलेला नाही.</p></section>
+<section class="panel glass"><div class="section-head" style="margin:0 0 12px"><h2>✓ Reconciliation & Alerts</h2><span class="tag" id="recon">Checking…</span></div><div class="stats" id="reconStats"></div><p class="notice">Low balance alert threshold: ₹200. Internal transfers They appear in account balances but are not included in total external credit/Debit  . Cancelled transaction SB-011 is retained for audit and is not included in the balance.</p></section>
 <p class="notice" style="text-align:center;margin-top:20px">POT 7 · Data is stored locally in this browser. Use Backup regularly to keep a separate copy. Clearing browser data may remove locally saved records.</p>
 </main>
-<div class="modal" id="txnModal"><div class="dialog glass"><h2 id="txnTitle">Add Transaction</h2><p class="notice">✏️ Edit करण्यासाठी संबंधित नोंदीजवळील पेन्सिलवर क्लिक करा.</p><form id="txnForm"><div class="formgrid">
-<div class="field"><label>Transaction ID · COMMON FORMAT</label><div class="id-parts" style="display:flex;gap:8px;align-items:center"><input class="input" id="fIdPrefix" aria-label="Transaction ID prefix" placeholder="SB" value="SB" maxlength="10" autocomplete="off" autocapitalize="characters" style="width:42%;text-transform:uppercase" required><span style="font-weight:800;color:var(--muted)">-</span><input class="input pot-keyboard-field" data-pot-mode="calc" id="fIdNumber" type="text" readonly inputmode="none" aria-label="Transaction ID number" placeholder="15" style="flex:1" required></div><small class="notice" id="idFormatHint" style="display:block;margin-top:5px">Format: पहिला BOX = SB · दुसरा BOX = 15 → SB-15</small><input id="fId" type="hidden" required></div><div class="field"><label>Date</label><input class="input pot-keyboard-field" data-pot-mode="date" id="fDate" type="text" readonly inputmode="none" required></div>
+<div class="modal" id="txnModal"><div class="dialog glass"><h2 id="txnTitle">Add Transaction</h2><p class="notice">✏️ Edit Click the pencil beside the relevant entry to edit.</p><form id="txnForm"><div class="formgrid">
+<div class="field"><label>Transaction ID · COMMON FORMAT</label><div class="id-parts" style="display:flex;gap:8px;align-items:center"><input class="input" id="fIdPrefix" aria-label="Transaction ID prefix" placeholder="SB" value="SB" maxlength="10" autocomplete="off" autocapitalize="characters" style="width:42%;text-transform:uppercase" required><span style="font-weight:800;color:var(--muted)">-</span><input class="input pot-keyboard-field" data-pot-mode="calc" id="fIdNumber" type="text" readonly inputmode="none" aria-label="Transaction ID number" placeholder="15" style="flex:1" required></div><small class="notice" id="idFormatHint" style="display:block;margin-top:5px">Format: First BOX = SB · Second BOX = 15 → SB-15</small><input id="fId" type="hidden" required></div><div class="field"><label>Date</label><input class="input pot-keyboard-field" data-pot-mode="date" id="fDate" type="text" readonly inputmode="none" required></div>
 <div class="field"><label>Transaction Type</label><select id="fType"><option value="debit">Debit</option><option value="credit">Credit</option><option value="transfer">Internal Transfer</option></select></div><div class="field"><label>Amount (₹)</label><input class="input pot-keyboard-field" data-pot-mode="calc" id="fAmount" type="text" readonly inputmode="none" min="0.01" step="0.01" required></div>
 <div class="field" id="fromWrap"><label>Account</label><select id="fAccount"></select></div><div class="field" id="toWrap" style="display:none"><label>Transfer To</label><select id="fTo"></select></div>
 <div class="field full"><label>Description / Narration</label><input class="input" id="fDesc" required></div>
 <div class="field full"><label>Status</label><select id="fStatus"><option value="active">Active</option><option value="cancelled">Cancelled</option></select></div></div><div class="form-actions"><button type="button" class="btn" id="cancelTxn">Cancel</button><button class="btn primary" type="submit">Save Transaction</button></div></form></div></div>
-<div class="modal" id="bankModal"><div class="dialog glass"><h2 id="bankTitle">Add Bank Account</h2><p class="notice">नवीन बँक खाते आणि त्याची सुरुवातीची शिल्लक नोंदवा.</p><form id="bankForm"><div class="formgrid"><div class="field"><label>Bank Name</label><input class="input" id="bName" required></div><div class="field"><label>Account Mask / Last Digits</label><input class="input" id="bMask" placeholder="XX0000"></div><div class="field"><label>Opening Balance (₹)</label><input class="input pot-keyboard-field" data-pot-mode="calc" id="bOpening" type="text" readonly inputmode="none" step=".01" required></div><div class="field"><label>Alert Threshold (₹)</label><input class="input pot-keyboard-field" data-pot-mode="calc" id="bThreshold" type="text" readonly inputmode="none" step=".01" value="200"></div></div><div class="form-actions"><button type="button" class="btn" id="cancelBank">Cancel</button><button class="btn primary">Save Account</button></div></form></div></div><div class="modal" id="balanceModal"><div class="dialog glass"><h2>Edit Account Balance</h2><p class="notice">Set Exact Balance निवडल्यास दिलेली रक्कम हीच नवीन Account Balance असेल. Add / Subtract निवडल्यास सध्याच्या शिल्लकीत बदल होईल.</p><form id="balanceForm"><div class="formgrid"><div class="field full"><label>Bank Account</label><input class="input" id="balBankName" readonly></div><div class="field"><label>Date</label><input class="input pot-keyboard-field" data-pot-mode="date" id="balDate" type="text" readonly inputmode="none" required></div><div class="field"><label>Adjustment Type</label><select id="balType"><option value="exact">Set Exact Balance</option><option value="credit">Add Amount (+)</option><option value="debit">Subtract Amount (−)</option></select></div><div class="field full"><label>Amount (₹)</label><input class="input pot-keyboard-field" data-pot-mode="calc" id="balAmount" type="text" readonly inputmode="none" min="0.01" step="0.01" required placeholder="Enter exact amount"></div><div class="field full"><label>Note</label><input class="input" id="balDesc" required value="Account Balance Adjustment"></div></div><div class="form-actions"><button type="button" class="btn" id="cancelBalance">Cancel</button><button class="btn primary" type="submit">Save Balance</button></div></form></div></div><div class="toast" id="toast"></div>
+<div class="modal" id="bankModal"><div class="dialog glass"><h2 id="bankTitle">Add Bank Account</h2><p class="notice">Add a new bank account and its opening balance.</p><form id="bankForm"><div class="formgrid"><div class="field"><label>Bank Name</label><input class="input" id="bName" required></div><div class="field"><label>Account Mask / Last Digits</label><input class="input" id="bMask" placeholder="XX0000"></div><div class="field"><label>Opening Balance (₹)</label><input class="input pot-keyboard-field" data-pot-mode="calc" id="bOpening" type="text" readonly inputmode="none" step=".01" required></div><div class="field"><label>Alert Threshold (₹)</label><input class="input pot-keyboard-field" data-pot-mode="calc" id="bThreshold" type="text" readonly inputmode="none" step=".01" value="200"></div></div><div class="form-actions"><button type="button" class="btn" id="cancelBank">Cancel</button><button class="btn primary">Save Account</button></div></form></div></div><div class="modal" id="balanceModal"><div class="dialog glass"><h2>Edit Account Balance</h2><p class="notice">Set Exact Balance If selected, the entered amount becomes the new Account Balance. Add / Subtract If selected, the current balance will be adjusted.</p><form id="balanceForm"><div class="formgrid"><div class="field full"><label>Bank Account</label><input class="input" id="balBankName" readonly></div><div class="field"><label>Date</label><input class="input pot-keyboard-field" data-pot-mode="date" id="balDate" type="text" readonly inputmode="none" required></div><div class="field"><label>Adjustment Type</label><select id="balType"><option value="exact">Set Exact Balance</option><option value="credit">Add Amount (+)</option><option value="debit">Subtract Amount (−)</option></select></div><div class="field full"><label>Amount (₹)</label><input class="input pot-keyboard-field" data-pot-mode="calc" id="balAmount" type="text" readonly inputmode="none" min="0.01" step="0.01" required placeholder="Enter exact amount"></div><div class="field full"><label>Note</label><input class="input" id="balDesc" required value="Account Balance Adjustment"></div></div><div class="form-actions"><button type="button" class="btn" id="cancelBalance">Cancel</button><button class="btn primary" type="submit">Save Balance</button></div></form></div></div><div class="toast" id="toast"></div>
 <div id="potKeyboardOverlay" aria-hidden="true">
   <iframe id="potKeyboardFrame" title="POT 7 Custom Universal Keyboard"></iframe>
 </div>
@@ -118,56 +118,56 @@ function cloudMessage(message,badge){const el=document.getElementById("cloudStat
 function scheduleCloudSave(){clearTimeout(cloudTimer);cloudTimer=setTimeout(saveCloud,800)}
 async function saveCloud(){
  if(!currentUser||!cloudReady||!supabaseClient||cloudBusy)return;
- cloudBusy=true;cloudMessage("☁️ Cloud मध्ये डेटा जतन होत आहे…","SYNCING");
+ cloudBusy=true;cloudMessage("☁️ Cloud Saving data in…","SYNCING");
  const {error}=await supabaseClient.from(CLOUD_TABLE).upsert({user_id:currentUser.id,data:data,updated_at:new Date().toISOString()},{onConflict:"user_id"});
  cloudBusy=false;
- if(error){cloudMessage("Cloud Save त्रुटी: "+error.message,"SYNC ERROR");return}
- cloudMessage("☁️ Cloud Sync पूर्ण — "+currentUser.email,"SYNCED ✓");
+ if(error){cloudMessage("Cloud Save Error: "+error.message,"SYNC ERROR");return}
+ cloudMessage("☁️ Cloud Sync Complete — "+currentUser.email,"SYNCED ✓");
 }
 async function loadCloudForUser(user){
  currentUser=user;cloudReady=false;
  document.getElementById("cloudLogin").hidden=true;document.getElementById("cloudSignup").hidden=true;document.getElementById("cloudLogout").hidden=false;
- cloudMessage("तुझा Cloud डेटा तपासत आहे…","LOADING");
+ cloudMessage("Checking your Cloud data…","LOADING");
  const {data:row,error}=await supabaseClient.from(CLOUD_TABLE).select("data").eq("user_id",user.id).maybeSingle();
- if(error){cloudMessage("Cloud Load त्रुटी: "+error.message,"SYNC ERROR");return}
+ if(error){cloudMessage("Cloud Load Error: "+error.message,"SYNC ERROR");return}
  if(row?.data&&Array.isArray(row.data.banks)&&Array.isArray(row.data.txns)){
   data=row.data;localStorage.setItem("pot_savings_master_v4",JSON.stringify(data));cloudReady=true;render();
-  cloudMessage("☁️ जुना डेटा Restore झाला — "+user.email,"RESTORED ✓");
+  cloudMessage("☁️ Previous data restored — "+user.email,"RESTORED ✓");
  }else{
   cloudReady=true;await saveCloud();
-  cloudMessage("या Account साठी पहिला Cloud Backup तयार केला — "+user.email,"SYNCED ✓");
+  cloudMessage("First Cloud backup created for this account — "+user.email,"SYNCED ✓");
  }
 }
 const cloudModal=document.getElementById('cloudModal'); const cloudOpenBtn=document.getElementById('cloudOpen'); const cloudCloseBtn=document.getElementById('cloudClose'); if(cloudCloseBtn) cloudCloseBtn.addEventListener('click',()=>{cloudModal.hidden=true;}); if(cloudModal) cloudModal.addEventListener('click',e=>{if(e.target===cloudModal)cloudModal.hidden=true;}); document.addEventListener('keydown',e=>{if(e.key==='Escape'&&cloudModal&&!cloudModal.hidden)cloudModal.hidden=true;}); function initCloudSync(){
- if(!supabaseClient){cloudMessage("Cloud Sync साठी इंटरनेट आवश्यक आहे. Local Dashboard सुरू आहे.","OFFLINE / LOCAL");return}
+ if(!supabaseClient){cloudMessage("Cloud Sync Internet is required. The Local Dashboard is running.","OFFLINE / LOCAL");return}
  document.getElementById("cloudLogin").onclick=async()=>{
   const email=document.getElementById("cloudEmail").value.trim(),password=document.getElementById("cloudPassword").value;
-  if(!email||!password){cloudMessage("Email आणि Password भरा.");return}
-  cloudMessage("Login होत आहे…","CONNECTING");
+  if(!email||!password){cloudMessage("Email and enter your Password.");return}
+  cloudMessage("Login In progress…","CONNECTING");
   const {data:result,error}=await supabaseClient.auth.signInWithPassword({email,password});
-  if(error){cloudMessage("Login त्रुटी: "+error.message,"LOGIN ERROR");return}
+  if(error){cloudMessage("Login Error: "+error.message,"LOGIN ERROR");return}
   await loadCloudForUser(result.user);
  };
  document.getElementById("cloudSignup").onclick=async()=>{
   const email=document.getElementById("cloudEmail").value.trim(),password=document.getElementById("cloudPassword").value;
-  if(!email||password.length<6){cloudMessage("योग्य Email आणि किमान 6 अक्षरांचा Password द्या.");return}
-  cloudMessage("Account तयार होत आहे…","SIGNING UP");
+  if(!email||password.length<6){cloudMessage("Enter a valid Email and a Password of at least 6 characters.");return}
+  cloudMessage("Account Creating...…","SIGNING UP");
   const {data:result,error}=await supabaseClient.auth.signUp({email,password});
-  if(error){cloudMessage("Account त्रुटी: "+error.message,"SIGNUP ERROR");return}
+  if(error){cloudMessage("Account Error: "+error.message,"SIGNUP ERROR");return}
   if(result.session)await loadCloudForUser(result.user);
-  else cloudMessage("Confirmation Email पाठवला आहे. Email verify करून मग Login & Restore करा.","VERIFY EMAIL");
+  else cloudMessage("Confirmation Email Sent. Verify your Email, then log in & Restore Do.","VERIFY EMAIL");
  };
- document.getElementById("cloudSync").onclick=async()=>{if(!currentUser){cloudMessage("आधी Email आणि Password ने Login करा.");return}await saveCloud()};
+ document.getElementById("cloudSync").onclick=async()=>{if(!currentUser){cloudMessage("Log in with your Email and Password first.");return}await saveCloud()};
  document.getElementById("cloudLogout").onclick=async()=>{
   const {error}=await supabaseClient.auth.signOut();
-  if(error){cloudMessage("Logout त्रुटी: "+error.message);return}
+  if(error){cloudMessage("Logout Error: "+error.message);return}
   currentUser=null;cloudReady=false;
   document.getElementById("cloudLogin").hidden=false;document.getElementById("cloudSignup").hidden=false;document.getElementById("cloudLogout").hidden=true;
-  cloudMessage("Logout झाले. या डिव्हाइसवरील Local डेटा कायम राहील.","OFFLINE / LOCAL");
+  cloudMessage("Logout Done. Local data on this device will remain.","OFFLINE / LOCAL");
  };
  supabaseClient.auth.onAuthStateChange(event=>{if(event==="SIGNED_OUT"){currentUser=null;cloudReady=false}});
  supabaseClient.auth.getSession().then(({data,error})=>{
-  if(error){cloudMessage("Session त्रुटी: "+error.message);return}
+  if(error){cloudMessage("Session Error: "+error.message);return}
   if(data.session)loadCloudForUser(data.session.user);
  });
 }
@@ -196,13 +196,13 @@ function openModal(id){document.getElementById(id).classList.add("show")}functio
 function txnTypeChange(){let transfer=document.getElementById("fType").value==="transfer";document.getElementById("toWrap").style.display=transfer?"block":"none"}
 document.getElementById("fType").addEventListener("change",txnTypeChange);
 function setTxnIdParts(value){const raw=String(value||"").trim();const cut=raw.lastIndexOf("-");fIdPrefix.value=(cut>0?raw.slice(0,cut):"SB").replace(/[^A-Za-z]/g,"").toUpperCase()||"SB";fIdNumber.value=(cut>0?raw.slice(cut+1):raw.replace(/^[A-Za-z]+-?/,"")).replace(/[^0-9]/g,"");syncTxnId()}
-function syncTxnId(){const prefix=fIdPrefix.value.trim().toUpperCase().replace(/[^A-Z]/g,"");const number=String(fIdNumber.value||"").replace(/[^0-9]/g,"");fId.value=prefix&&number?prefix+"-"+number:"";const hint=document.getElementById("idFormatHint");if(hint)hint.textContent=prefix&&number?`Common ID: ${prefix}-${number}`:"Format: पहिला BOX = SB · दुसरा BOX = 15 → SB-15";return fId.value}
+function syncTxnId(){const prefix=fIdPrefix.value.trim().toUpperCase().replace(/[^A-Z]/g,"");const number=String(fIdNumber.value||"").replace(/[^0-9]/g,"");fId.value=prefix&&number?prefix+"-"+number:"";const hint=document.getElementById("idFormatHint");if(hint)hint.textContent=prefix&&number?`Common ID: ${prefix}-${number}`:"Format: First BOX = SB · Second BOX = 15 → SB-15";return fId.value}
 fIdPrefix.addEventListener("input",syncTxnId);
 fIdNumber.addEventListener("input",syncTxnId);
 function editTxnOpen(id){let x=data.txns.find(t=>t.id===id);if(!x)return;editTxn=id;fillBankSelects();document.getElementById("txnTitle").textContent="Edit "+id;setTxnIdParts(x.id);fDate.value=x.date;fType.value=x.type;fAmount.value=x.amount;fAccount.value=x.account;fTo.value=x.to||data.banks.find(b=>b.id!==x.account)?.id||"";fDesc.value=x.desc;fStatus.value=x.status;txnTypeChange();openModal("txnModal")}
 function addTxnOpen(){editTxn=null;fillBankSelects();txnForm.reset();setTxnIdParts(nextId());fDate.value="2026-12-08";fType.value="debit";fStatus.value="active";txnTypeChange();document.getElementById("txnTitle").textContent="Add Transaction";openModal("txnModal")}
 function nextId(){let nums=data.txns.map(t=>parseInt(t.id.split("-")[1])||0);return "SB-"+String(Math.max(0,...nums.filter((n,i)=>data.txns[i].id.startsWith("SB-")))+1).padStart(3,"0")}
-document.getElementById("txnForm").addEventListener("submit",e=>{e.preventDefault();const finalId=syncTxnId();let obj={id:finalId,date:fDate.value,type:fType.value,amount:+fAmount.value,account:fAccount.value,to:fType.value==="transfer"?fTo.value:"",desc:fDesc.value.trim(),status:fStatus.value};if(!obj.id||!obj.date||obj.amount<=0||!obj.desc)return toast("Please complete all fields");if(!/^[A-Z]+-[0-9]+$/.test(obj.id))return toast("Transaction ID format उदा. SB-15");if(obj.type==="transfer"&&obj.account===obj.to)return toast("Select two different accounts");if(data.txns.some(t=>t.id===obj.id&&t.id!==editTxn))return toast("Transaction ID already exists");if(editTxn){let i=data.txns.findIndex(t=>t.id===editTxn);data.txns[i]=obj}else data.txns.push(obj);closeModal("txnModal");save()});
+document.getElementById("txnForm").addEventListener("submit",e=>{e.preventDefault();const finalId=syncTxnId();let obj={id:finalId,date:fDate.value,type:fType.value,amount:+fAmount.value,account:fAccount.value,to:fType.value==="transfer"?fTo.value:"",desc:fDesc.value.trim(),status:fStatus.value};if(!obj.id||!obj.date||obj.amount<=0||!obj.desc)return toast("Please complete all fields");if(!/^[A-Z]+-[0-9]+$/.test(obj.id))return toast("Transaction ID format Example: SB-15");if(obj.type==="transfer"&&obj.account===obj.to)return toast("Select two different accounts");if(data.txns.some(t=>t.id===obj.id&&t.id!==editTxn))return toast("Transaction ID already exists");if(editTxn){let i=data.txns.findIndex(t=>t.id===editTxn);data.txns[i]=obj}else data.txns.push(obj);closeModal("txnModal");save()});
 function deleteTxn(id){if(confirm("Delete transaction "+id+"? This changes calculated balances.")){data.txns=data.txns.filter(t=>t.id!==id);save()}}
 function addBankOpen(){
   document.getElementById("bankForm").reset();
@@ -216,7 +216,7 @@ document.getElementById("bankForm").addEventListener("submit",e=>{
   const mask=document.getElementById("bMask").value.trim();
   const opening=Number(document.getElementById("bOpening").value);
   const threshold=Number(document.getElementById("bThreshold").value||200);
-  if(!name||!Number.isFinite(opening)||opening<0||!Number.isFinite(threshold)||threshold<0)return toast("कृपया खाते तपशील योग्य भरा");
+  if(!name||!Number.isFinite(opening)||opening<0||!Number.isFinite(threshold)||threshold<0)return toast("Please enter valid account details");
   const id="bank_"+Date.now();
   data.banks.push({id,name,mask,opening,threshold});
   closeModal("bankModal");
@@ -241,7 +241,7 @@ document.getElementById("balanceForm").addEventListener("submit",e=>{
   const mode=document.getElementById("balType").value;
   const date=document.getElementById("balDate").value;
   const desc=document.getElementById("balDesc").value.trim();
-  if(!balanceEditBank||!date||!desc||!Number.isFinite(enteredAmount)||enteredAmount<0||(mode!=="exact"&&enteredAmount===0))return toast("कृपया योग्य रक्कम भरा");
+  if(!balanceEditBank||!date||!desc||!Number.isFinite(enteredAmount)||enteredAmount<0||(mode!=="exact"&&enteredAmount===0))return toast("Please enter a valid amount");
 
   // Exact mode records only the difference, making the resulting balance
   // equal to the amount entered while keeping the transaction ledger accurate.
@@ -251,7 +251,7 @@ document.getElementById("balanceForm").addEventListener("submit",e=>{
     const difference=Number((enteredAmount-currentBalance).toFixed(2));
     if(Math.abs(difference)<0.005){
       closeModal("balanceModal");
-      toast("Account Balance आधीच दिलेल्या Exact Amount इतका आहे");
+      toast("Account Balance is already equal to the entered exact amount");
       return;
     }
     type=difference>0?"credit":"debit";
@@ -418,7 +418,7 @@ initCloudSync();
   }
 
   async function uploadBackup(token) {
-    notice('Google Drive Backup तयार करत आहे…');
+    notice('Google Drive Backup Creating...…');
     const q = encodeURIComponent("name = '"+FOLDER_NAME+"' and mimeType = 'application/vnd.google-apps.folder' and trashed = false");
     const found = await driveRequest('https://www.googleapis.com/drive/v3/files?q='+q+'&fields=files(id,name)&pageSize=100', token);
     let folderId = found.files?.[0]?.id;
@@ -445,21 +445,21 @@ initCloudSync();
       headers:{'Content-Type':'multipart/related; boundary='+boundary},
       body:multipart
     });
-    notice('Google Drive Backup पूर्ण ✓  '+filename);
+    notice('Google Drive Backup Complete ✓  '+filename);
     return uploaded;
   }
 
   function beginBackup() {
     if (busy || window.pot7DriveBackupBusy) {
-      notice('Backup आधीच सुरू आहे.');
+      notice('Backup Already in progress.');
       return;
     }
     if (!navigator.onLine) {
-      notice('Internet उपलब्ध नाही. स्थानिक डेटा सुरक्षित आहे.', true);
+      notice('Internet Unavailable. Local data is safe.', true);
       return;
     }
     if (!window.google?.accounts?.oauth2) {
-      notice('Google Sign-In लोड झाले नाही. पेज Refresh करून पुन्हा Double Tap करा.', true);
+      notice('Google Sign-In Could not load. Refresh the page and Double Tap again.', true);
       return;
     }
     busy = true;
@@ -474,7 +474,7 @@ initCloudSync();
             await uploadBackup(tokenResponse.access_token);
           } catch (err) {
             const msg = String(err?.message || err);
-            notice(/storage|quota|space|limit/i.test(msg) ? 'Google Drive जागा अपुरी आहे. जुने Backup हटवलेले नाहीत; Sync थांबवला.' : 'Drive Backup अयशस्वी: '+msg, true);
+            notice(/storage|quota|space|limit/i.test(msg) ? 'Google Drive Insufficient storage space. Older backups were not deleted; sync has been paused.' : 'Drive Backup Failed: '+msg, true);
           } finally {
             busy = false;
             window.pot7DriveBackupBusy = false;
@@ -483,14 +483,14 @@ initCloudSync();
         error_callback: (err) => {
           busy = false;
           window.pot7DriveBackupBusy = false;
-          notice('Google Sign-In पूर्ण झाले नाही: '+(err?.message||err?.type||'पुन्हा प्रयत्न करा'), true);
+          notice('Google Sign-In Could not complete: '+(err?.message||err?.type||'Please try again'), true);
         }
       });
       tokenClient.requestAccessToken({prompt:''});
     } catch (err) {
       busy = false;
       window.pot7DriveBackupBusy = false;
-      notice('Drive Backup सुरू करता आले नाही: '+(err?.message||err), true);
+      notice('Drive Backup Could not start: '+(err?.message||err), true);
     }
   }
 
@@ -502,7 +502,7 @@ initCloudSync();
     modal.setAttribute('role','dialog');
     modal.setAttribute('aria-modal','true');
     modal.style.cssText = 'position:fixed;inset:0;z-index:2147483646;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(2,5,15,.78);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)';
-    modal.innerHTML = '<div style="width:min(460px,100%);padding:20px;border-radius:20px;border:1px solid rgba(118,228,247,.4);background:linear-gradient(145deg,#18243d,#10172a 70%,#17152e);box-shadow:0 24px 80px #000b;color:#f4f7ff;font:14px/1.5 system-ui,sans-serif"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><h2 style="font-size:18px;margin:0">☁ Google Drive Backup Sync</h2><button type="button" data-drive-cancel aria-label="Close" style="width:34px;height:34px;border-radius:50%;border:1px solid #ffffff33;background:#ffffff18;color:#fff;font-size:22px">×</button></div><p style="color:#c2cce0;margin:14px 0">Google Drive मधील <b>POT 7 Backup</b> फोल्डरमध्ये Saving Tracker चा Backup जतन केला जाईल. Google Sign-In सुरू करण्यासाठी Connect दाबा.</p><p style="color:#aab4cc;font-size:12px;margin:0 0 16px">जुने Backup आपोआप Delete केले जाणार नाहीत.</p><div style="display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap"><button type="button" data-drive-cancel style="padding:10px 14px;border-radius:11px;border:1px solid #ffffff33;background:#ffffff12;color:#fff;font-weight:700">Cancel</button><button type="button" data-drive-connect style="padding:10px 14px;border-radius:11px;border:1px solid #76e4f788;background:linear-gradient(135deg,#237d9a,#4c57a8);color:#fff;font-weight:800">Connect Google Drive</button></div></div>';
+    modal.innerHTML = '<div style="width:min(460px,100%);padding:20px;border-radius:20px;border:1px solid rgba(118,228,247,.4);background:linear-gradient(145deg,#18243d,#10172a 70%,#17152e);box-shadow:0 24px 80px #000b;color:#f4f7ff;font:14px/1.5 system-ui,sans-serif"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><h2 style="font-size:18px;margin:0">☁ Google Drive Backup Sync</h2><button type="button" data-drive-cancel aria-label="Close" style="width:34px;height:34px;border-radius:50%;border:1px solid #ffffff33;background:#ffffff18;color:#fff;font-size:22px">×</button></div><p style="color:#c2cce0;margin:14px 0">Google Drive in <b>POT 7 Backup</b> The Saving Tracker backup will be saved in the folder. Press Connect to start Google Sign-In.</p><p style="color:#aab4cc;font-size:12px;margin:0 0 16px">Older backups will not be deleted automatically.</p><div style="display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap"><button type="button" data-drive-cancel style="padding:10px 14px;border-radius:11px;border:1px solid #ffffff33;background:#ffffff12;color:#fff;font-weight:700">Cancel</button><button type="button" data-drive-connect style="padding:10px 14px;border-radius:11px;border:1px solid #76e4f788;background:linear-gradient(135deg,#237d9a,#4c57a8);color:#fff;font-weight:800">Connect Google Drive</button></div></div>';
     document.body.appendChild(modal);
     const close = () => modal.remove();
     modal.querySelectorAll('[data-drive-cancel]').forEach(b=>b.addEventListener('click',close));

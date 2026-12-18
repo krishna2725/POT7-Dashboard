@@ -66,6 +66,16 @@ body{min-height:100dvh;display:flex;justify-content:center}
 #cloudHistoryList{max-height:160px;overflow:auto;color:#aaa;margin-top:8px;line-height:1.6}
 #cloudHistoryList .history-row{padding:5px 0;border-bottom:1px solid #303030}
 
+
+.cloud-confirm{position:fixed;inset:0;z-index:2147483000;background:#000c;display:flex;align-items:center;justify-content:center;padding:18px}
+.cloud-confirm[hidden]{display:none}
+.cloud-confirm-card{width:min(100%,420px);background:#171717;border:1px solid #75418c;border-radius:18px;padding:20px;box-shadow:0 18px 60px #000b;color:#fff}
+.cloud-confirm-card h3{margin:0 0 10px;font-size:19px}
+.cloud-confirm-card p{margin:0;color:#bbb;font-size:14px;line-height:1.5}
+.cloud-confirm-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:18px}
+.cloud-confirm-actions button{border:0;border-radius:10px;padding:12px 8px;font-weight:700;color:#fff;background:#52206c}
+.cloud-confirm-actions button:first-child{background:#333}
+
 </style>
 </head>
 <body>
@@ -106,18 +116,30 @@ body{min-height:100dvh;display:flex;justify-content:center}
   <div class="cloud-modal" id="cloudModal" hidden>
     <div class="cloud-card">
       <div class="cloud-head"><b>☁ POT Cloud & Sync</b><button type="button" id="cloudClose" class="cloud-x">×</button></div>
-      <p class="cloud-status" id="cloudStatus">Login करा किंवा नवीन खाते तयार करा. तुमची जतन केलेली Date, Time आणि Calculator History परत मिळेल.</p>
+      <p class="cloud-status" id="cloudStatus">Login Log in or create a new account. Your saved Date, Time, and Calculator History will be restored.</p>
       <label for="cloudEmail">Email</label><input id="cloudEmail" type="email" autocomplete="username" placeholder="name@example.com">
-      <label for="cloudPassword">Password</label><input id="cloudPassword" type="password" autocomplete="current-password" placeholder="किमान 6 अक्षरे">
+      <label for="cloudPassword">Password</label><input id="cloudPassword" type="password" autocomplete="current-password" placeholder="At least 6 characters">
       <div class="cloud-actions">
         <button type="button" id="cloudLogin">Login & Restore</button>
         <button type="button" id="cloudSignup">Create Account</button>
         <button type="button" id="cloudSync" hidden>Sync Now</button>
         <button type="button" id="cloudLogout" hidden>Logout</button>
       </div>
-      <div class="cloud-history"><b>Saved History</b><div id="cloudHistoryList">अजून History नाही.</div></div>
+      <div class="cloud-history"><b>Saved History</b><div id="cloudHistoryList">No history yet.</div></div>
     </div>
   </div>
+
+  <div class="cloud-confirm" id="pot7DriveConfirm" hidden>
+    <div class="cloud-confirm-card" role="dialog" aria-modal="true" aria-labelledby="pot7DriveConfirmTitle">
+      <h3 id="pot7DriveConfirmTitle">Google Drive Backup</h3>
+      <p>Google Drive Do you want to start a backup of POT 7 Keyboard? Google Sign-In will start only after you press Connect.</p>
+      <div class="cloud-confirm-actions">
+        <button type="button" id="pot7DriveCancel">Cancel</button>
+        <button type="button" id="pot7DriveConnect">Connect</button>
+      </div>
+    </div>
+  </div>
+
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -151,7 +173,7 @@ body{min-height:100dvh;display:flex;justify-content:center}
  function renderCloudHistory(){
    const box=document.getElementById('cloudHistoryList');if(!box)return;
    box.textContent='';
-   if(!history.length){box.textContent='अजून History नाही.';return;}
+   if(!history.length){box.textContent='No history yet.';return;}
    history.slice().reverse().slice(0,40).forEach(item=>{
      const row=document.createElement('div');row.className='history-row';
      row.textContent=`${item.type}: ${item.value} • ${new Date(item.at).toLocaleString()}`;
@@ -181,21 +203,21 @@ body{min-height:100dvh;display:flex;justify-content:center}
  }
  async function saveCloud(){
    if(!cloudClient||!cloudUser||!cloudReady)return;
-   cloudStatus('Cloud मध्ये माहिती Sync होत आहे…');
+   cloudStatus('Cloud Syncing data in…');
    const {error}=await cloudClient.from('pot_time_difference_state')
      .upsert({user_id:cloudUser.id,data:{lastDate,lastTime,history},updated_at:new Date().toISOString()},{onConflict:'user_id'});
-   cloudStatus(error?'Sync त्रुटी: '+error.message:'☁ Cloud Sync पूर्ण — '+cloudUser.email);
+   cloudStatus(error?'Sync Error: '+error.message:'☁ Cloud Sync Complete — '+cloudUser.email);
  }
  async function restoreCloud(){
    if(!cloudClient||!cloudUser)return;
-   cloudReady=false;cloudStatus('तुमची माहिती Cloud मधून परत आणत आहे…');
+   cloudReady=false;cloudStatus('Restoring your data from the Cloud…');
    const {data,error}=await cloudClient.from('pot_time_difference_state')
      .select('data').eq('user_id',cloudUser.id).maybeSingle();
-   if(error){cloudStatus('Restore त्रुटी: '+error.message);return;}
+   if(error){cloudStatus('Restore Error: '+error.message);return;}
    if(data&&data.data)restoreState(data.data);
    cloudReady=true;
    if(!data||!data.data)await saveCloud();
-   else cloudStatus('Login यशस्वी! तुमची माहिती परत मिळाली — '+cloudUser.email);
+   else cloudStatus('Login Success! Your data has been restored — '+cloudUser.email);
    cloudButtons();
  }
  function recordSaved(type,value){
@@ -210,35 +232,35 @@ body{min-height:100dvh;display:flex;justify-content:center}
      if(local)restoreState(local);
    }catch(e){}
    renderCloudHistory();cloudButtons();
-   if(!window.supabase){cloudStatus('Cloud service लोड होत नाही. इंटरनेट तपासा.');return;}
+   if(!window.supabase){cloudStatus('Cloud service Not loading. Check your Internet connection.');return;}
    cloudClient=window.supabase.createClient(CLOUD_URL,CLOUD_KEY);
    document.getElementById('cloudLogin').addEventListener('click',async()=>{
      const email=document.getElementById('cloudEmail').value.trim();
      const password=document.getElementById('cloudPassword').value;
-     if(!email||!password){cloudStatus('कृपया Email आणि Password भरा.');return;}
-     cloudStatus('Login होत आहे…');
+     if(!email||!password){cloudStatus('Please enter your Email and Password.');return;}
+     cloudStatus('Login In progress…');
      const {data,error}=await cloudClient.auth.signInWithPassword({email,password});
-     if(error){cloudStatus('Login अयशस्वी: '+error.message);return;}
+     if(error){cloudStatus('Login Failed: '+error.message);return;}
      cloudUser=data.user;await restoreCloud();cloudButtons();
    });
    document.getElementById('cloudSignup').addEventListener('click',async()=>{
      const email=document.getElementById('cloudEmail').value.trim();
      const password=document.getElementById('cloudPassword').value;
-     if(!email||password.length<6){cloudStatus('योग्य Email आणि किमान 6 अक्षरांचा Password भरा.');return;}
-     cloudStatus('Account तयार होत आहे…');
+     if(!email||password.length<6){cloudStatus('Enter a valid Email and a Password of at least 6 characters.');return;}
+     cloudStatus('Account Creating...…');
      const {data,error}=await cloudClient.auth.signUp({email,password,emailRedirectTo:location.href});
-     if(error){cloudStatus('Account तयार झाले नाही: '+error.message);return;}
+     if(error){cloudStatus('Account Could not create: '+error.message);return;}
      if(data.session&&data.user){cloudUser=data.user;await restoreCloud();cloudButtons();}
-     else cloudStatus('Verification Email पाठवला आहे. Email verify करून Login करा.');
+     else cloudStatus('Verification Email Sent. Verify your Email and log in.');
    });
    document.getElementById('cloudSync').addEventListener('click',saveCloud);
    document.getElementById('cloudLogout').addEventListener('click',async()=>{
      const {error}=await cloudClient.auth.signOut();
-     if(error){cloudStatus('Logout त्रुटी: '+error.message);return;}
-     cloudUser=null;cloudReady=false;cloudButtons();cloudStatus('Logout झाले. या डिव्हाइसवरील माहिती सुरक्षित आहे.');
+     if(error){cloudStatus('Logout Error: '+error.message);return;}
+     cloudUser=null;cloudReady=false;cloudButtons();cloudStatus('Logout Done. Your data on this device is safe.');
    });
    cloudClient.auth.getSession().then(async({data,error})=>{
-     if(error){cloudStatus('Auth त्रुटी: '+error.message);return;}
+     if(error){cloudStatus('Auth Error: '+error.message);return;}
      if(data.session&&data.session.user){cloudUser=data.session.user;await restoreCloud();}
    });
  }
@@ -780,7 +802,7 @@ body{min-height:100dvh;display:flex;justify-content:center}
   }
 
   async function uploadBackup(token) {
-    notice('Google Drive Backup तयार करत आहे…');
+    notice('Google Drive Backup Creating...…');
     const q = encodeURIComponent("name = '"+FOLDER_NAME+"' and mimeType = 'application/vnd.google-apps.folder' and trashed = false");
     const found = await driveRequest('https://www.googleapis.com/drive/v3/files?q='+q+'&fields=files(id,name)&pageSize=100', token);
     let folderId = found.files?.[0]?.id;
@@ -807,21 +829,21 @@ body{min-height:100dvh;display:flex;justify-content:center}
       headers:{'Content-Type':'multipart/related; boundary='+boundary},
       body:multipart
     });
-    notice('Google Drive Backup पूर्ण ✓  '+filename);
+    notice('Google Drive Backup Complete ✓  '+filename);
     return uploaded;
   }
 
   function beginBackup() {
     if (busy || window.pot7DriveBackupBusy) {
-      notice('Backup आधीच सुरू आहे.');
+      notice('Backup Already in progress.');
       return;
     }
     if (!navigator.onLine) {
-      notice('Internet उपलब्ध नाही. स्थानिक डेटा सुरक्षित आहे.', true);
+      notice('Internet Unavailable. Local data is safe.', true);
       return;
     }
     if (!window.google?.accounts?.oauth2) {
-      notice('Google Sign-In लोड झाले नाही. पेज Refresh करून पुन्हा Double Tap करा.', true);
+      notice('Google Sign-In Could not load. Refresh the page and Double Tap again.', true);
       return;
     }
     busy = true;
@@ -836,7 +858,7 @@ body{min-height:100dvh;display:flex;justify-content:center}
             await uploadBackup(tokenResponse.access_token);
           } catch (err) {
             const msg = String(err?.message || err);
-            notice(/storage|quota|space|limit/i.test(msg) ? 'Google Drive जागा अपुरी आहे. जुने Backup हटवलेले नाहीत; Sync थांबवला.' : 'Drive Backup अयशस्वी: '+msg, true);
+            notice(/storage|quota|space|limit/i.test(msg) ? 'Google Drive Insufficient storage space. Older backups were not deleted; sync has been paused.' : 'Drive Backup Failed: '+msg, true);
           } finally {
             busy = false;
             window.pot7DriveBackupBusy = false;
@@ -845,78 +867,87 @@ body{min-height:100dvh;display:flex;justify-content:center}
         error_callback: (err) => {
           busy = false;
           window.pot7DriveBackupBusy = false;
-          notice('Google Sign-In पूर्ण झाले नाही: '+(err?.message||err?.type||'पुन्हा प्रयत्न करा'), true);
+          notice('Google Sign-In Could not complete: '+(err?.message||err?.type||'Please try again'), true);
         }
       });
       tokenClient.requestAccessToken({prompt:''});
     } catch (err) {
       busy = false;
       window.pot7DriveBackupBusy = false;
-      notice('Drive Backup सुरू करता आले नाही: '+(err?.message||err), true);
+      notice('Drive Backup Could not start: '+(err?.message||err), true);
     }
   }
 
+  function openConfirm() {
+    const modal = document.getElementById('pot7DriveConfirm');
+    if (modal) modal.hidden = false;
+  }
+  function closeConfirm() {
+    const modal = document.getElementById('pot7DriveConfirm');
+    if (modal) modal.hidden = true;
+  }
   function attach() {
     const button = document.getElementById(BUTTON_ID);
-    if (!button || button.dataset.pot7DriveDoubleTap === '2') return;
-    button.dataset.pot7DriveDoubleTap = '2';
+    if (!button || button.dataset.pot7DriveDoubleTap === '1') return;
+    button.dataset.pot7DriveDoubleTap = '1';
+    let singleTimer = null;
+    let lastTapAt = 0;
 
-    // Mobile browsers do not reliably emit dblclick. Delay the original single-click
-    // action briefly so a second tap can be recognized before the Cloud modal opens.
-    let lastPointerAt = 0;
-    let singleTapTimer = null;
-    let allowOriginalClick = false;
-    let suppressGeneratedClick = false;
-
-    button.addEventListener('pointerdown', (event) => {
-      if (event.pointerType === 'mouse' && event.button !== 0) return;
-      const now = Date.now();
-      if (lastPointerAt && now - lastPointerAt <= 500) {
-        lastPointerAt = 0;
-        if (singleTapTimer !== null) {
-          clearTimeout(singleTapTimer);
-          singleTapTimer = null;
-        }
-        suppressGeneratedClick = true;
-        event.preventDefault();
-        event.stopPropagation();
-        const modalIds = ['mainCloudModal', 'cloudModal', 'millingCloudModal', 'cloudSyncModal', 'potCloudModal'];
-        for (const id of modalIds) {
-          const modal = document.getElementById(id);
-          if (modal) modal.hidden = true;
-        }
-        beginBackup();
-      } else {
-        lastPointerAt = now;
-      }
-    }, true);
-
-    // Keep the existing single-tap handler intact; replay it after the double-tap window.
+    // Delay a single tap briefly so a second tap can be recognized.
+    // Replaying the original click preserves the existing Supabase popup.
     button.addEventListener('click', (event) => {
-      if (allowOriginalClick) {
-        allowOriginalClick = false;
-        return;
-      }
+      if (button.dataset.pot7DriveReplay === '1' || event.detail === 0) return; // allow replay/native activation
       event.preventDefault();
       event.stopPropagation();
       event.stopImmediatePropagation();
-      if (suppressGeneratedClick) {
-        suppressGeneratedClick = false;
+
+      const now = Date.now();
+      if (lastTapAt && now - lastTapAt <= 450) {
+        clearTimeout(singleTimer);
+        singleTimer = null;
+        lastTapAt = 0;
+        openConfirm();
         return;
       }
-      if (singleTapTimer !== null) return;
-      singleTapTimer = setTimeout(() => {
-        singleTapTimer = null;
-        lastPointerAt = 0;
-        allowOriginalClick = true;
+      lastTapAt = now;
+      singleTimer = setTimeout(() => {
+        singleTimer = null;
+        lastTapAt = 0;
+        button.dataset.pot7DriveReplay = '1';
         button.click();
-      }, 500);
+        delete button.dataset.pot7DriveReplay;
+      }, 460);
     }, true);
 
+    // Allow the replayed single click to reach the original Supabase handler.
+    const originalClickGuard = (event) => {
+      if (button.dataset.pot7DriveReplay === '1') return;
+    };
+    // The capture handler above checks replay state before intercepting.
+    const prior = button.onclick;
+    button.addEventListener('click', (event) => {
+      if (button.dataset.pot7DriveReplay === '1') {
+        event.stopImmediatePropagation();
+        if (typeof prior === 'function') prior.call(button, event);
+      }
+    }, false);
     button.style.touchAction = 'manipulation';
+
+    const cancel = document.getElementById('pot7DriveCancel');
+    const connect = document.getElementById('pot7DriveConnect');
+    const modal = document.getElementById('pot7DriveConfirm');
+    if (cancel) cancel.addEventListener('click', closeConfirm);
+    if (connect) connect.addEventListener('click', () => {
+      closeConfirm();
+      beginBackup();
+    });
+    if (modal) modal.addEventListener('click', (event) => {
+      if (event.target === modal) closeConfirm();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') closeConfirm();
+    });
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', attach, {once:true});
-  else attach();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', attach, {once:true});
   else attach();
 })();

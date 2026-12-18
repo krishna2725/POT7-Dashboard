@@ -1,4 +1,4 @@
-<!doctype html><html lang="mr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#080d1c"><title>POT 7 Personal Operative Tracker – Master Credit Register</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#080d1c"><title>POT 7 Personal Operative Tracker – Master Credit Register</title>
 <style>
 :root{--bg:#080d1c;--tx:#f4f7ff;--mut:#aab5d0;--cyan:#6ee7f9;--blue:#8ca8ff;--green:#65e6b1;--red:#ff829e;--line:rgba(255,255,255,.17);--glass:rgba(255,255,255,.075)}
 *{box-sizing:border-box}body{margin:0;color:var(--tx);font:14px system-ui;background:radial-gradient(ellipse at 10% 0%,#293d70 0,transparent 38%),radial-gradient(ellipse at 90% 20%,#124b50 0,transparent 32%),radial-gradient(ellipse at 50% 100%,#30234f 0,transparent 38%),var(--bg);background-attachment:fixed}
@@ -37,8 +37,8 @@ header,.toolbar,.section{padding:17px;margin-bottom:15px}header{display:flex;jus
 <div class="cloud-modal" id="cloudModal" hidden>
   <div class="cloud-card" role="dialog" aria-modal="true" aria-labelledby="cloudTitle">
     <div class="cloud-head"><b id="cloudTitle">☁ POT Cloud & Sync</b><button type="button" id="cloudClose" class="cloud-x" aria-label="Close">×</button></div>
-    <p class="cloud-status" id="cloudStatus">Login करा किंवा नवीन खाते तयार करा. तुमचा Credit Register Cloud मध्ये सुरक्षित ठेवा.</p>
-    <label for="cloudEmail">Email</label><input id="cloudEmail" type="email" autocomplete="username" placeholder="तुमचा Email">
+    <p class="cloud-status" id="cloudStatus">Login Sign in or create a new account. Keep your Credit Register safe in the Cloud.</p>
+    <label for="cloudEmail">Email</label><input id="cloudEmail" type="email" autocomplete="username" placeholder="Your Email">
     <label for="cloudPassword">Password</label><input id="cloudPassword" type="password" autocomplete="current-password" placeholder="Password">
     <div class="cloud-actions">
       <button type="button" class="primary" id="cloudLoginBtn" onclick="cloudLogin()">Login & Restore</button>
@@ -46,20 +46,20 @@ header,.toolbar,.section{padding:17px;margin-bottom:15px}header{display:flex;jus
       <button type="button" id="cloudSyncBtn" onclick="cloudSyncNow()" hidden>Sync Now</button>
       <button type="button" id="cloudLogoutBtn" onclick="cloudLogout()" hidden>Logout</button>
     </div>
-    <div class="sub" style="margin-top:10px">पहिल्यांदा Create Account करा. नंतर Login & Restore केल्यावर Cloud मधील Accounts आणि Transactions परत येतील. प्रत्येक Save नंतर Cloud Sync आपोआप होईल.</div>
+    <div class="sub" style="margin-top:10px">Create an account first. Then log in & Restore After login, your Cloud Accounts and Transactions will be restored. Cloud Sync will run automatically after every save.</div>
   </div>
 </div>
 
-<div class="hero"><div class="glass"><div class="eyebrow">TOTAL OUTSTANDING</div><div class="big" id="heroOut">₹32,948.34</div><div class="muted">एकूण Credit Card थकबाकी</div><p><span id="count" class="sub">17 Accounts</span> · <span class="sub">Version 1.5</span></p></div><div class="glass"><div class="muted">Credit Utilization</div><div class="big" id="util">5.50%</div><div class="progress"><span id="utilbar" style="width:5.5%"></span></div><div class="muted">Available Credit <b id="availpct">94.50%</b></div></div></div>
+<div class="hero"><div class="glass"><div class="eyebrow">TOTAL OUTSTANDING</div><div class="big" id="heroOut">₹32,948.34</div><div class="muted">Total Credit Card Outstanding</div><p><span id="count" class="sub">17 Accounts</span> · <span class="sub">Version 1.5</span></p></div><div class="glass"><div class="muted">Credit Utilization</div><div class="big" id="util">5.50%</div><div class="progress"><span id="utilbar" style="width:5.5%"></span></div><div class="muted">Available Credit <b id="availpct">94.50%</b></div></div></div>
 <div class="metrics"><div class="glass metric"><small>Total Credit Limit</small><strong id="limit">₹5,98,750</strong></div><div class="glass metric"><small>Total Outstanding</small><strong id="out">₹32,948.34</strong></div><div class="glass metric"><small>Remaining Limit</small><strong id="remain">₹5,65,801.66</strong></div><div class="glass metric"><small>Repayments Recorded</small><strong id="payments">₹6,482.38</strong></div></div>
 <div class="glass toolbar"><div class="tabs"><button class="tab active" onclick="tab('overview',this)">Overview</button><button class="tab" onclick="tab('accounts',this)">Accounts</button><button class="tab" onclick="tab('transactions',this)">Transactions</button><button class="tab" onclick="tab('reminders',this)">Reminders</button></div><div class="actions"><button class="primary" onclick="accountForm()">＋ Add Account</button><button onclick="txForm()">＋ Add Transaction</button></div></div>
 <div id="overview" class="panel active"><div class="grid"><div class="glass chart"><h2>Outstanding · Line</h2><div id="line"></div></div><div class="glass chart"><h2>Outstanding · Bar</h2><div id="bars"></div></div><div class="glass chart"><h2>Remaining Limit</h2><div id="remainingBars"></div></div><div class="glass chart"><h2>Credit Utilization</h2><div class="pie" id="pie"><b id="pieText">5.50%<br><small>Used</small></b></div><div class="legend">● Outstanding　○ Available</div></div></div><div class="glass section" style="margin-top:14px"><h2>Highest Outstanding Accounts</h2><div id="snapshot"></div></div></div>
-<div id="accounts" class="panel"><div class="glass section"><div class="head"><div><h2>Complete Account Register</h2><div class="sub">प्रत्येक field edit करा. Delete करण्याची सुविधाही उपलब्ध.</div></div><input id="search" placeholder="Search account..." style="max-width:220px" oninput="renderAccounts()"></div><div class="tablewrap"><table><thead><tr><th>Card Name</th><th>Total Limit</th><th>Due Date</th><th>Statement Date</th><th>Outstanding</th><th>Remaining</th><th>Reminder -5</th><th>Reminder -1</th><th>Actions</th></tr></thead><tbody id="accountRows"></tbody></table></div></div></div>
+<div id="accounts" class="panel"><div class="glass section"><div class="head"><div><h2>Complete Account Register</h2><div class="sub">Edit each field. Delete is also available.</div></div><input id="search" placeholder="Search account..." style="max-width:220px" oninput="renderAccounts()"></div><div class="tablewrap"><table><thead><tr><th>Card Name</th><th>Total Limit</th><th>Due Date</th><th>Statement Date</th><th>Outstanding</th><th>Remaining</th><th>Reminder -5</th><th>Reminder -1</th><th>Actions</th></tr></thead><tbody id="accountRows"></tbody></table></div></div></div>
 <div id="transactions" class="panel"><div class="glass section"><div class="head"><div><h2>Transaction & Transition History</h2><div class="sub">Transaction Edit / Delete / Add</div></div><button class="primary" onclick="txForm()">＋ Add Transaction</button></div><div id="txList"></div></div></div>
-<div id="reminders" class="panel"><div class="glass section"><h2>Credit Card Due Reminder Dates</h2><div class="sub" style="margin-bottom:14px">Due date च्या 5 दिवस आणि 1 दिवस आधी.</div><div class="reminders" id="reminderList"></div><p class="sub">Accounts टॅबमधील 🔔 चिन्हावर क्लिक केल्यास संबंधित आधीच तयार केलेला Google Calendar Reminder थेट उघडतो.</p></div></div>
-<div class="sub" style="text-align:center;padding:18px">Local browser storage · ☁️ Calendar Sync एकदाच सेट करा · बदल Save केल्यावर Calendar Events अपडेट होतात · नियमित JSON Backup ठेवा.</div></div>
+<div id="reminders" class="panel"><div class="glass section"><h2>Credit Card Due Reminder Dates</h2><div class="sub" style="margin-bottom:14px">Due date 5 days and 1 day before.</div><div class="reminders" id="reminderList"></div><p class="sub">Accounts In the tab, 🔔 Clicking the icon opens the corresponding pre-created Google Calendar reminder directly.</p></div></div>
+<div class="sub" style="text-align:center;padding:18px">Local browser storage · ☁️ Calendar Sync Set once · Calendar events update when changes are saved · Keep regular JSON backups.</div></div>
 <div class="modal" id="am"><div class="glass dialog"><div class="head"><h2 id="atitle">Account</h2><button onclick="closeM('am')">✕</button></div><div class="formgrid" id="af"></div><div class="actions" style="justify-content:flex-end;margin-top:16px"><button onclick="closeM('am')">Cancel</button><button class="primary" onclick="saveAccountForm()">Save Account</button></div></div></div>
-<div class="modal" id="tm"><div class="glass dialog"><div class="head"><h2 id="ttitle">Transaction</h2><button onclick="closeM('tm')">✕</button></div><div class="formgrid" id="tf"></div><div class="actions" style="justify-content:flex-end;margin-top:16px"><button onclick="closeM('tm')">Cancel</button><button class="primary" onclick="saveTxForm()">Save Transaction</button></div></div></div><div class="modal" id="rm"><div class="glass dialog"><div class="head"><h2 id="rtitle">🔔 Google Calendar Reminder</h2><button onclick="closeM('rm')">✕</button></div><p class="sub" id="rinfo">Google Calendar मध्ये Event तयार करा.</p><textarea id="rprompt" rows="5" style="width:100%;resize:vertical;color:white;background:rgba(5,10,25,.6);border:1px solid var(--line);border-radius:12px;padding:12px"></textarea><div class="actions" style="justify-content:flex-end;margin-top:14px"><button onclick="copyReminder()">📋 Copy Event Details</button><button class="primary" onclick="openChatGPT()">Open Google Calendar ↗</button></div><p class="sub">Google Calendar उघडल्यानंतर Event तपासा आणि Save करा. Reminder notification तुमच्या Google Calendar notification settings नुसार येईल.</p></div></div>
+<div class="modal" id="tm"><div class="glass dialog"><div class="head"><h2 id="ttitle">Transaction</h2><button onclick="closeM('tm')">✕</button></div><div class="formgrid" id="tf"></div><div class="actions" style="justify-content:flex-end;margin-top:16px"><button onclick="closeM('tm')">Cancel</button><button class="primary" onclick="saveTxForm()">Save Transaction</button></div></div></div><div class="modal" id="rm"><div class="glass dialog"><div class="head"><h2 id="rtitle">🔔 Google Calendar Reminder</h2><button onclick="closeM('rm')">✕</button></div><p class="sub" id="rinfo">Google Calendar Create an event in</p><textarea id="rprompt" rows="5" style="width:100%;resize:vertical;color:white;background:rgba(5,10,25,.6);border:1px solid var(--line);border-radius:12px;padding:12px"></textarea><div class="actions" style="justify-content:flex-end;margin-top:14px"><button onclick="copyReminder()">📋 Copy Event Details</button><button class="primary" onclick="openChatGPT()">Open Google Calendar ↗</button></div><p class="sub">Google Calendar After opening, review the event and save it. Reminder notifications follow your Google Calendar notification settings.</p></div></div>
 <div class="toast" id="toast"></div><div id="potKeyboardModal" aria-hidden="true"><iframe id="potKeyboardFrame" title="POT 7 Custom Universal Keyboard"></iframe></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.95.0"></script>
 <script>
@@ -76,7 +76,7 @@ let db={version:"1.5",accounts:seedA,transactions:seedT},editA=null,editT=null;
 const $=id=>document.getElementById(id),n=v=>Math.round((Number(v)||0)*100)/100,fmt=v=>"₹"+n(v).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2}).replace(/\\.00$/,"");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function total(){let l=db.accounts.reduce((s,a)=>s+n(a.limit),0),o=db.accounts.reduce((s,a)=>s+n(a.outstanding),0),p=db.transactions.filter(t=>normalTxType(t.type)==="Repayment").reduce((s,t)=>s+n(t.amount),0);return{l,o,r:l-o,p,u:l?o/l*100:0}}
-function save(){localStorage.setItem("POT62_CREDIT_V15",JSON.stringify(db));render();toast("डेटा Save झाला.");queueCalendarSync();scheduleCloudSave()}
+function save(){localStorage.setItem("POT62_CREDIT_V15",JSON.stringify(db));render();toast("Data saved.");queueCalendarSync();scheduleCloudSave()}
 function load(){try{let x=JSON.parse(localStorage.getItem("POT62_CREDIT_V15"));if(x?.accounts&&x?.transactions)db=x}catch(e){}}
 function toast(s){$("toast").textContent=s;$("toast").style.display="block";setTimeout(()=>$("toast").style.display="none",2200)}
 function tab(id,b){document.querySelectorAll(".panel").forEach(x=>x.classList.remove("active"));$(id).classList.add("active");document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));b.classList.add("active")}
@@ -88,10 +88,10 @@ function bars(arr,key,max,green=false){return arr.map(a=>`<div class="bar"><span
 function render(){let t=total();$("heroOut").textContent=fmt(t.o);$("out").textContent=fmt(t.o);$("limit").textContent=fmt(t.l);$("remain").textContent=fmt(t.r);$("payments").textContent=fmt(t.p);$("util").textContent=t.u.toFixed(2)+"%";$("availpct").textContent=(100-t.u).toFixed(2)+"%";$("utilbar").style.width=Math.min(100,t.u)+"%";$("pieText").innerHTML=t.u.toFixed(2)+"%<br><small>Used</small>";$("pie").style.setProperty("--used",t.u+"%");$("count").textContent=db.accounts.length+" Accounts";
  let s=[...db.accounts].sort((a,b)=>b.outstanding-a.outstanding),mx=Math.max(1,...s.map(a=>a.outstanding));$("line").innerHTML=bars(s,"outstanding",mx);$("bars").innerHTML=bars(s,"outstanding",mx);let r=[...db.accounts].map(a=>({...a,remaining:a.limit-a.outstanding})).sort((a,b)=>b.remaining-a.remaining);$("remainingBars").innerHTML=bars(r,"remaining",Math.max(1,...r.map(a=>a.remaining)),true);$("snapshot").innerHTML=bars(s.slice(0,5),"outstanding",mx);
  renderAccounts();renderTx();renderReminders()}
-function renderAccounts(){let q=($("search")?.value||"").toLowerCase();$("accountRows").innerHTML=db.accounts.filter(a=>a.name.toLowerCase().includes(q)).map(a=>`<tr><td><input class="nm" disabled value="${esc(a.name)}" onchange="editAField('${a.id}','name',this.value)"></td><td><input disabled type="number" value="${a.limit}" onchange="editAField('${a.id}','limit',this.value)"></td><td><input disabled value="${esc(formatCreditDate(a.due)||a.due)}" onchange="editAField('${a.id}','due',this.value)"></td><td><input disabled value="${esc(formatCreditDate(a.statement)||a.statement)}" onchange="editAField('${a.id}','statement',this.value)"></td><td><input disabled type="number" value="${a.outstanding}" onchange="editAField('${a.id}','outstanding',this.value)"></td><td><b>${fmt(a.limit-a.outstanding)}</b></td><td>${dateMinus(a.due,5)}<br><button class="small" title="Google Calendar मधील 5 दिवस आधीचा Reminder उघडा" aria-label="Open 5-day Google Calendar reminder" onclick="openSyncedReminder('${esc(a.name)}',5)">🔔</button></td><td>${dateMinus(a.due,1)}<br><button class="small" title="Google Calendar मधील 1 दिवस आधीचा Reminder उघडा" aria-label="Open 1-day Google Calendar reminder" onclick="openSyncedReminder('${esc(a.name)}',1)">🔔</button></td><td><div class="actions"><button class="small edit-pencil" title="Edit this account" aria-label="Edit this account" onclick="toggleAccountEdit(this)">✏️</button><button class="small danger" onclick="delA('${a.id}')">Delete</button></div></td></tr>`).join("");document.querySelectorAll("#accountRows tr").forEach(row=>{const f=row.querySelectorAll("input");if(f[1])potAttachKeyboard(f[1],"calc");if(f[4])potAttachKeyboard(f[4],"calc");if(f[2]){f[2].dataset.dateformat="full";potAttachKeyboard(f[2],"date");}if(f[3]){f[3].dataset.dateformat="full";potAttachKeyboard(f[3],"date");}})}
-function toggleAccountEdit(btn){const row=btn.closest('tr');const fields=row.querySelectorAll('input');const unlock=btn.dataset.editing!=='true';fields.forEach(el=>el.disabled=!unlock);btn.dataset.editing=String(unlock);btn.textContent=unlock?'✓':'✏️';btn.title=unlock?'Editing enabled — tap to lock':'Edit this account';row.classList.toggle('row-editing',unlock);if(!unlock){fields.forEach(el=>el.blur());toast('बदल Save झाले.');}}
-function editAField(id,k,v){let a=db.accounts.find(x=>x.id===id);a[k]=["limit","outstanding"].includes(k)?n(v):(["due","statement"].includes(k)?(formatCreditDate(v)||v):v);if(a.outstanding>a.limit){alert("Outstanding Limit पेक्षा जास्त नसावे.");a.outstanding=a.limit}save()}
-function delA(id){let a=db.accounts.find(x=>x.id===id);if(confirm(a.name+" Delete करायचे?")){db.accounts=db.accounts.filter(x=>x.id!==id);save()}}
+function renderAccounts(){let q=($("search")?.value||"").toLowerCase();$("accountRows").innerHTML=db.accounts.filter(a=>a.name.toLowerCase().includes(q)).map(a=>`<tr><td><input class="nm" disabled value="${esc(a.name)}" onchange="editAField('${a.id}','name',this.value)"></td><td><input disabled type="number" value="${a.limit}" onchange="editAField('${a.id}','limit',this.value)"></td><td><input disabled value="${esc(formatCreditDate(a.due)||a.due)}" onchange="editAField('${a.id}','due',this.value)"></td><td><input disabled value="${esc(formatCreditDate(a.statement)||a.statement)}" onchange="editAField('${a.id}','statement',this.value)"></td><td><input disabled type="number" value="${a.outstanding}" onchange="editAField('${a.id}','outstanding',this.value)"></td><td><b>${fmt(a.limit-a.outstanding)}</b></td><td>${dateMinus(a.due,5)}<br><button class="small" title="Google Calendar Open the reminder 5 days before in" aria-label="Open 5-day Google Calendar reminder" onclick="openSyncedReminder('${esc(a.name)}',5)">🔔</button></td><td>${dateMinus(a.due,1)}<br><button class="small" title="Google Calendar Open the reminder 1 day before in" aria-label="Open 1-day Google Calendar reminder" onclick="openSyncedReminder('${esc(a.name)}',1)">🔔</button></td><td><div class="actions"><button class="small edit-pencil" title="Edit this account" aria-label="Edit this account" onclick="toggleAccountEdit(this)">✏️</button><button class="small danger" onclick="delA('${a.id}')">Delete</button></div></td></tr>`).join("");document.querySelectorAll("#accountRows tr").forEach(row=>{const f=row.querySelectorAll("input");if(f[1])potAttachKeyboard(f[1],"calc");if(f[4])potAttachKeyboard(f[4],"calc");if(f[2]){f[2].dataset.dateformat="full";potAttachKeyboard(f[2],"date");}if(f[3]){f[3].dataset.dateformat="full";potAttachKeyboard(f[3],"date");}})}
+function toggleAccountEdit(btn){const row=btn.closest('tr');const fields=row.querySelectorAll('input');const unlock=btn.dataset.editing!=='true';fields.forEach(el=>el.disabled=!unlock);btn.dataset.editing=String(unlock);btn.textContent=unlock?'✓':'✏️';btn.title=unlock?'Editing enabled — tap to lock':'Edit this account';row.classList.toggle('row-editing',unlock);if(!unlock){fields.forEach(el=>el.blur());toast('Changes saved.');}}
+function editAField(id,k,v){let a=db.accounts.find(x=>x.id===id);a[k]=["limit","outstanding"].includes(k)?n(v):(["due","statement"].includes(k)?(formatCreditDate(v)||v):v);if(a.outstanding>a.limit){alert("Outstanding Limit must not exceed.");a.outstanding=a.limit}save()}
+function delA(id){let a=db.accounts.find(x=>x.id===id);if(confirm(a.name+" Delete Do you want to continue?")){db.accounts=db.accounts.filter(x=>x.id!==id);save()}}
 function renderTx(){$("txList").innerHTML=db.transactions.map(t=>`<div class="history"><div class="hrow"><div><b>${esc(t.id)} · ${esc(t.account)}</b><div class="sub">${esc(t.date)} · ${esc(t.type)}</div></div><b style="color:${t.type==="Repayment"?"var(--green)":"#ffd27a"}">${fmt(t.amount)}</b></div><div class="sub">${esc(t.note||"")}</div><div class="actions" style="margin-top:10px"><button class="small edit-pencil" title="Edit transaction" onclick="txForm('${t.id}')">✏️</button><button class="small danger" onclick="delT('${t.id}')">Delete</button></div></div>`).join("")||"No transactions"}
 function txEffect(type,amount){return normalTxType(type)==="Repayment"?-n(amount):n(amount)}
 function normalTxType(type){
@@ -102,26 +102,26 @@ function getAccountByName(name){return db.accounts.find(a=>a.name===name)}
 function validateTxBalance(changes){
  for(const [name,balance] of changes){
   const a=getAccountByName(name);
-  if(!a)return "Transaction साठी संबंधित Account सापडले नाही.";
-  if(balance < -0.001)return a.name+" चे Outstanding शून्यापेक्षा कमी होईल. Amount तपासा.";
-  if(balance > n(a.limit)+0.001)return a.name+" चे Outstanding Total Limit पेक्षा जास्त होईल.";
+  if(!a)return "Transaction No matching account found for";
+  if(balance < -0.001)return a.name+" outstanding will become negative. Check the amount.";
+  if(balance > n(a.limit)+0.001)return a.name+" outstanding will exceed the total limit.";
  }
  return "";
 }
 function delT(id){
  const t=db.transactions.find(x=>x.id===id);if(!t)return;
- if(!confirm(id+" Delete करायचा? संबंधित Outstanding पुन्हा Adjust होईल. पुढे जायचे?"))return;
- const a=getAccountByName(t.account);if(!a)return alert("संबंधित Account सापडले नाही.");
+ if(!confirm(id+" Delete Do you want to proceed? The related outstanding amount will be adjusted again."))return;
+ const a=getAccountByName(t.account);if(!a)return alert("Related account not found.");
  const next=n(a.outstanding-txEffect(t.type,t.amount));
  const err=validateTxBalance([[a.name,next]]);if(err)return alert(err);
  a.outstanding=next;
  db.transactions=db.transactions.filter(x=>x.id!==id);save();
 }
-function renderReminders(){let g={};db.accounts.forEach(a=>{let label=formatCreditDate(a.due)||a.due;(g[label]??=[]).push(a)});$("reminderList").innerHTML=Object.entries(g).map(([d,a])=>`<div class="reminder"><b>Due ${esc(d)}</b><div class="sub">5 दिवस आधी: ${dateMinus(d,5)}<br>1 दिवस आधी: ${dateMinus(d,1)}<br>${a.length} खाते</div></div>`).join("")}
+function renderReminders(){let g={};db.accounts.forEach(a=>{let label=formatCreditDate(a.due)||a.due;(g[label]??=[]).push(a)});$("reminderList").innerHTML=Object.entries(g).map(([d,a])=>`<div class="reminder"><b>Due ${esc(d)}</b><div class="sub">5 days before: ${dateMinus(d,5)}<br>1 days before: ${dateMinus(d,1)}<br>${a.length} Account</div></div>`).join("")}
 function dueDateISO(d){let due=parseCreditDate(d);return due&&Number.isFinite(due.getTime())?due:null}
 
 
-// Google Calendar मध्ये प्रत्यक्ष तयार केलेल्या POT 7 reminder events चे थेट links
+// Google Calendar Direct links to the POT 7 reminder events actually created in
 const calendarReminderLinks={
 "Google Pay Flex Axis Bank Credit Card|1":"https://calendar.google.com/calendar/event?eid=c2JjZGZnMjY4bTZkdTJwYnVuZDgxajV0NzggaWFta3Jpc2huYWthZGFtQG0",
 "Axis Bank Mastercard|1":"https://calendar.google.com/calendar/event?eid=cW9qZG42dTZxbm9nbHJpYnRoY2FjOTMzY3MgaWFta3Jpc2huYWthZGFtQG0",
@@ -142,12 +142,12 @@ const calendarReminderLinks={
 "BOB Uni Visa Credit Card|1":"https://calendar.google.com/calendar/event?eid=dnI0dHE2bWcwOW1yZjJ1NTkwZzFua3N2c2sgaWFta3Jpc2huYWthZGFtQG0",
 "BOB Uni RuPay Credit Card|5":"https://calendar.google.com/calendar/event?eid=ZGE2MzhnZG1rc29obGxrZjY2ZzFnNGt0dGcgaWFta3Jpc2huYWthZGFtQG0"
 };
-function openSyncedReminder(name,days){let url=calendarReminderLinks[name+"|"+days];if(url){window.open(url,"_blank");}else{alert("या Reminder ची Calendar entry सध्या उपलब्ध नाही (कदाचित तारीख निघून गेली आहे). नवीन Reminder सेट करण्यासाठी Set वापरा.");}}
+function openSyncedReminder(name,days){let url=calendarReminderLinks[name+"|"+days];if(url){window.open(url,"_blank");}else{alert("The calendar entry for this reminder is currently unavailable (the date may have passed). Use Set to create a new reminder.");}}
 
 function reminderPrompt(id,days){
  let a=db.accounts.find(x=>x.id===id); if(!a)return;
  let due=dueDateISO(a.due);
- if(!due){alert("Due Date DD-MM-YYYY स्वरूपात भरा. उदा. 08-12-2026");return}
+ if(!due){alert("Due Date DD-MM-YYYY Enter in this format. Example: 08-12-2026");return}
  let r=new Date(due); r.setDate(r.getDate()-days);
  let ymd=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("");
  let start=new Date(r); start.setHours(9,0,0,0);
@@ -156,16 +156,16 @@ function reminderPrompt(id,days){
  let title=a.name+" — Credit Card Payment Due in "+days+" Day(s)";
  let details="Credit Card: "+a.name+"\nDue Date: "+due.toLocaleDateString("en-IN",{day:"2-digit",month:"long",year:"numeric"})+"\nOutstanding: ₹"+Number(a.outstanding||0).toLocaleString("en-IN")+"\n\nPlease make the payment before the due date.";
  let url="https://calendar.google.com/calendar/render?action=TEMPLATE&text="+encodeURIComponent(title)+"&dates="+stamp(start)+"/"+stamp(finish)+"&details="+encodeURIComponent(details)+"&ctz=Asia%2FKolkata";
- $("rtitle").textContent="🔔 "+a.name+" · "+days+" दिवस आधी";
- $("rinfo").textContent="Google Calendar Event: "+r.toLocaleDateString("en-IN",{day:"2-digit",month:"long",year:"numeric"})+" · सकाळी 9:00";
+ $("rtitle").textContent="🔔 "+a.name+" · "+days+" days before";
+ $("rinfo").textContent="Google Calendar Event: "+r.toLocaleDateString("en-IN",{day:"2-digit",month:"long",year:"numeric"})+" · 9:00 AM";
  $("rprompt").value=title+"\n"+details+"\n\nEvent date: "+r.toLocaleDateString("en-IN")+" at 9:00 AM (Asia/Kolkata)";
  window.currentCalendarUrl=url;
  $("rm").classList.add("show");
 }
 async function copyReminder(){
  let v=$("rprompt").value;
- try{await navigator.clipboard.writeText(v);toast("Event details Copy झाले.")}
- catch(e){$("rprompt").focus();$("rprompt").select();try{document.execCommand("copy");toast("Event details Copy झाले.")}catch(x){toast("Event details निवडले आहेत. Copy करा.")}}
+ try{await navigator.clipboard.writeText(v);toast("Event details Copy Done.")}
+ catch(e){$("rprompt").focus();$("rprompt").select();try{document.execCommand("copy");toast("Event details Copy Done.")}catch(x){toast("Event details selected. Copy them.")}}
 }
 function openChatGPT(){
  if(!window.currentCalendarUrl)return;
@@ -174,13 +174,13 @@ function openChatGPT(){
 
 // Google Calendar automatic sync bridge (requires one-time Apps Script deployment)
 function getCalendarSyncConfig(){try{return JSON.parse(localStorage.getItem("POT62_CALENDAR_SYNC")||"{}")}catch(e){return {}}}
-function configureCalendarSync(){let c=getCalendarSyncConfig();let url=prompt("Google Apps Script Web App URL ( /exec ) पेस्ट करा:",c.url||"");if(url===null)return;let token=prompt("Sync Secret Token टाका:",c.token||"");if(token===null)return;if(!url.trim()||!token.trim()){alert("URL आणि Secret Token दोन्ही आवश्यक आहेत.");return}localStorage.setItem("POT62_CALENDAR_SYNC",JSON.stringify({url:url.trim(),token:token.trim()}));syncCalendarNow()}
+function configureCalendarSync(){let c=getCalendarSyncConfig();let url=prompt("Google Apps Script Web App URL ( /exec ) Paste:",c.url||"");if(url===null)return;let token=prompt("Sync Secret Token Enter:",c.token||"");if(token===null)return;if(!url.trim()||!token.trim()){alert("URL and Secret Token are both required.");return}localStorage.setItem("POT62_CALENDAR_SYNC",JSON.stringify({url:url.trim(),token:token.trim()}));syncCalendarNow()}
 function queueCalendarSync(){let c=getCalendarSyncConfig();if(c.url&&c.token){clearTimeout(window.potSyncTimer);window.potSyncTimer=setTimeout(syncCalendarNow,700)}}
-function syncCalendarNow(){let c=getCalendarSyncConfig();if(!c.url||!c.token){toast("Calendar Sync जोडण्यासाठी ☁️ Calendar Sync निवडा.");return}let payload={secret:c.token,accounts:db.accounts.map(a=>({id:a.id,name:a.name,due:a.due,outstanding:a.outstanding}))};try{fetch(c.url,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(payload),keepalive:true}).then(()=>toast("Calendar Sync request पाठवली. Google Calendar मध्ये तपासा." )).catch(()=>alert("Sync request पाठवता आली नाही. Web App URL तपासा."))}catch(e){alert("Sync request पाठवता आली नाही. Web App URL तपासा.")}}
+function syncCalendarNow(){let c=getCalendarSyncConfig();if(!c.url||!c.token){toast("Calendar Sync To connect ☁️ Calendar Sync Select.");return}let payload={secret:c.token,accounts:db.accounts.map(a=>({id:a.id,name:a.name,due:a.due,outstanding:a.outstanding}))};try{fetch(c.url,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(payload),keepalive:true}).then(()=>toast("Calendar Sync request Sent. Check Google Calendar." )).catch(()=>alert("Sync request Could not send. Check the Web App URL."))}catch(e){alert("Sync request Could not send. Check the Web App URL.")}}
 function closeM(id){$(id).classList.remove("show")}
 function inp(id,label,val,type="text"){return `<div><label>${label}</label><input id="${id}" type="${type}" value="${esc(val)}" ${type==="number"?'step="0.01" min="0"':""}></div>`}
 function accountForm(id=null){editA=id;let a=id?db.accounts.find(x=>x.id===id):{name:"",limit:0,due:"",statement:"",outstanding:0};$("atitle").textContent=id?"Edit Account":"Add Account";$("af").innerHTML=inp("an","Card Name",a.name)+inp("al","Total Limit",a.limit,"number")+inp("ad","Due Date (DD-MM-YYYY)",formatCreditDate(a.due)||a.due)+inp("as","Statement Date (DD-MM-YYYY)",formatCreditDate(a.statement)||a.statement)+inp("ao","Outstanding",a.outstanding,"number");$("am").classList.add("show");potSetupKeyboardFields()}
-function saveAccountForm(){let a={name:$("an").value.trim(),limit:n($("al").value),due:formatCreditDate($("ad").value)||$("ad").value.trim(),statement:formatCreditDate($("as").value)||$("as").value.trim(),outstanding:n($("ao").value)};if(!a.name||a.limit<0||a.outstanding<0||a.outstanding>a.limit)return alert("Account details तपासा.");if(editA)Object.assign(db.accounts.find(x=>x.id===editA),a);else db.accounts.push({id:"AC-"+Date.now(),...a});closeM("am");save()}
+function saveAccountForm(){let a={name:$("an").value.trim(),limit:n($("al").value),due:formatCreditDate($("ad").value)||$("ad").value.trim(),statement:formatCreditDate($("as").value)||$("as").value.trim(),outstanding:n($("ao").value)};if(!a.name||a.limit<0||a.outstanding<0||a.outstanding>a.limit)return alert("Account details Check.");if(editA)Object.assign(db.accounts.find(x=>x.id===editA),a);else db.accounts.push({id:"AC-"+Date.now(),...a});closeM("am");save()}
 function txForm(id=null){
  editT=id;
  let t=id?db.transactions.find(x=>x.id===id):{id:"CR-"+String(db.transactions.length+1).padStart(3,"0"),account:db.accounts[0]?.name||"",date:"08-12-2026",type:"Repayment",amount:0,note:""};
@@ -191,16 +191,16 @@ function txForm(id=null){
 }
 function saveTxForm(){
  let t={id:$("ti").value.trim(),account:$("ta").value,date:$("td").value.trim(),type:$("tt").value,amount:n($("tam").value),note:$("tn").value};
- if(!t.id||t.amount<=0)return alert("Transaction ID आणि शून्यापेक्षा जास्त Amount भरा.");
- if(db.transactions.some(x=>x.id===t.id&&x.id!==editT))return alert("हा Transaction ID आधीपासून वापरला आहे.");
+ if(!t.id||t.amount<=0)return alert("Transaction ID and enter an amount greater than zero.");
+ if(db.transactions.some(x=>x.id===t.id&&x.id!==editT))return alert("This Transaction ID is already in use.");
  const changes=new Map();
  if(editT){
-  const old=db.transactions.find(x=>x.id===editT);if(!old)return alert("जुना Transaction सापडला नाही.");
-  const oldAcc=getAccountByName(old.account);if(!oldAcc)return alert("जुन्या Transaction चे Account सापडले नाही.");
+  const old=db.transactions.find(x=>x.id===editT);if(!old)return alert("Old transaction not found.");
+  const oldAcc=getAccountByName(old.account);if(!oldAcc)return alert("The account for the old transaction was not found.");
   changes.set(old.account,n(oldAcc.outstanding-txEffect(old.type,old.amount)));
  }
  const targetBase=changes.has(t.account)?changes.get(t.account):(getAccountByName(t.account)?.outstanding);
- if(targetBase===undefined)return alert("निवडलेले Account सापडले नाही.");
+ if(targetBase===undefined)return alert("Selected account not found.");
  changes.set(t.account,n(targetBase+txEffect(t.type,t.amount)));
  const err=validateTxBalance([...changes]);if(err)return alert(err);
  for(const [name,balance] of changes)getAccountByName(name).outstanding=balance;
@@ -208,7 +208,7 @@ function saveTxForm(){
  closeM("tm");save();
 }
 function exportJSON(){let b=new Blob([JSON.stringify(db,null,2)],{type:"application/json"}),u=URL.createObjectURL(b),a=document.createElement("a");a.href=u;a.download="POT62_Master_Credit_Register_V1.5_Backup.json";a.click();URL.revokeObjectURL(u)}
-function importJSON(e){let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let x=JSON.parse(r.result);if(!Array.isArray(x.accounts)||!Array.isArray(x.transactions))throw 0;if(confirm("Import केल्यास सध्याचा डेटा replace होईल. पुढे जायचे?")){db=x;save()}}catch(z){alert("Invalid backup file.")}};r.readAsText(f);e.target.value=""}
+function importJSON(e){let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let x=JSON.parse(r.result);if(!Array.isArray(x.accounts)||!Array.isArray(x.transactions))throw 0;if(confirm("Import The current data will be replaced. Do you want to continue?")){db=x;save()}}catch(z){alert("Invalid backup file.")}};r.readAsText(f);e.target.value=""}
 
 // Supabase Cloud Backup & Sync — per-user data protected by Row Level Security
 const SB_URL="https://iwgviuhqbunpsddqnhtu.supabase.co";
@@ -226,13 +226,13 @@ function showDriveSyncPopup(){
   if(!popup){
     popup=document.createElement('div'); popup.id='pot7DriveSyncPopup';
     popup.style.cssText='position:fixed;inset:0;z-index:2147483000;background:#000c;display:flex;align-items:center;justify-content:center;padding:18px';
-    popup.innerHTML='<div role="dialog" aria-modal="true" style="width:min(100%,430px);background:#111a30;border:1px solid #6ee7f977;border-radius:20px;padding:20px;box-shadow:0 20px 70px #000b;color:#f4f7ff;font:14px system-ui"><div style="display:flex;justify-content:space-between;align-items:center;font-size:19px"><b>☁ Google Drive Backup Sync</b><button type="button" id="pot7DrivePopupClose" aria-label="Close" style="font-size:24px;padding:2px 10px">×</button></div><p style="color:#c5d2ee;line-height:1.5">POT 7 चा Credit Tracker डेटा Google Drive मधील <b>POT 7 Backup</b> फोल्डरमध्ये सुरक्षितपणे Backup करायचा आहे का?</p><p style="color:#aab5d0;font-size:12px">Google Sign-In पुढील बटण दाबल्यानंतरच सुरू होईल. जुने Backup आपोआप हटवले जाणार नाहीत.</p><div style="display:flex;gap:8px;margin-top:16px"><button type="button" id="pot7DrivePopupCancel" style="flex:1">Cancel</button><button type="button" id="pot7DrivePopupConnect" class="primary" style="flex:1">Connect Google Drive</button></div></div>';
+    popup.innerHTML='<div role="dialog" aria-modal="true" style="width:min(100%,430px);background:#111a30;border:1px solid #6ee7f977;border-radius:20px;padding:20px;box-shadow:0 20px 70px #000b;color:#f4f7ff;font:14px system-ui"><div style="display:flex;justify-content:space-between;align-items:center;font-size:19px"><b>☁ Google Drive Backup Sync</b><button type="button" id="pot7DrivePopupClose" aria-label="Close" style="font-size:24px;padding:2px 10px">×</button></div><p style="color:#c5d2ee;line-height:1.5">POT 7 Credit Tracker data will be backed up to Google Drive folder <b>POT 7 Backup</b> . Do you want to back it up securely?</p><p style="color:#aab5d0;font-size:12px">Google Sign-In It will start only after pressing the button below. Older backups will not be deleted automatically.</p><div style="display:flex;gap:8px;margin-top:16px"><button type="button" id="pot7DrivePopupCancel" style="flex:1">Cancel</button><button type="button" id="pot7DrivePopupConnect" class="primary" style="flex:1">Connect Google Drive</button></div></div>';
     document.body.appendChild(popup);
     const close=()=>popup.remove();
     popup.querySelector('#pot7DrivePopupClose').addEventListener('click',close);
     popup.querySelector('#pot7DrivePopupCancel').addEventListener('click',close);
     popup.addEventListener('click',e=>{if(e.target===popup)close()});
-    popup.querySelector('#pot7DrivePopupConnect').addEventListener('click',()=>{close();if(window.pot7BeginDriveBackup)window.pot7BeginDriveBackup();else alert('Google Drive Backup module अजून लोड झाले नाही. Refresh करून पुन्हा प्रयत्न करा.');});
+    popup.querySelector('#pot7DrivePopupConnect').addEventListener('click',()=>{close();if(window.pot7BeginDriveBackup)window.pot7BeginDriveBackup();else alert('Google Drive Backup module Not loaded yet. Refresh and try again.');});
   }
 }
 $('cloudOpen')?.addEventListener('click',e=>{
@@ -251,50 +251,50 @@ async function cloudRestore(){
   if(!cloudClient)return;
   const {data:{user}}=await cloudClient.auth.getUser();
   if(!user){cloudStatus("Not connected");cloudSetLoggedIn(false);return}
-  cloudSetLoggedIn(true);cloudStatus("Cloud मधून डेटा शोधत आहे…");
+  cloudSetLoggedIn(true);cloudStatus("Cloud Searching for data in…");
   const {data,error}=await cloudClient.from("master_credit_register_state").select("data,updated_at").eq("user_id",user.id).maybeSingle();
-  if(error){cloudStatus("Cloud error");alert("Cloud Restore अयशस्वी: "+error.message);return}
+  if(error){cloudStatus("Cloud error");alert("Cloud Restore Failed: "+error.message);return}
   if(data?.data && Array.isArray(data.data.accounts) && Array.isArray(data.data.transactions)){
     db=data.data;
     localStorage.setItem("POT62_CREDIT_V15",JSON.stringify(db));
-    render();cloudStatus("Restored · "+user.email);toast("Cloud मधील सर्व डेटा Restore झाला.");
+    render();cloudStatus("Restored · "+user.email);toast("Cloud All data from has been restored.");
   }else{
-    cloudStatus("नवीन Cloud खाते · Upload करत आहे…");
+    cloudStatus("New Cloud account · Upload In progress…");
     await cloudSyncNow(true);
   }
 }
 async function cloudLogin(){
-  if(!cloudClient){alert("Cloud library लोड झाली नाही. Internet तपासा.");return}
+  if(!cloudClient){alert("Cloud library Could not load. Check your Internet connection.");return}
   const email=$("cloudEmail").value.trim(),password=$("cloudPassword").value;
-  if(!email||!password){alert("Email आणि Password भरा.");return}
-  cloudStatus("Login होत आहे…");
+  if(!email||!password){alert("Email and enter your Password.");return}
+  cloudStatus("Login In progress…");
   const {data,error}=await cloudClient.auth.signInWithPassword({email,password});
-  if(error){cloudStatus("Login failed");alert("Login अयशस्वी: "+error.message);return}
+  if(error){cloudStatus("Login failed");alert("Login Failed: "+error.message);return}
   await cloudRestore();cloudSetLoggedIn(true);
 }
 async function cloudSignup(){
-  if(!cloudClient){alert("Cloud library लोड झाली नाही. Internet तपासा.");return}
+  if(!cloudClient){alert("Cloud library Could not load. Check your Internet connection.");return}
   const email=$("cloudEmail").value.trim(),password=$("cloudPassword").value;
-  if(!email||!password){alert("Email आणि Password भरा.");return}
-  if(password.length<6){alert("Password किमान 6 अक्षरांचा असावा.");return}
-  cloudStatus("Account तयार होत आहे…");
+  if(!email||!password){alert("Email and enter your Password.");return}
+  if(password.length<6){alert("Password Must be at least 6 characters.");return}
+  cloudStatus("Account Creating...…");
   const {data,error}=await cloudClient.auth.signUp({email,password});
-  if(error){cloudStatus("Signup failed");alert("Account तयार झाले नाही: "+error.message);return}
+  if(error){cloudStatus("Signup failed");alert("Account Could not create: "+error.message);return}
   if(data.session){await cloudRestore();cloudSetLoggedIn(true)}
-  else{cloudStatus("Email verification आवश्यक");alert("Account तयार झाले. Email मधील confirmation link क्लिक करा. त्यानंतर Login & Restore करा.")}
+  else{cloudStatus("Email verification Required");alert("Account Created. Click the confirmation link in your email. Then log in & Restore Do.")}
 }
 async function cloudSyncNow(silent=false){
-  if(!cloudClient){if(!silent)alert("Cloud library लोड झाली नाही.");return}
+  if(!cloudClient){if(!silent)alert("Cloud library Could not load.");return}
   if(cloudBusy)return;
   const {data:{user},error:authError}=await cloudClient.auth.getUser();
-  if(authError||!user){cloudStatus("Login आवश्यक");if(!silent)alert("आधी Email आणि Password ने Login करा.");return}
-  cloudBusy=true;cloudStatus("Cloud Sync चालू…");
+  if(authError||!user){cloudStatus("Login Required");if(!silent)alert("Log in with your Email and Password first.");return}
+  cloudBusy=true;cloudStatus("Cloud Sync Active…");
   const payload={user_id:user.id,data:JSON.parse(JSON.stringify(db)),updated_at:new Date().toISOString()};
   const {error}=await cloudClient.from("master_credit_register_state").upsert(payload,{onConflict:"user_id"});
   cloudBusy=false;
-  if(error){cloudStatus("Sync failed");if(!silent)alert("Cloud Sync अयशस्वी: "+error.message);return}
+  if(error){cloudStatus("Sync failed");if(!silent)alert("Cloud Sync Failed: "+error.message);return}
   cloudStatus("Synced · "+user.email);
-  if(!silent)toast("Cloud Sync पूर्ण झाला.");
+  if(!silent)toast("Cloud Sync Completed.");
 }
 function scheduleCloudSave(){
   if(!cloudClient)return;
@@ -304,8 +304,8 @@ function scheduleCloudSave(){
 async function cloudLogout(){
   if(!cloudClient)return;
   const {error}=await cloudClient.auth.signOut();
-  if(error){alert("Logout अयशस्वी: "+error.message);return}
-  cloudStatus("Logged out");cloudSetLoggedIn(false);toast("Cloud मधून Logout झाले. Local डेटा सुरक्षित आहे.");
+  if(error){alert("Logout Failed: "+error.message);return}
+  cloudStatus("Logged out");cloudSetLoggedIn(false);toast("Cloud Logged out. Local data is safe.");
 }
 async function initCloud(){
   if(!cloudClient){cloudStatus("Cloud library unavailable");return}
@@ -431,7 +431,7 @@ $('standaloneCalcOpen').addEventListener('click',potOpenStandaloneCalculator);
   }
 
   async function uploadBackup(token) {
-    notice('Google Drive Backup तयार करत आहे…');
+    notice('Google Drive Backup Creating...…');
     const q = encodeURIComponent("name = '"+FOLDER_NAME+"' and mimeType = 'application/vnd.google-apps.folder' and trashed = false");
     const found = await driveRequest('https://www.googleapis.com/drive/v3/files?q='+q+'&fields=files(id,name)&pageSize=100', token);
     let folderId = found.files?.[0]?.id;
@@ -458,21 +458,21 @@ $('standaloneCalcOpen').addEventListener('click',potOpenStandaloneCalculator);
       headers:{'Content-Type':'multipart/related; boundary='+boundary},
       body:multipart
     });
-    notice('Google Drive Backup पूर्ण ✓  '+filename);
+    notice('Google Drive Backup Complete ✓  '+filename);
     return uploaded;
   }
 
   function beginBackup() {
     if (busy || window.pot7DriveBackupBusy) {
-      notice('Backup आधीच सुरू आहे.');
+      notice('Backup Already in progress.');
       return;
     }
     if (!navigator.onLine) {
-      notice('Internet उपलब्ध नाही. स्थानिक डेटा सुरक्षित आहे.', true);
+      notice('Internet Unavailable. Local data is safe.', true);
       return;
     }
     if (!window.google?.accounts?.oauth2) {
-      notice('Google Sign-In लोड झाले नाही. पेज Refresh करून पुन्हा Double Tap करा.', true);
+      notice('Google Sign-In Could not load. Refresh the page and Double Tap again.', true);
       return;
     }
     busy = true;
@@ -487,7 +487,7 @@ $('standaloneCalcOpen').addEventListener('click',potOpenStandaloneCalculator);
             await uploadBackup(tokenResponse.access_token);
           } catch (err) {
             const msg = String(err?.message || err);
-            notice(/storage|quota|space|limit/i.test(msg) ? 'Google Drive जागा अपुरी आहे. जुने Backup हटवलेले नाहीत; Sync थांबवला.' : 'Drive Backup अयशस्वी: '+msg, true);
+            notice(/storage|quota|space|limit/i.test(msg) ? 'Google Drive Insufficient storage space. Older backups were not deleted; sync has been paused.' : 'Drive Backup Failed: '+msg, true);
           } finally {
             busy = false;
             window.pot7DriveBackupBusy = false;
@@ -496,14 +496,14 @@ $('standaloneCalcOpen').addEventListener('click',potOpenStandaloneCalculator);
         error_callback: (err) => {
           busy = false;
           window.pot7DriveBackupBusy = false;
-          notice('Google Sign-In पूर्ण झाले नाही: '+(err?.message||err?.type||'पुन्हा प्रयत्न करा'), true);
+          notice('Google Sign-In Could not complete: '+(err?.message||err?.type||'Please try again'), true);
         }
       });
       tokenClient.requestAccessToken({prompt:''});
     } catch (err) {
       busy = false;
       window.pot7DriveBackupBusy = false;
-      notice('Drive Backup सुरू करता आले नाही: '+(err?.message||err), true);
+      notice('Drive Backup Could not start: '+(err?.message||err), true);
     }
   }
 
