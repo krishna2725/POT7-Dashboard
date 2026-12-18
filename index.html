@@ -2833,7 +2833,7 @@ async function potInstallModuleBackgroundControl(frame,key,options={}){
     const resetInsideBgTap=()=>{insideBgTapCount=0;insideBgTapAt=0;clearTimeout(insideBgTapTimer);};
     const isInsideBgInteractive=ev=>{
      const path=typeof ev.composedPath==="function"?ev.composedPath():[];
-     const selector='button,a,input,select,textarea,label,[role="button"],[contenteditable="true"],.tile,.asset-card,.file-card,.module-card,[data-asset-id],[data-card]';
+     const selector='button,a,input,select,textarea,label,[role="button"],[contenteditable="true"],[data-a],[data-video-control],[data-audio-control],[data-video-seek],[data-audio-seek],[data-control],.controls,.control,.seekbar,.progress,.timeline,[class*="seek"],[id*="seek"],[class*="control"],[id*="control"],.tile,.asset-card,.file-card,.module-card,[data-asset-id],[data-card]';
      for(const node of path){
       if(node===innerDoc||node===innerDoc.body||node===innerDoc.documentElement)continue;
       if(node instanceof innerDoc.defaultView.Element && node.matches(selector))return true;
@@ -2874,6 +2874,9 @@ async function potInstallModuleBackgroundControl(frame,key,options={}){
      // Regular Inside Module background taps retain their existing action.
      if(ev.pointerType==="mouse" && ev.button!==0)return;
      const interactive=isInsideBgInteractive(ev);
+     // Background gestures belong only to the actual empty background. A tap
+     // on any control/card/player/seekbar must not contribute to its sequence.
+     if(interactive){resetInsideBgTap();return;}
      const now=Date.now();
      if(insideBgTapCount && now-insideBgTapAt<=1000){
       insideBgTapCount++;insideBgTapAt=now;
@@ -2889,10 +2892,8 @@ async function potInstallModuleBackgroundControl(frame,key,options={}){
       clearTimeout(insideBgTapTimer);
       insideBgTapTimer=setTimeout(()=>{insideBgTapTimer=null;showRemoveBackgroundDialog();},120);
      }else if(insideBgTapCount===2){
-      // Background double-tap opens Gallery; interactive elements retain their
-      // own double-tap behavior. A third tap anywhere still triggers the action.
-      if(!interactive)insideBgTapTimer=setTimeout(()=>{resetInsideBgTap();input.value="";input.click();},850);
-      else insideBgTapTimer=setTimeout(resetInsideBgTap,1000);
+      // Only a second tap on the empty background opens its Gallery picker.
+      insideBgTapTimer=setTimeout(()=>{resetInsideBgTap();input.value="";input.click();},850);
      }else{
       insideBgTapTimer=setTimeout(resetInsideBgTap,1100);
      }
@@ -3491,7 +3492,52 @@ function attachModuleActionsPlus(tile){
  plus._potDraw=draw;
  draw(false);
  plus.style.cssText="position:absolute;top:7px;right:7px;width:25px;height:25px;min-width:25px;min-height:25px;box-sizing:border-box;padding:0;display:grid;place-items:center;border-radius:50%;border:1px solid #c9b8ff88;background:#352957;color:#fff;cursor:pointer;z-index:12;box-shadow:0 2px 8px #0008";
- plus.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();const opened=tile.classList.toggle("pot-module-tools-open");tile.classList.toggle("pot-actions-visible",!opened);plus.title=opened?"Hide module actions":"Show module actions";plus.setAttribute("aria-label",opened?"Hide module actions":"Show module actions");draw(opened);});
+ // Isolated gesture map for this exact + control:
+ // single tap = show/hide tools; double tap = set module background photo;
+ // triple tap = remove the custom module background photo.
+ let plusTapCount=0,plusTapTimer=null,plusLastTapAt=0;
+ const finishPlusSingleTap=()=>{
+  plusTapCount=0;plusTapTimer=null;
+  const opened=tile.classList.toggle("pot-module-tools-open");
+  tile.classList.toggle("pot-actions-visible",!opened);
+  plus.title=opened?"Hide module actions":"Show module actions";
+  plus.setAttribute("aria-label",opened?"Hide module actions":"Show module actions");
+  draw(opened);
+ };
+ const runPlusGesture=(count)=>{
+  plusTapCount=0;plusLastTapAt=0;
+  if(plusTapTimer){clearTimeout(plusTapTimer);plusTapTimer=null;}
+  if(count===2){
+   if(window.potRunManagedTapAction)window.potRunManagedTapAction('double','double_module_actions_plus_photo','Inbuilt module + icon: set background photo',()=>{
+    const photo=tile.querySelector('.module-photo-option');if(photo)photo.click();
+   },true);
+   return;
+  }
+  if(count>=3){
+   if(window.potRunManagedTapAction)window.potRunManagedTapAction('triple','triple_module_actions_plus_remove_photo','Inbuilt module + icon: remove background photo',()=>{
+    const clear=tile.querySelector('.module-photo-clear');
+    if(clear&&getComputedStyle(clear).display!=='none')clear.click();
+    else if(typeof window.pot7ActionConfirm==='function')window.pot7ActionConfirm('No custom background','This module has no custom background photo to remove.','#777');
+   },true);
+  }
+ };
+ plus.addEventListener("click",e=>{
+  e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+  // Preserve keyboard/accessibility activation as the original single tap.
+  if(e.detail===0){if(plusTapTimer)clearTimeout(plusTapTimer);finishPlusSingleTap();return;}
+  const now=Date.now();
+  if(plusLastTapAt&&now-plusLastTapAt>520){
+   if(plusTapTimer){clearTimeout(plusTapTimer);plusTapTimer=null;}
+   plusTapCount=0;
+  }
+  plusLastTapAt=now;plusTapCount++;
+  if(plusTapCount===1){plusTapTimer=setTimeout(()=>finishPlusSingleTap(),520);return;}
+  if(plusTapCount===2){
+   if(plusTapTimer){clearTimeout(plusTapTimer);plusTapTimer=null;}
+   plusTapTimer=setTimeout(()=>runPlusGesture(2),520);return;
+  }
+  if(plusTapCount>=3)runPlusGesture(3);
+ });
  tile.appendChild(plus);
 }
 
@@ -7301,9 +7347,10 @@ function showAsset(a){if(active&&active._ownedObjectUrl&&active._ownedObjectUrl!
  const videoTapFx=document.createElement('div');videoTapFx.style.cssText='position:absolute;z-index:12;top:50%;transform:translate(-50%,-50%);width:86px;height:86px;display:grid;place-items:center;color:#fff;background:transparent;border:0;opacity:0;pointer-events:none;transition:opacity .16s ease';
  videoTapFx.innerHTML='<svg viewBox="0 0 24 24" style="width:58px;height:58px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"><path d="M11 19 2 12l9-7v14ZM22 19l-9-7 9-7v14Z"/></svg>';stage.append(videoTapFx);
  let videoTapFxTimer=null;const showVideoTapFx=(zone,kind)=>{videoTapFx.style.left=(zone==='left'? '22%':zone==='right'?'78%':'50%');videoTapFx.innerHTML=kind==='toggle'?(el.paused?'<svg viewBox="0 0 24 24" style="width:58px;height:58px;fill:currentColor"><path d="m8 5 12 7-12 7z"/></svg>':'<svg viewBox="0 0 24 24" style="width:58px;height:58px;fill:currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>'):(zone==='left'?'<svg viewBox="0 0 24 24" style="width:58px;height:58px;fill:none;stroke:currentColor;stroke-width:1.8"><path d="M11 19 2 12l9-7v14ZM22 19l-9-7 9-7v14Z"/></svg>':'<svg viewBox="0 0 24 24" style="width:58px;height:58px;fill:none;stroke:currentColor;stroke-width:1.8"><path d="m13 5 9 7-9 7V5ZM2 5l9 7-9 7V5Z"/></svg>');videoTapFx.style.opacity='1';clearTimeout(videoTapFxTimer);videoTapFxTimer=setTimeout(()=>videoTapFx.style.opacity='0',420);};
+ let lastVideoTouchDoubleAt=0;
  const handleVideoDoubleTap=(x,y)=>{const r=stage.getBoundingClientRect(),zone=x<r.left+r.width/3?'left':x>r.right-r.width/3?'right':'center';if(zone==='left')el.currentTime=Math.max(0,el.currentTime-10);else if(zone==='right')el.currentTime=Math.min(Number.isFinite(el.duration)?el.duration:Infinity,el.currentTime+10);else if(el.paused)el.play();else el.pause();videoControlsVisible=false;videoControls.style.opacity='0';videoControls.style.pointerEvents='none';if(typeof setVideoControlsVisible==='function')setVideoControlsVisible(false);showVideoTapFx(zone,zone==='center'?'toggle':zone);};
- stage.addEventListener('touchend',e=>{if(e.changedTouches.length!==1||pinching||seeking)return;const t=e.changedTouches[0],now=Date.now(),x=t.clientX,y=t.clientY;if(now-lastVideoTap<330&&Math.abs(x-lastVideoTapX)<70&&Math.abs(y-lastVideoTapY)<70){lastVideoTap=0;clearTimeout(videoTapReset);e.preventDefault();e.stopPropagation();handleVideoDoubleTap(x,y);}else{lastVideoTap=now;lastVideoTapX=x;lastVideoTapY=y;clearTimeout(videoTapReset);videoTapReset=setTimeout(()=>lastVideoTap=0,350);}},{passive:false});
- stage.addEventListener('dblclick',e=>{if(e.target.closest('[data-video-control]')||e.target.closest('[data-a]')||e.target.closest('[data-video-seek]'))return;e.preventDefault();e.stopPropagation();handleVideoDoubleTap(e.clientX,e.clientY);});
+ stage.addEventListener('touchend',e=>{if(e.changedTouches.length!==1||pinching||seeking)return;const t=e.changedTouches[0],now=Date.now(),x=t.clientX,y=t.clientY;if(now-lastVideoTap<330&&Math.abs(x-lastVideoTapX)<70&&Math.abs(y-lastVideoTapY)<70){lastVideoTap=0;clearTimeout(videoTapReset);lastVideoTouchDoubleAt=Date.now();e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();handleVideoDoubleTap(x,y);}else{lastVideoTap=now;lastVideoTapX=x;lastVideoTapY=y;clearTimeout(videoTapReset);videoTapReset=setTimeout(()=>lastVideoTap=0,350);}},{passive:false});
+ stage.addEventListener('dblclick',e=>{if(Date.now()-lastVideoTouchDoubleAt<550){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();return;}if(e.target.closest('[data-video-control]')||e.target.closest('[data-a]')||e.target.closest('[data-video-seek]'))return;e.preventDefault();e.stopPropagation();handleVideoDoubleTap(e.clientX,e.clientY);});
  stage.addEventListener('click',ev=>{if(ignoreNextClick){ignoreNextClick=false;return;}if(suppressNextVideoTap){suppressNextVideoTap=false;return;}if(ev.target.closest('[data-video-control]')||ev.target.closest('[data-a]'))return;setVideoControlsVisible(!videoControlsVisible);});}else if(mime==='text/html'||mime==='application/xhtml+xml'||fileName.endsWith('.html')||fileName.endsWith('.htm')||String(src).startsWith('data:text/html')){
   el=document.createElement('iframe');el.id='potActiveMedia';el.title=a.name||'HTML file';
   el.setAttribute('sandbox','allow-scripts allow-forms allow-modals allow-popups allow-downloads');
@@ -7326,9 +7373,10 @@ function showAsset(a){if(active&&active._ownedObjectUrl&&active._ownedObjectUrl!
  let lastAudioTap=0,lastAudioTapX=0,lastAudioTapY=0,audioTapReset=null,audioTapFxTimer=null;
  const audioTapFx=document.createElement('div');audioTapFx.id='potAudioDoubleTapFx';audioTapFx.style.cssText='position:absolute;z-index:12;top:50%;transform:translate(-50%,-50%);width:86px;height:86px;display:grid;place-items:center;color:#fff;background:transparent;border:0;opacity:0;pointer-events:none;transition:opacity .16s ease';stage.append(audioTapFx);
  const showAudioTapFx=(zone,kind)=>{audioTapFx.style.left=(zone==='left'?'22%':zone==='right'?'78%':'50%');audioTapFx.innerHTML=kind==='toggle'?(el.paused?'<svg viewBox="0 0 24 24" style="width:58px;height:58px;fill:currentColor"><path d="m8 5 12 7-12 7z"/></svg>':'<svg viewBox="0 0 24 24" style="width:58px;height:58px;fill:currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>'):(zone==='left'?'<svg viewBox="0 0 24 24" style="width:58px;height:58px;fill:none;stroke:currentColor;stroke-width:1.8"><path d="M11 19 2 12l9-7v14ZM22 19l-9-7 9-7v14Z"/></svg>':'<svg viewBox="0 0 24 24" style="width:58px;height:58px;fill:none;stroke:currentColor;stroke-width:1.8"><path d="m13 5 9 7-9 7V5ZM2 5l9 7-9 7V5Z"/></svg>');audioTapFx.style.opacity='1';clearTimeout(audioTapFxTimer);audioTapFxTimer=setTimeout(()=>audioTapFx.style.opacity='0',420);};
+ let lastAudioTouchDoubleAt=0;
  const handleAudioDoubleTap=x=>{const r=stage.getBoundingClientRect(),zone=x<r.left+r.width/3?'left':x>r.right-r.width/3?'right':'center';if(zone==='left')el.currentTime=Math.max(0,el.currentTime-10);else if(zone==='right')el.currentTime=Math.min(Number.isFinite(el.duration)?el.duration:Infinity,el.currentTime+10);else if(el.paused)el.play();else el.pause();setAudioControlsVisible(false);showAudioTapFx(zone,zone==='center'?'toggle':zone);};
- stage.addEventListener('touchend',e=>{if(e.changedTouches.length!==1||pinching||audioSeeking)return;const t=e.changedTouches[0],now=Date.now(),x=t.clientX,y=t.clientY;if(now-lastAudioTap<330&&Math.abs(x-lastAudioTapX)<70&&Math.abs(y-lastAudioTapY)<70){lastAudioTap=0;clearTimeout(audioTapReset);e.preventDefault();e.stopPropagation();handleAudioDoubleTap(x);}else{lastAudioTap=now;lastAudioTapX=x;lastAudioTapY=y;clearTimeout(audioTapReset);audioTapReset=setTimeout(()=>lastAudioTap=0,350);}},{passive:false});
- stage.addEventListener('dblclick',e=>{if(e.target.closest('[data-audio-control]')||e.target.closest('[data-a]')||e.target.closest('[data-audio-seek]'))return;e.preventDefault();e.stopPropagation();handleAudioDoubleTap(e.clientX);});
+ stage.addEventListener('touchend',e=>{if(e.changedTouches.length!==1||pinching||audioSeeking)return;const t=e.changedTouches[0],now=Date.now(),x=t.clientX,y=t.clientY;if(now-lastAudioTap<330&&Math.abs(x-lastAudioTapX)<70&&Math.abs(y-lastAudioTapY)<70){lastAudioTap=0;clearTimeout(audioTapReset);lastAudioTouchDoubleAt=Date.now();e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();handleAudioDoubleTap(x);}else{lastAudioTap=now;lastAudioTapX=x;lastAudioTapY=y;clearTimeout(audioTapReset);audioTapReset=setTimeout(()=>lastAudioTap=0,350);}},{passive:false});
+ stage.addEventListener('dblclick',e=>{if(Date.now()-lastAudioTouchDoubleAt<550){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();return;}if(e.target.closest('[data-audio-control]')||e.target.closest('[data-a]')||e.target.closest('[data-audio-seek]'))return;e.preventDefault();e.stopPropagation();handleAudioDoubleTap(e.clientX);});
  // Triple-tap anywhere on the music player to choose a custom player background photo.
  const audioPlayerPhotoKey='POT7_MUSIC_PLAYER_BACKGROUND_PHOTO';
  const applyAudioPlayerPhoto=dataUrl=>{stage.style.backgroundImage='linear-gradient(rgba(0,0,0,.24),rgba(0,0,0,.24)),url("'+dataUrl+'")';stage.style.backgroundSize='cover';stage.style.backgroundPosition='center';stage.style.backgroundRepeat='no-repeat';stage.style.backgroundColor='#080808';};
@@ -9149,8 +9197,7 @@ main .grid > .tile.pot-section-data-tile > strong,
    let lastAboutTap=0;
    let editAboutVisible=false;
    const toggleEdit=()=>{editAboutVisible=!editAboutVisible;btn.style.display=editAboutVisible?'block':'none';btn.setAttribute('aria-hidden',editAboutVisible?'false':'true');if(!editAboutVisible)editor.style.display='none';};
-   host.addEventListener('dblclick',e=>{if(e.target.closest('a,button,input'))return;e.preventDefault();toggleEdit();});
-   host.addEventListener('touchend',e=>{if(e.target.closest('a,button,input'))return;const now=Date.now();if(now-lastAboutTap<380){e.preventDefault();toggleEdit();lastAboutTap=0;}else{lastAboutTap=now;}},{passive:false});
+   host.addEventListener('pointerup',e=>{if(e.pointerType!=='touch'&&e.pointerType!=='mouse')return;if(e.target.closest('a,button,input,select,textarea,label,[role="button"],[contenteditable="true"]')){lastAboutTap=0;return;}const now=Date.now();if(now-lastAboutTap<380){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();toggleEdit();lastAboutTap=0;}else{lastAboutTap=now;}},{passive:false});
    const aboutToggle=document.querySelector('#potAboutSetting > button');
    if(aboutToggle)aboutToggle.addEventListener('click',()=>{setTimeout(()=>{if(host.style.display==='none'||getComputedStyle(host).display==='none')hideEdit();},0);});
   }
@@ -10518,7 +10565,7 @@ img,svg,canvas,video {
 <script id="pot7-tap-actions-management">
 (function(){
  const KEY='POT7_TAP_ACTIONS_V1';
- const defaults={double_dashboard_theme:true,double_settings_menu_photo:true,double_settings_login_photo:true,double_module_tile_photo:true,double_section_file_photo:true,double_module_lock_photo:true,double_section_lock_photo:true,double_photo_surfaces:true,double_video_controls:true,double_audio_controls:true,triple_module_lock:true,triple_music_photo:true};
+ const defaults={double_dashboard_theme:true,double_settings_menu_photo:true,double_settings_login_photo:true,double_module_tile_photo:true,double_section_file_photo:true,double_module_lock_photo:true,double_section_lock_photo:true,double_photo_surfaces:true,double_video_controls:true,double_audio_controls:true,double_module_actions_plus_photo:true,triple_module_lock:true,triple_music_photo:true,triple_module_actions_plus_remove_photo:true};
  const registry={
   double:[
    ['double_dashboard_theme','Dashboard background photo picker'],
@@ -10530,11 +10577,13 @@ img,svg,canvas,video {
    ['double_section_lock_photo','Section Lock background photo picker'],
    ['double_photo_surfaces','Photo preview / photo folder picker'],
    ['double_video_controls','Video player: rewind / play-pause / forward'],
-   ['double_audio_controls','Music player: rewind / play-pause / forward']
+   ['double_audio_controls','Music player: rewind / play-pause / forward'],
+   ['double_module_actions_plus_photo','Inbuilt module + icon: set background photo']
   ],
   triple:[
    ['triple_module_lock','Module tile: open password setup / verified removal'],
-   ['triple_music_photo','Music player: choose / remove player background photo']
+   ['triple_music_photo','Music player: choose / remove player background photo'],
+   ['triple_module_actions_plus_remove_photo','Inbuilt module + icon: remove background photo']
   ]
  };
  let saved={};try{saved=JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(e){saved={};}
