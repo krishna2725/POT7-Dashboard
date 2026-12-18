@@ -219,7 +219,31 @@ function cloudStatus(msg){const el=$("cloudStatus");if(el)el.textContent=msg}
 function cloudModalOpen(){const m=$("cloudModal");if(m)m.hidden=false}
 function cloudModalClose(){const m=$("cloudModal");if(m)m.hidden=true}
 function cloudSetLoggedIn(logged){["cloudLoginBtn","cloudSignupBtn"].forEach(id=>{if($(id))$(id).hidden=logged});["cloudSyncBtn","cloudLogoutBtn"].forEach(id=>{if($(id))$(id).hidden=!logged})}
-$("cloudOpen")?.addEventListener("click",cloudModalOpen);
+// Cloud +: single tap keeps the existing Supabase modal; double tap opens the Drive confirmation popup.
+let potCloudTapTimer=null;
+function showDriveSyncPopup(){
+  let popup=document.getElementById('pot7DriveSyncPopup');
+  if(!popup){
+    popup=document.createElement('div'); popup.id='pot7DriveSyncPopup';
+    popup.style.cssText='position:fixed;inset:0;z-index:2147483000;background:#000c;display:flex;align-items:center;justify-content:center;padding:18px';
+    popup.innerHTML='<div role="dialog" aria-modal="true" style="width:min(100%,430px);background:#111a30;border:1px solid #6ee7f977;border-radius:20px;padding:20px;box-shadow:0 20px 70px #000b;color:#f4f7ff;font:14px system-ui"><div style="display:flex;justify-content:space-between;align-items:center;font-size:19px"><b>☁ Google Drive Backup Sync</b><button type="button" id="pot7DrivePopupClose" aria-label="Close" style="font-size:24px;padding:2px 10px">×</button></div><p style="color:#c5d2ee;line-height:1.5">POT 7 चा Credit Tracker डेटा Google Drive मधील <b>POT 7 Backup</b> फोल्डरमध्ये सुरक्षितपणे Backup करायचा आहे का?</p><p style="color:#aab5d0;font-size:12px">Google Sign-In पुढील बटण दाबल्यानंतरच सुरू होईल. जुने Backup आपोआप हटवले जाणार नाहीत.</p><div style="display:flex;gap:8px;margin-top:16px"><button type="button" id="pot7DrivePopupCancel" style="flex:1">Cancel</button><button type="button" id="pot7DrivePopupConnect" class="primary" style="flex:1">Connect Google Drive</button></div></div>';
+    document.body.appendChild(popup);
+    const close=()=>popup.remove();
+    popup.querySelector('#pot7DrivePopupClose').addEventListener('click',close);
+    popup.querySelector('#pot7DrivePopupCancel').addEventListener('click',close);
+    popup.addEventListener('click',e=>{if(e.target===popup)close()});
+    popup.querySelector('#pot7DrivePopupConnect').addEventListener('click',()=>{close();if(window.pot7BeginDriveBackup)window.pot7BeginDriveBackup();else alert('Google Drive Backup module अजून लोड झाले नाही. Refresh करून पुन्हा प्रयत्न करा.');});
+  }
+}
+$('cloudOpen')?.addEventListener('click',e=>{
+  if(potCloudTapTimer){
+    clearTimeout(potCloudTapTimer); potCloudTapTimer=null;
+    e.preventDefault(); e.stopPropagation();
+    showDriveSyncPopup();
+  }else{
+    potCloudTapTimer=setTimeout(()=>{potCloudTapTimer=null;cloudModalOpen()},320);
+  }
+});
 $("cloudClose")?.addEventListener("click",cloudModalClose);
 $("cloudModal")?.addEventListener("click",e=>{if(e.target===$("cloudModal"))cloudModalClose()});
 function cloudUser(){return cloudClient?.auth?.getUser()}
@@ -381,14 +405,11 @@ $('standaloneCalcOpen').addEventListener('click',potOpenStandaloneCalculator);
   }
 
   function snapshotLocalStorage() {
+    // Back up only this app's own data key; do not copy unrelated browser storage.
     const data = {};
-    for (let i=0; i<localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (!key) continue;
-      // Never export authentication tokens or credential-like values.
-      if (/supabase\\.auth\\.token|access.?token|refresh.?token|password|client.?secret/i.test(key)) continue;
-      try { data[key] = localStorage.getItem(key); } catch (_) {}
-    }
+    const key = 'POT62_CREDIT_V15';
+    const value = localStorage.getItem(key);
+    if (value !== null) data[key] = value;
     return {
       format: 'POT7-DRIVE-BACKUP-v1',
       app: APP_NAME,
@@ -486,67 +507,15 @@ $('standaloneCalcOpen').addEventListener('click',potOpenStandaloneCalculator);
     }
   }
 
+  window.pot7BeginDriveBackup = beginBackup;
+
   function attach() {
     const button = document.getElementById(BUTTON_ID);
-    if (!button || button.dataset.pot7DriveDoubleTap === '2') return;
-    button.dataset.pot7DriveDoubleTap = '2';
-
-    // Mobile browsers do not reliably emit dblclick. Delay the original single-click
-    // action briefly so a second tap can be recognized before the Cloud modal opens.
-    let lastPointerAt = 0;
-    let singleTapTimer = null;
-    let allowOriginalClick = false;
-    let suppressGeneratedClick = false;
-
-    button.addEventListener('pointerdown', (event) => {
-      if (event.pointerType === 'mouse' && event.button !== 0) return;
-      const now = Date.now();
-      if (lastPointerAt && now - lastPointerAt <= 500) {
-        lastPointerAt = 0;
-        if (singleTapTimer !== null) {
-          clearTimeout(singleTapTimer);
-          singleTapTimer = null;
-        }
-        suppressGeneratedClick = true;
-        event.preventDefault();
-        event.stopPropagation();
-        const modalIds = ['mainCloudModal', 'cloudModal', 'millingCloudModal', 'cloudSyncModal', 'potCloudModal'];
-        for (const id of modalIds) {
-          const modal = document.getElementById(id);
-          if (modal) modal.hidden = true;
-        }
-        beginBackup();
-      } else {
-        lastPointerAt = now;
-      }
-    }, true);
-
-    // Keep the existing single-tap handler intact; replay it after the double-tap window.
-    button.addEventListener('click', (event) => {
-      if (allowOriginalClick) {
-        allowOriginalClick = false;
-        return;
-      }
-      event.preventDefault();
-      event.stopPropagation();
-      event.stopImmediatePropagation();
-      if (suppressGeneratedClick) {
-        suppressGeneratedClick = false;
-        return;
-      }
-      if (singleTapTimer !== null) return;
-      singleTapTimer = setTimeout(() => {
-        singleTapTimer = null;
-        lastPointerAt = 0;
-        allowOriginalClick = true;
-        button.click();
-      }, 500);
-    }, true);
-
+    if (!button || button.dataset.pot7DriveDoubleTap === '1') return;
+    button.dataset.pot7DriveDoubleTap = '1';
+    // The Cloud + tap dispatcher above handles both taps; do not bind a second handler here.
     button.style.touchAction = 'manipulation';
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', attach, {once:true});
-  else attach();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', attach, {once:true});
   else attach();
 })();
