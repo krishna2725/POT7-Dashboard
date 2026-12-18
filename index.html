@@ -2189,14 +2189,38 @@ async function potCloudSync(){
  if(!pot7CloudClient||pot7CloudBusy)return;
  const {data:{user},error:authError}=await pot7CloudClient.auth.getUser();
  if(authError||!user){potCloudStatus("Please login first.");potCloudButtons(false);return;}
- pot7CloudBusy=true;potCloudStatus("Preparing dashboard backup…");
+ pot7CloudBusy=true;
  try{
+  potCloudStatus("Preparing dashboard backup…");
   const snapshot=await potCloudSnapshot();
-  const {error}=await pot7CloudClient.from(POT7_CLOUD_TABLE).upsert({user_id:user.id,backup:snapshot,updated_at:new Date().toISOString()},{onConflict:"user_id"});
-  if(error)throw error;
+  const serialized=JSON.stringify(snapshot);
+  const chunkSize=180000;
+  const total=Math.ceil(serialized.length/chunkSize);
+  const backupId=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2));
+  potCloudStatus("Uploading backup safely… 0/"+total);
+  // Upload in small batches. The existing cloud backup remains active until every
+  // new part is confirmed, so a timeout cannot destroy the previous backup.
+  for(let first=0;first<total;first+=4){
+   const rows=[];
+   for(let i=first;i<Math.min(first+4,total);i++){
+    rows.push({user_id:user.id,backup_id:backupId,part_index:i,total_parts:total,
+      part_data:serialized.slice(i*chunkSize,(i+1)*chunkSize)});
+   }
+   const {error}=await pot7CloudClient.from("pot7_dashboard_backup_parts").upsert(rows,
+     {onConflict:"user_id,backup_id,part_index"});
+   if(error)throw error;
+   potCloudStatus("Uploading backup safely… "+Math.min(first+4,total)+"/"+total);
+  }
+  // Commit the compact manifest last. Until this succeeds, the old V2 backup is untouched.
+  const manifest={version:4,storage:"parts",backup_id:backupId,total_parts:total,
+    serialized_length:serialized.length,created_at:snapshot.created_at||new Date().toISOString()};
+  const {error:commitError}=await pot7CloudClient.from(POT7_CLOUD_TABLE)
+   .upsert({user_id:user.id,backup:manifest,updated_at:new Date().toISOString()},{onConflict:"user_id"});
+  if(commitError)throw commitError;
   potCloudStatus("Backup synced successfully · "+user.email+" · "+new Date().toLocaleString());
- }catch(e){potCloudStatus("Backup failed: "+(e.message||String(e)));}
- finally{pot7CloudBusy=false;}
+ }catch(e){
+  potCloudStatus("Backup failed: "+(e.message||String(e))+". Previous cloud backup was kept.");
+ }finally{pot7CloudBusy=false;}
 }
 async function potCloudRestore(askConfirm=true){
  if(!pot7CloudClient)return;
@@ -2208,7 +2232,22 @@ async function potCloudRestore(askConfirm=true){
  if(error){potCloudStatus("Restore failed: "+error.message);return;}
  if(!data?.backup){potCloudStatus("No cloud backup found for this account. Tap Sync Now / Backup to create one.");return;}
  try{
-  await potCloudApplySnapshot(data.backup);
+  let snapshot=data.backup;
+  if(snapshot.version===4&&snapshot.storage==="parts"){
+   potCloudStatus("Downloading backup parts…");
+   const {data:parts,error:partsError}=await pot7CloudClient.from("pot7_dashboard_backup_parts")
+    .select("part_index,total_parts,part_data").eq("user_id",user.id)
+    .eq("backup_id",snapshot.backup_id).order("part_index",{ascending:true});
+   if(partsError)throw partsError;
+   if(!parts||parts.length!==snapshot.total_parts)throw new Error("Cloud backup is incomplete: received "+(parts?.length||0)+" of "+snapshot.total_parts+" parts. Existing device data was not changed.");
+   for(let i=0;i<parts.length;i++){
+    if(parts[i].part_index!==i)throw new Error("Cloud backup part "+i+" is missing. Existing device data was not changed.");
+   }
+   const serialized=parts.map(x=>x.part_data).join("");
+   if(serialized.length!==snapshot.serialized_length)throw new Error("Cloud backup size check failed. Existing device data was not changed.");
+   snapshot=JSON.parse(serialized);
+  }
+  await potCloudApplySnapshot(snapshot);
   potCloudStatus("Restore complete. Reloading dashboard…");
   setTimeout(()=>location.reload(),500);
  }catch(e){potCloudStatus("Restore failed: "+(e.message||String(e)));}
