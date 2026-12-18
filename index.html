@@ -2007,14 +2007,88 @@ function potCloudStatus(msg){const el=document.getElementById("potCloudStatus");
 function potCloudOpen(){document.getElementById("potCloudModal").hidden=false;potCloudInit();}
 function potCloudClose(){document.getElementById("potCloudModal").hidden=true;}
 function potCloudButtons(logged){document.getElementById("potCloudLogin").hidden=logged;document.getElementById("potCloudSignup").hidden=logged;document.getElementById("potCloudLogged").hidden=!logged;}
+async function potCloudEncodeValue(value){
+ if(value instanceof Blob){
+  const buffer=await value.arrayBuffer();
+  let binary="",bytes=new Uint8Array(buffer),chunk=0x8000;
+  for(let i=0;i<bytes.length;i+=chunk)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+chunk,bytes.length)));
+  return {__pot7Type:"Blob",mime:value.type||"",base64:btoa(binary)};
+ }
+ if(value instanceof ArrayBuffer){
+  let binary="",bytes=new Uint8Array(value),chunk=0x8000;
+  for(let i=0;i<bytes.length;i+=chunk)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+chunk,bytes.length)));
+  return {__pot7Type:"ArrayBuffer",base64:btoa(binary)};
+ }
+ if(ArrayBuffer.isView(value)){
+  return {__pot7Type:"TypedArray",ctor:value.constructor.name,values:Array.from(value)};
+ }
+ if(Array.isArray(value))return Promise.all(value.map(potCloudEncodeValue));
+ if(value&&typeof value==="object"){
+  const out={};
+  for(const [k,v] of Object.entries(value))out[k]=await potCloudEncodeValue(v);
+  return out;
+ }
+ return value;
+}
+function potCloudDecodeValue(value){
+ if(Array.isArray(value))return value.map(potCloudDecodeValue);
+ if(value&&typeof value==="object"){
+  if(value.__pot7Type==="Blob"){
+   const binary=atob(value.base64||""),bytes=new Uint8Array(binary.length);
+   for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+   return new Blob([bytes],{type:value.mime||""});
+  }
+  if(value.__pot7Type==="ArrayBuffer"){
+   const binary=atob(value.base64||""),bytes=new Uint8Array(binary.length);
+   for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+   return bytes.buffer;
+  }
+  if(value.__pot7Type==="TypedArray"){
+   const C=window[value.ctor];
+   if(typeof C==="function")return new C(value.values||[]);
+   return value.values||[];
+  }
+  const out={};
+  for(const [k,v] of Object.entries(value))out[k]=potCloudDecodeValue(v);
+  return out;
+ }
+ return value;
+}
+async function potCloudReadStore(db,name){
+ if(!db.objectStoreNames.contains(name))return null;
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(name,"readonly"),req=tx.objectStore(name).getAll();
+  req.onsuccess=async()=>{try{resolve(await potCloudEncodeValue(req.result||[]));}catch(e){reject(e);}};
+  req.onerror=()=>reject(req.error);
+ });
+}
 async function potCloudSnapshot(){
  const local={};
- for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k && !k.startsWith("sb-") && !k.includes("supabase"))local[k]=localStorage.getItem(k);}
- const db=await openModuleDB();
- const readStore=name=>new Promise((resolve,reject)=>{if(!db.objectStoreNames.contains(name)){resolve([]);return;}const tx=db.transaction(name,"readonly");const req=tx.objectStore(name).getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error);});
- const [modules,builtinOverrides,modulePhotos,moduleIcons]=await Promise.all([readStore(POT_MODULE_STORE),readStore("builtinOverrides"),readStore("modulePhotos"),readStore("moduleIcons")]);
- db.close();
- return {version:2,created_at:new Date().toISOString(),localStorage:local,indexedDB:{modules,builtinOverrides,modulePhotos,moduleIcons}};
+ for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&!k.startsWith("sb-")&&!k.includes("supabase"))local[k]=localStorage.getItem(k);}
+ const moduleDb=await openModuleDB();
+ let moduleStores={};
+ try{
+  for(const name of Array.from(moduleDb.objectStoreNames)){
+   const rows=await potCloudReadStore(moduleDb,name);
+   if(rows!==null)moduleStores[name]=rows;
+  }
+ }finally{moduleDb.close();}
+ const sectionDb=await new Promise((resolve,reject)=>{
+  const req=indexedDB.open("POT7_SectionDirectData",1);
+  req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains("items"))req.result.createObjectStore("items",{keyPath:"id",autoIncrement:true});};
+  req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+ });
+ let sectionStores={};
+ try{
+  for(const name of Array.from(sectionDb.objectStoreNames)){
+   const rows=await potCloudReadStore(sectionDb,name);
+   if(rows!==null)sectionStores[name]=rows;
+  }
+ }finally{sectionDb.close();}
+ return {version:3,created_at:new Date().toISOString(),localStorage:local,indexedDB:{databases:{
+  POT7_UserModules:moduleStores,
+  POT7_SectionDirectData:sectionStores
+ }}};
 }
 async function potDownloadJSONBackup(){
  const status=document.getElementById("potJSONBackupStatus");
@@ -2040,7 +2114,7 @@ async function potRestoreJSONBackup(event){
   if(status)status.textContent="Reading JSON backup…";
   const text=await file.text();
   const snapshot=JSON.parse(text);
-  if(!snapshot||!snapshot.localStorage||!snapshot.indexedDB||!Array.isArray(snapshot.indexedDB.modules)||!Array.isArray(snapshot.indexedDB.builtinOverrides)){
+  if(!snapshot||!snapshot.localStorage||!snapshot.indexedDB||(!snapshot.indexedDB.databases&&!Array.isArray(snapshot.indexedDB.modules))){
    throw new Error("This file is not a valid POT 7 JSON backup.");
   }
   if(!window.confirm("Restore this POT 7 backup? Current dashboard data on this device will be replaced. Make a fresh backup first if needed."))return;
@@ -2052,18 +2126,43 @@ async function potRestoreJSONBackup(event){
 }
 async function potCloudWriteStore(db,name,rows){
  if(!db.objectStoreNames.contains(name))return;
- await new Promise((resolve,reject)=>{const tx=db.transaction(name,"readwrite"),store=tx.objectStore(name);store.clear();(rows||[]).forEach(row=>store.put(row));tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("IndexedDB restore aborted"));});
+ const decoded=potCloudDecodeValue(rows||[]);
+ await new Promise((resolve,reject)=>{
+  const tx=db.transaction(name,"readwrite"),store=tx.objectStore(name);
+  store.clear();
+  (decoded||[]).forEach(row=>store.put(row));
+  tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("IndexedDB restore aborted"));
+ });
 }
 async function potCloudApplySnapshot(snapshot){
  if(!snapshot||!snapshot.localStorage||!snapshot.indexedDB)throw new Error("Backup format is not supported.");
- Object.keys(snapshot.localStorage).forEach(k=>localStorage.removeItem(k));
+ // Restore only keys present in the backup; preserve auth/session keys and unrelated local data.
  Object.entries(snapshot.localStorage).forEach(([k,v])=>localStorage.setItem(k,v));
- const db=await openModuleDB();
- await potCloudWriteStore(db,POT_MODULE_STORE,snapshot.indexedDB.modules||[]);
- await potCloudWriteStore(db,"builtinOverrides",snapshot.indexedDB.builtinOverrides||[]);
- await potCloudWriteStore(db,"modulePhotos",snapshot.indexedDB.modulePhotos||[]);
- await potCloudWriteStore(db,"moduleIcons",snapshot.indexedDB.moduleIcons||[]);
- db.close();
+ const dbMap=snapshot.indexedDB.databases||null;
+ if(dbMap){
+  if(dbMap.POT7_UserModules){
+   const db=await openModuleDB();
+   try{for(const [name,rows] of Object.entries(dbMap.POT7_UserModules))await potCloudWriteStore(db,name,rows);}
+   finally{db.close();}
+  }
+  if(dbMap.POT7_SectionDirectData){
+   const sectionDb=await new Promise((resolve,reject)=>{
+    const req=indexedDB.open("POT7_SectionDirectData",1);
+    req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains("items"))req.result.createObjectStore("items",{keyPath:"id",autoIncrement:true});};
+    req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+   });
+   try{for(const [name,rows] of Object.entries(dbMap.POT7_SectionDirectData))await potCloudWriteStore(sectionDb,name,rows);}
+   finally{sectionDb.close();}
+  }
+ }else{
+  // Legacy V2 backup: restore its known stores, but do not clear unrecorded stores
+  // such as moduleAssets or SectionDirectData because they were never backed up.
+  const db=await openModuleDB();
+  try{
+   for(const name of ["modules","builtinOverrides","modulePhotos","moduleIcons"])
+    if(Array.isArray(snapshot.indexedDB[name]))await potCloudWriteStore(db,name,snapshot.indexedDB[name]);
+  }finally{db.close();}
+ }
 }
 async function potCloudLogin(){
  if(!pot7CloudClient){potCloudStatus("Supabase library could not load. Check your internet connection.");return;}
