@@ -2235,14 +2235,25 @@ async function potCloudRestore(askConfirm=true){
   let snapshot=data.backup;
   if(snapshot.version===4&&snapshot.storage==="parts"){
    potCloudStatus("Downloading backup parts…");
-   const {data:parts,error:partsError}=await pot7CloudClient.from("pot7_dashboard_backup_parts")
-    .select("part_index,total_parts,part_data").eq("user_id",user.id)
-    .eq("backup_id",snapshot.backup_id).order("part_index",{ascending:true});
-   if(partsError)throw partsError;
-   if(!parts||parts.length!==snapshot.total_parts)throw new Error("Cloud backup is incomplete: received "+(parts?.length||0)+" of "+snapshot.total_parts+" parts. Existing device data was not changed.");
-   for(let i=0;i<parts.length;i++){
-    if(parts[i].part_index!==i)throw new Error("Cloud backup part "+i+" is missing. Existing device data was not changed.");
+   const parts=[];
+   const downloadBatchSize=4;
+   for(let first=0;first<snapshot.total_parts;first+=downloadBatchSize){
+    const last=Math.min(first+downloadBatchSize,snapshot.total_parts)-1;
+    potCloudStatus("Downloading backup parts… "+(first+1)+"-"+(last+1)+"/"+snapshot.total_parts);
+    const {data:batch,error:partsError}=await pot7CloudClient.from("pot7_dashboard_backup_parts")
+     .select("part_index,total_parts,part_data").eq("user_id",user.id)
+     .eq("backup_id",snapshot.backup_id).gte("part_index",first)
+     .lte("part_index",last).order("part_index",{ascending:true});
+    if(partsError)throw partsError;
+    if(!batch||batch.length!==(last-first+1))throw new Error("Cloud backup is incomplete: received "+(parts.length+(batch?.length||0))+" of "+snapshot.total_parts+" parts. Existing device data was not changed.");
+    for(let j=0;j<batch.length;j++){
+     const expected=first+j;
+     if(batch[j].part_index!==expected)throw new Error("Cloud backup part "+expected+" is missing. Existing device data was not changed.");
+     if(batch[j].total_parts!==snapshot.total_parts)throw new Error("Cloud backup parts belong to different backup versions. Existing device data was not changed.");
+    }
+    parts.push(...batch);
    }
+   if(parts.length!==snapshot.total_parts)throw new Error("Cloud backup is incomplete. Existing device data was not changed.");
    const serialized=parts.map(x=>x.part_data).join("");
    if(serialized.length!==snapshot.serialized_length)throw new Error("Cloud backup size check failed. Existing device data was not changed.");
    snapshot=JSON.parse(serialized);
