@@ -1986,6 +1986,20 @@ create policy "Users can insert own POT7 backup" on public.pot7_dashboard_backup
   for insert to authenticated with check (auth.uid() = user_id);
 create policy "Users can update own POT7 backup" on public.pot7_dashboard_backups
   for update to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- Required once for file-based cloud backups (private bucket):
+insert into storage.buckets (id, name, public)
+values ('pot7-backups', 'pot7-backups', false)
+on conflict (id) do nothing;
+create policy "POT7 users upload own backup" on storage.objects
+  for insert to authenticated with check (bucket_id = 'pot7-backups' and (storage.foldername(name))[1] = auth.uid()::text);
+create policy "POT7 users update own backup" on storage.objects
+  for update to authenticated using (bucket_id = 'pot7-backups' and (storage.foldername(name))[1] = auth.uid()::text)
+  with check (bucket_id = 'pot7-backups' and (storage.foldername(name))[1] = auth.uid()::text);
+create policy "POT7 users read own backup" on storage.objects
+  for select to authenticated using (bucket_id = 'pot7-backups' and (storage.foldername(name))[1] = auth.uid()::text);
+create policy "POT7 users delete own backup" on storage.objects
+  for delete to authenticated using (bucket_id = 'pot7-backups' and (storage.foldername(name))[1] = auth.uid()::text);
 */
 
 // POT 7 Dashboard Cloud Backup & Sync (separate table from Credit Tracker)
@@ -1994,18 +2008,57 @@ const POT7_SB_KEY="sb_publishable_SNl1GRDKpq8JkD0ICtVpMQ_b3sCPKio";
 const pot7CloudClient=window.supabase?.createClient(POT7_SB_URL,POT7_SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const POT7_CLOUD_TABLE="pot7_dashboard_backups";
 let pot7CloudBusy=false;
+// Cloud backup runs outside the Library manager's private scope, so it needs
+// its own globally scoped IndexedDB opener for the separate section-file DB.
+function potCloudOpenDB(name,version=1){
+ return new Promise((resolve,reject)=>{
+  const req=indexedDB.open(name,version);
+  req.onupgradeneeded=()=>{
+   const db=req.result;
+   if(name==="POT7_SectionDirectData"&&!db.objectStoreNames.contains("items"))db.createObjectStore("items",{keyPath:"id",autoIncrement:true});
+  };
+  req.onsuccess=()=>resolve(req.result);
+  req.onerror=()=>reject(req.error||new Error("Could not open IndexedDB: "+name));
+  req.onblocked=()=>reject(new Error("IndexedDB is blocked: "+name));
+ });
+}
 function potCloudStatus(msg){const el=document.getElementById("potCloudStatus");if(el)el.textContent=msg;}
 function potCloudOpen(){document.getElementById("potCloudModal").hidden=false;potCloudInit();}
 function potCloudClose(){document.getElementById("potCloudModal").hidden=true;}
 function potCloudButtons(logged){document.getElementById("potCloudLogin").hidden=logged;document.getElementById("potCloudSignup").hidden=logged;document.getElementById("potCloudLogged").hidden=!logged;}
+// Binary-safe backup encoding: IndexedDB stores Blob/File values for uploaded content.
+// JSON.stringify drops Blob bytes, so encode them explicitly before cloud/local export.
+async function potCloudPackValue(value){
+ if(value instanceof Blob){const bytes=new Uint8Array(await value.arrayBuffer());let binary="";const step=0x8000;for(let i=0;i<bytes.length;i+=step)binary+=String.fromCharCode(...bytes.subarray(i,i+step));return {$pot7Type:"Blob",mime:value.type||"application/octet-stream",data:btoa(binary),...(typeof File!=="undefined"&&value instanceof File?{name:value.name,lastModified:value.lastModified}:{})};}
+ if(value instanceof ArrayBuffer){const bytes=new Uint8Array(value);let binary="";for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));return {$pot7Type:"ArrayBuffer",data:btoa(binary)};}
+ if(ArrayBuffer.isView(value)){return {$pot7Type:"TypedArray",name:value.constructor.name,data:await potCloudPackValue(value.buffer)};}
+ if(value instanceof Date)return {$pot7Type:"Date",value:value.toISOString()};
+ if(Array.isArray(value))return Promise.all(value.map(potCloudPackValue));
+ if(value&&typeof value==="object"){const out={};for(const [k,v] of Object.entries(value))out[k]=await potCloudPackValue(v);return out;}
+ return value;
+}
+function potCloudUnpackValue(value){
+ if(Array.isArray(value))return value.map(potCloudUnpackValue);
+ if(value&&typeof value==="object"){
+  if(value.$pot7Type==="Blob"){const raw=atob(value.data||""),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);const blob=new Blob([bytes],{type:value.mime||"application/octet-stream"});return value.name?new File([blob],value.name,{type:blob.type,lastModified:value.lastModified||Date.now()}):blob;}
+  if(value.$pot7Type==="ArrayBuffer"){const raw=atob(value.data||""),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);return bytes.buffer;}
+  if(value.$pot7Type==="TypedArray"){const buffer=potCloudUnpackValue(value.data),Ctor=window[value.name];if(typeof Ctor==="function"&&Ctor.BYTES_PER_ELEMENT)return new Ctor(buffer);return buffer;}
+  if(value.$pot7Type==="Date")return new Date(value.value);
+  const out={};for(const [k,v] of Object.entries(value))out[k]=potCloudUnpackValue(v);return out;
+ }
+ return value;
+}
+async function potCloudReadAll(db,name){if(!db.objectStoreNames.contains(name))return [];return new Promise((resolve,reject)=>{const req=db.transaction(name,"readonly").objectStore(name).getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error);});}
 async function potCloudSnapshot(){
  const local={};
  for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k && !k.startsWith("sb-") && !k.includes("supabase"))local[k]=localStorage.getItem(k);}
- const db=await openModuleDB();
- const readStore=name=>new Promise((resolve,reject)=>{if(!db.objectStoreNames.contains(name)){resolve([]);return;}const tx=db.transaction(name,"readonly");const req=tx.objectStore(name).getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error);});
- const [modules,builtinOverrides,modulePhotos,moduleIcons]=await Promise.all([readStore(POT_MODULE_STORE),readStore("builtinOverrides"),readStore("modulePhotos"),readStore("moduleIcons")]);
- db.close();
- return {version:2,created_at:new Date().toISOString(),localStorage:local,indexedDB:{modules,builtinOverrides,modulePhotos,moduleIcons}};
+ const db=await openModuleDB();let indexedDBData;
+ try{const names=[POT_MODULE_STORE,"builtinOverrides","modulePhotos","moduleIcons","moduleAssets"],rows=await Promise.all(names.map(name=>potCloudReadAll(db,name)));indexedDBData=Object.fromEntries(names.map((name,i)=>[name,rows[i]]));}finally{db.close();}
+ // The Library's uploaded files live in a separate IndexedDB database.
+ const sectionDB=await potCloudOpenDB("POT7_SectionDirectData");let sectionItems;
+ try{sectionItems=await potCloudReadAll(sectionDB,"items");}finally{sectionDB.close();}
+ const packed=await potCloudPackValue({indexedDB:indexedDBData,sectionDirectData:{items:sectionItems}});
+ return {version:3,binaryEncoding:"base64-v1",created_at:new Date().toISOString(),localStorage:local,indexedDB:packed.indexedDB,sectionDirectData:packed.sectionDirectData};
 }
 async function potDownloadJSONBackup(){
  const status=document.getElementById("potJSONBackupStatus");
@@ -2047,14 +2100,19 @@ async function potCloudWriteStore(db,name,rows){
 }
 async function potCloudApplySnapshot(snapshot){
  if(!snapshot||!snapshot.localStorage||!snapshot.indexedDB)throw new Error("Backup format is not supported.");
+ const restored=snapshot.binaryEncoding==="base64-v1"?potCloudUnpackValue({indexedDB:snapshot.indexedDB,sectionDirectData:snapshot.sectionDirectData||{items:[]}}):{indexedDB:snapshot.indexedDB,sectionDirectData:snapshot.sectionDirectData||{items:[]}};
  Object.keys(snapshot.localStorage).forEach(k=>localStorage.removeItem(k));
  Object.entries(snapshot.localStorage).forEach(([k,v])=>localStorage.setItem(k,v));
  const db=await openModuleDB();
- await potCloudWriteStore(db,POT_MODULE_STORE,snapshot.indexedDB.modules||[]);
- await potCloudWriteStore(db,"builtinOverrides",snapshot.indexedDB.builtinOverrides||[]);
- await potCloudWriteStore(db,"modulePhotos",snapshot.indexedDB.modulePhotos||[]);
- await potCloudWriteStore(db,"moduleIcons",snapshot.indexedDB.moduleIcons||[]);
- db.close();
+ try{
+  const data=restored.indexedDB||{};
+  await potCloudWriteStore(db,POT_MODULE_STORE,data[POT_MODULE_STORE]||data.modules||[]);
+  await potCloudWriteStore(db,"builtinOverrides",data.builtinOverrides||[]);
+  await potCloudWriteStore(db,"modulePhotos",data.modulePhotos||[]);
+  await potCloudWriteStore(db,"moduleIcons",data.moduleIcons||[]);
+  await potCloudWriteStore(db,"moduleAssets",data.moduleAssets||[]);
+ }finally{db.close();}
+ if(snapshot.sectionDirectData){const sectionDB=await potCloudOpenDB("POT7_SectionDirectData");try{await potCloudWriteStore(sectionDB,"items",restored.sectionDirectData?.items||[]);}finally{sectionDB.close();}}
 }
 async function potCloudLogin(){
  if(!pot7CloudClient){potCloudStatus("Supabase library could not load. Check your internet connection.");return;}
@@ -2077,6 +2135,17 @@ async function potCloudSignup(){
  if(data.session){potCloudButtons(true);potCloudStatus("Account created. Uploading first backup…");await potCloudSync();}
  else potCloudStatus("Account created. Check your email for the confirmation link, then login.");
 }
+const POT7_CLOUD_BUCKET="pot7-backups";
+async function potCloudGzip(text){
+ if(typeof CompressionStream==="undefined")throw new Error("This browser does not support compressed cloud backup. Please update Chrome.");
+ const stream=new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"));
+ return await new Response(stream).blob();
+}
+async function potCloudGunzip(blob){
+ if(typeof DecompressionStream==="undefined")throw new Error("This browser cannot decompress this cloud backup. Please update Chrome.");
+ const stream=blob.stream().pipeThrough(new DecompressionStream("gzip"));
+ return await new Response(stream).text();
+}
 async function potCloudSync(){
  if(!pot7CloudClient||pot7CloudBusy)return;
  const {data:{user},error:authError}=await pot7CloudClient.auth.getUser();
@@ -2084,8 +2153,24 @@ async function potCloudSync(){
  pot7CloudBusy=true;potCloudStatus("Preparing dashboard backup…");
  try{
   const snapshot=await potCloudSnapshot();
-  const {error}=await pot7CloudClient.from(POT7_CLOUD_TABLE).upsert({user_id:user.id,backup:snapshot,updated_at:new Date().toISOString()},{onConflict:"user_id"});
-  if(error)throw error;
+  potCloudStatus("Compressing files for cloud upload…");
+  const compressed=await potCloudGzip(JSON.stringify(snapshot));
+  // Upload in small independent objects so the backup works even when the
+  // Supabase bucket has a low per-object file size limit.
+  const partSize=4*1024*1024;
+  const partCount=Math.ceil(compressed.size/partSize);
+  const paths=[];
+  for(let i=0;i<partCount;i++){
+   const path=user.id+"/POT7-backup-part-"+String(i+1).padStart(5,"0")+".gz";
+   const part=compressed.slice(i*partSize,Math.min((i+1)*partSize,compressed.size),"application/gzip");
+   potCloudStatus("Uploading backup part "+(i+1)+" of "+partCount+"…");
+   const {error:uploadError}=await pot7CloudClient.storage.from(POT7_CLOUD_BUCKET).upload(path,part,{upsert:true,contentType:"application/gzip",cacheControl:"0"});
+   if(uploadError)throw new Error("Cloud Storage upload failed on part "+(i+1)+": "+uploadError.message+". Each part is kept below 4 MB; verify the private bucket and storage policies.");
+   paths.push(path);
+  }
+  const manifest={format:"pot7-storage-gzip-parts-v2",bucket:POT7_CLOUD_BUCKET,paths,partSize,partCount,bytes:compressed.size,originalBytes:new Blob([JSON.stringify(snapshot)]).size,created_at:new Date().toISOString()};
+  const {error:dbError}=await pot7CloudClient.from(POT7_CLOUD_TABLE).upsert({user_id:user.id,backup:manifest,updated_at:new Date().toISOString()},{onConflict:"user_id"});
+  if(dbError)throw dbError;
   potCloudStatus("Backup synced successfully · "+user.email+" · "+new Date().toLocaleString());
  }catch(e){potCloudStatus("Backup failed: "+(e.message||String(e)));}
  finally{pot7CloudBusy=false;}
@@ -2100,7 +2185,25 @@ async function potCloudRestore(askConfirm=true){
  if(error){potCloudStatus("Restore failed: "+error.message);return;}
  if(!data?.backup){potCloudStatus("No cloud backup found for this account. Tap Sync Now / Backup to create one.");return;}
  try{
-  await potCloudApplySnapshot(data.backup);
+  let snapshot=data.backup;
+  if(snapshot.format==="pot7-storage-gzip-parts-v2"){
+   if(!Array.isArray(snapshot.paths)||!snapshot.paths.length)throw new Error("Cloud backup manifest has no file parts.");
+   const downloaded=[];
+   for(let i=0;i<snapshot.paths.length;i++){
+    potCloudStatus("Downloading backup part "+(i+1)+" of "+snapshot.paths.length+"…");
+    const {data:file,error:downloadError}=await pot7CloudClient.storage.from(snapshot.bucket||POT7_CLOUD_BUCKET).download(snapshot.paths[i]);
+    if(downloadError)throw new Error("Cloud Storage download failed on part "+(i+1)+": "+downloadError.message);
+    downloaded.push(file);
+   }
+   const joined=new Blob(downloaded,{type:"application/gzip"});
+   snapshot=JSON.parse(await potCloudGunzip(joined));
+  }else if(snapshot.format==="pot7-storage-gzip-v1"){
+   potCloudStatus("Downloading compressed cloud backup…");
+   const {data:file,error:downloadError}=await pot7CloudClient.storage.from(snapshot.bucket||POT7_CLOUD_BUCKET).download(snapshot.path);
+   if(downloadError)throw new Error("Cloud Storage download failed: "+downloadError.message);
+   snapshot=JSON.parse(await potCloudGunzip(file));
+  }
+  await potCloudApplySnapshot(snapshot);
   potCloudStatus("Restore complete. Reloading dashboard…");
   setTimeout(()=>location.reload(),500);
  }catch(e){potCloudStatus("Restore failed: "+(e.message||String(e)));}
