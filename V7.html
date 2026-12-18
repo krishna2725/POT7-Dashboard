@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>POT Custom Keyboard</title>
+<style>
+:root{color-scheme:dark;--bg:#000;--key:#292929;--utility:#1d1d1f;--violet:#b536ef;--muted:#888}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:#fff;font-family:Arial,Helvetica,sans-serif}
+body{min-height:100dvh;display:flex;justify-content:center}
+.app{width:100%;max-width:760px;height:100dvh;min-height:0;padding:clamp(18px,3.2vh,42px) clamp(22px,4.4vw,38px) calc(12px + env(safe-area-inset-bottom));display:flex;flex-direction:column;overflow:hidden}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{font-size:clamp(12px,2.3vw,17px);letter-spacing:2.6px;color:#aaa;font-weight:800}
+.heading{font-size:clamp(22px,4.8vw,34px);font-weight:800;margin-top:8px}
+.close{width:30px;height:30px;flex:0 0 30px;border:0;border-radius:0;background:transparent;color:#fff;font-size:clamp(22px,4.5vw,28px);line-height:1;padding:0}
+.mode-switch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px;flex:0 0 auto}
+.mode-btn{border:1px solid #444;border-radius:14px;background:#171717;color:#aaa;padding:10px 8px;font-size:clamp(11px,2.8vw,15px);font-weight:800;letter-spacing:.2px}
+.mode-btn.active{background:#321044;border-color:var(--violet);color:#fff}
+.display-wrap{flex:1 1 auto;min-height:130px;max-height:31vh;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.display{transition:font-size .42s cubic-bezier(.2,.8,.2,1),color .32s ease,transform .42s cubic-bezier(.2,.8,.2,1);width:100%;text-align:right;white-space:nowrap;overflow:hidden;font-size:clamp(64px,16vw,112px);font-weight:500;letter-spacing:0;line-height:1.05;cursor:text;touch-action:manipulation;user-select:none;flex:0 0 auto;padding-right:10px}
+.value{display:inline-flex;align-items:center;line-height:1;white-space:pre}
+#expression{transition:font-size .42s cubic-bezier(.2,.8,.2,1),color .32s ease,transform .42s cubic-bezier(.2,.8,.2,1),opacity .32s ease;transform-origin:right center}\n.display-wrap.result-animate #expression{animation:resultValueIn .62s cubic-bezier(.18,.85,.25,1) both}\n.display-wrap.result-animate .display{animation:expressionSettle .48s ease both}\n@keyframes resultValueIn{0%{opacity:0;transform:translateY(24px) scale(.68);filter:blur(5px)}65%{opacity:1;transform:translateY(-3px) scale(1.06);filter:blur(0)}100%{opacity:1;transform:translateY(0) scale(1)}}\n@keyframes expressionSettle{0%{opacity:.65;transform:translateY(-8px)}100%{opacity:1;transform:translateY(0)}}\n@media(prefers-reduced-motion:reduce){.display,#expression,.display-wrap.result-animate #expression,.display-wrap.result-animate .display{animation:none!important;transition:none!important}}\n.calc-value{display:inline-flex;align-items:center;white-space:pre;min-height:1.05em}.calc-value>.caret{height:.78em;transform:none;align-self:center;position:relative;top:0}.caret{display:inline-block;flex:0 0 0;width:0;height:.88em;border-left:3px solid var(--violet);align-self:center;margin:0;padding:0;animation:blink 1s steps(2,start) infinite}
+@keyframes blink{to{visibility:hidden}}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr));gap:clamp(9px,2.5vw,18px);height:min(49dvh,820px);min-height:0;flex:0 0 min(49dvh,820px)}
+.key{border:0;border-radius:50%;background:var(--key);color:#fff;font-size:clamp(27px,6.8vw,44px);font-weight:650;display:flex;align-items:center;justify-content:center;touch-action:manipulation;min-height:0;min-width:0}
+.key.utility{background:var(--utility);font-size:clamp(23px,5.5vw,35px)}
+.key.confirm,.key.utility.confirm{background:var(--violet)!important;color:#fff}
+.key.wide{grid-column:span 2;border-radius:999px}
+.key:active{filter:brightness(1.35);transform:scale(.97)}
+.footer{text-align:center;color:var(--muted);font-size:clamp(12px,2.4vw,17px);padding-top:12px;min-height:32px;flex:0 0 auto}
+@media(max-height:900px){
+.app{padding-top:clamp(12px,2vh,22px);padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+.brand{font-size:clamp(11px,2vw,15px)}
+.heading{font-size:clamp(20px,4.5vw,30px)}
+.close{width:30px;height:30px;flex-basis:30px}
+.display-wrap{min-height:90px;max-height:27vh}
+.display{font-size:clamp(58px,14vw,96px)}
+.grid{height:48dvh;flex-basis:48dvh;gap:clamp(8px,2.2vw,16px)}
+.key{font-size:clamp(24px,6.2vw,38px)}
+.key.utility{font-size:clamp(20px,5vw,31px)}
+.footer{font-size:clamp(10px,2vw,14px);padding-top:8px;min-height:24px}
+}
+@media(max-height:700px){
+.display-wrap{max-height:20vh;min-height:60px}
+.grid{height:45dvh;flex-basis:45dvh;gap:6px}
+.footer{padding-top:4px;min-height:15px}
+}
+
+.mode-switch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.mode-btn{width:100%;min-width:0;padding-left:6px;padding-right:6px}
+
+.top-actions{display:flex;align-items:center;gap:2px}
+.cloud-open{width:30px;height:30px;flex:0 0 30px;border:0;border-radius:0;background:transparent;color:#fff;font-size:clamp(22px,4.5vw,28px);font-weight:500;line-height:1;padding:0}
+.cloud-modal{position:fixed;inset:0;z-index:20;background:#000c;display:flex;align-items:center;justify-content:center;padding:18px}
+.cloud-modal[hidden]{display:none}
+.cloud-card{width:min(100%,460px);max-height:90dvh;overflow:auto;background:#171717;border:1px solid #56306a;border-radius:20px;padding:20px;box-shadow:0 20px 70px #000b}
+.cloud-head{display:flex;align-items:center;justify-content:space-between;font-size:20px;margin-bottom:12px}
+.cloud-x{border:0;border-radius:50%;width:38px;height:38px;background:#333;color:#fff;font-size:26px}
+.cloud-status{font-size:13px;color:#bbb;line-height:1.45}
+.cloud-card label{display:block;color:#aaa;font-size:12px;margin:12px 0 5px}
+.cloud-card input{width:100%;border:1px solid #444;border-radius:10px;background:#090909;color:#fff;padding:13px;font-size:16px}
+.cloud-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+.cloud-actions button{border:0;border-radius:10px;padding:12px 8px;background:#52206c;color:#fff;font-weight:700}
+.cloud-actions button[hidden]{display:none}
+.cloud-history{border-top:1px solid #383838;margin-top:16px;padding-top:12px;font-size:13px;color:#ddd}
+#cloudHistoryList{max-height:160px;overflow:auto;color:#aaa;margin-top:8px;line-height:1.6}
+#cloudHistoryList .history-row{padding:5px 0;border-bottom:1px solid #303030}
+
+</style>
+</head>
+<body>
+<main class="app">
+  <div class="top">
+    <div><div class="brand">POT 7 CUSTOM UNIVERSAL KEYBOARD</div><div class="heading" id="fieldLabel">Date (DD/MM/YYYY)</div></div>
+    <div class="top-actions">
+      <button type="button" class="cloud-open" id="cloudOpen" aria-label="Cloud Sync">+</button>
+      <button class="close" id="close" aria-label="Close">×</button>
+    </div>
+  </div>
+  <div class="mode-switch" role="group" aria-label="Keyboard format">
+    <button type="button" class="mode-btn active" id="dateMode">DATE</button>
+    <button type="button" class="mode-btn" id="timeMode">TIME</button>
+    <button type="button" class="mode-btn" id="calcMode">CALCULATOR</button>
+  </div>
+  <div class="display-wrap"><div style="width:100%;min-width:0"><div class="display" id="display" aria-label="Calculator expression"></div><div id="expression" style="min-height:32px;text-align:right;color:#999;font-size:clamp(22px,5.5vw,34px);padding:10px 10px 0;white-space:nowrap;overflow:hidden;font-weight:500"></div></div></div>
+  <div class="grid" id="grid">
+    <button class="key utility" data-action="clear">AC</button>
+    <button class="key utility" data-action="left">←</button>
+    <button class="key utility" data-action="back">⌫</button>
+    <button class="key utility" data-action="right">→</button>
+    <button class="key" data-digit="7">7</button>
+    <button class="key" data-digit="8">8</button>
+    <button class="key" data-digit="9">9</button>
+    <button class="key utility" data-action="cancel">C</button>
+    <button class="key" data-digit="4">4</button>
+    <button class="key" data-digit="5">5</button>
+    <button class="key" data-digit="6">6</button>
+    <button class="key utility" data-action="double">00</button>
+    <button class="key" data-digit="1">1</button>
+    <button class="key" data-digit="2">2</button>
+    <button class="key" data-digit="3">3</button>
+    <button class="key utility confirm" data-action="done" style="background:var(--violet)!important;color:#fff">✓</button>
+    <button class="key wide" data-digit="0" style="grid-column:span 4">0</button>
+  </div>
+  <div class="footer" id="hint">Tap the display to position the cursor. First new digit replaces the old value.</div>
+  <div class="cloud-modal" id="cloudModal" hidden>
+    <div class="cloud-card">
+      <div class="cloud-head"><b>☁ POT Cloud & Sync</b><button type="button" id="cloudClose" class="cloud-x">×</button></div>
+      <p class="cloud-status" id="cloudStatus">Login करा किंवा नवीन खाते तयार करा. तुमची जतन केलेली Date, Time आणि Calculator History परत मिळेल.</p>
+      <label for="cloudEmail">Email</label><input id="cloudEmail" type="email" autocomplete="username" placeholder="name@example.com">
+      <label for="cloudPassword">Password</label><input id="cloudPassword" type="password" autocomplete="current-password" placeholder="किमान 6 अक्षरे">
+      <div class="cloud-actions">
+        <button type="button" id="cloudLogin">Login & Restore</button>
+        <button type="button" id="cloudSignup">Create Account</button>
+        <button type="button" id="cloudSync" hidden>Sync Now</button>
+        <button type="button" id="cloudLogout" hidden>Logout</button>
+      </div>
+      <div class="cloud-history"><b>Saved History</b><div id="cloudHistoryList">अजून History नाही.</div></div>
+    </div>
+  </div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(()=>{
+ const cloudModal=document.getElementById('cloudModal');
+ const cloudStatusEl=document.getElementById('cloudStatus');
+ const cloudOpenBtn=document.getElementById('cloudOpen');
+ const cloudCloseBtn=document.getElementById('cloudClose');
+ const cloudStatus=t=>{if(cloudStatusEl)cloudStatusEl.textContent=t;};
+ if(cloudOpenBtn) cloudOpenBtn.addEventListener('click',()=>{cloudModal.hidden=false;});
+ if(cloudCloseBtn) cloudCloseBtn.addEventListener('click',()=>{cloudModal.hidden=true;});
+ if(cloudModal) cloudModal.addEventListener('click',e=>{if(e.target===cloudModal)cloudModal.hidden=true;});
+
+ const display=document.getElementById('display');
+ const expression=document.getElementById('expression');
+ const displayWrap=document.querySelector('.display-wrap');
+ const label=document.getElementById('fieldLabel');
+ const hint=document.getElementById('hint');
+ const grid=document.getElementById('grid');
+ let mode='date', buffer='09122026', cursor=8, saved=buffer, fresh=true;
+
+ // Cloud account and personal saved state.
+ let lastDate='09122026', lastTime='0821', history=[];
+ let cloudClient=null, cloudUser=null, cloudReady=false, cloudTimer=null;
+ const CLOUD_URL='https://iwgviuhqbunpsddqnhtu.supabase.co';
+ const CLOUD_KEY='sb_publishable_SNl1GRDKpq8JkD0ICtVpMQ_b3sCPKio';
+ const LOCAL_KEY='pot_custom_keyboard_state_v1';
+ function localStateSave(){
+   try{localStorage.setItem(LOCAL_KEY,JSON.stringify({lastDate,lastTime,history}));}catch(e){}
+ }
+ function renderCloudHistory(){
+   const box=document.getElementById('cloudHistoryList');if(!box)return;
+   box.textContent='';
+   if(!history.length){box.textContent='अजून History नाही.';return;}
+   history.slice().reverse().slice(0,40).forEach(item=>{
+     const row=document.createElement('div');row.className='history-row';
+     row.textContent=`${item.type}: ${item.value} • ${new Date(item.at).toLocaleString()}`;
+     box.appendChild(row);
+   });
+ }
+ function cloudButtons(){
+   const logged=!!cloudUser;
+   document.getElementById('cloudLogin').hidden=logged;
+   document.getElementById('cloudSignup').hidden=logged;
+   document.getElementById('cloudSync').hidden=!logged;
+   document.getElementById('cloudLogout').hidden=!logged;
+ }
+ function restoreState(data){
+   if(!data||typeof data!=='object')return;
+   if(/^\d{8}$/.test(data.lastDate||''))lastDate=data.lastDate;
+   if(/^\d{4}$/.test(data.lastTime||''))lastTime=data.lastTime;
+   if(Array.isArray(data.history))history=data.history.filter(x=>x&&typeof x.type==='string'&&typeof x.value==='string'&&typeof x.at==='string').slice(-300);
+   if(mode==='date'){buffer=lastDate;cursor=buffer.length;saved=buffer;fresh=true;}
+   if(mode==='time'){buffer=lastTime;cursor=buffer.length;saved=buffer;fresh=true;}
+   localStateSave();render();renderCloudHistory();
+ }
+ function scheduleCloudSave(){
+   localStateSave();
+   if(!cloudUser||!cloudReady)return;
+   clearTimeout(cloudTimer);cloudTimer=setTimeout(saveCloud,600);
+ }
+ async function saveCloud(){
+   if(!cloudClient||!cloudUser||!cloudReady)return;
+   cloudStatus('Cloud मध्ये माहिती Sync होत आहे…');
+   const {error}=await cloudClient.from('pot_time_difference_state')
+     .upsert({user_id:cloudUser.id,data:{lastDate,lastTime,history},updated_at:new Date().toISOString()},{onConflict:'user_id'});
+   cloudStatus(error?'Sync त्रुटी: '+error.message:'☁ Cloud Sync पूर्ण — '+cloudUser.email);
+ }
+ async function restoreCloud(){
+   if(!cloudClient||!cloudUser)return;
+   cloudReady=false;cloudStatus('तुमची माहिती Cloud मधून परत आणत आहे…');
+   const {data,error}=await cloudClient.from('pot_time_difference_state')
+     .select('data').eq('user_id',cloudUser.id).maybeSingle();
+   if(error){cloudStatus('Restore त्रुटी: '+error.message);return;}
+   if(data&&data.data)restoreState(data.data);
+   cloudReady=true;
+   if(!data||!data.data)await saveCloud();
+   else cloudStatus('Login यशस्वी! तुमची माहिती परत मिळाली — '+cloudUser.email);
+   cloudButtons();
+ }
+ function recordSaved(type,value){
+   history.push({type,value:String(value),at:new Date().toISOString()});
+   if(history.length>300)history=history.slice(-300);
+   renderCloudHistory();scheduleCloudSave();
+ }
+ function initCloud(){
+   // Restore this device's last locally saved state first.
+   try{
+     const local=JSON.parse(localStorage.getItem(LOCAL_KEY)||'null');
+     if(local)restoreState(local);
+   }catch(e){}
+   renderCloudHistory();cloudButtons();
+   if(!window.supabase){cloudStatus('Cloud service लोड होत नाही. इंटरनेट तपासा.');return;}
+   cloudClient=window.supabase.createClient(CLOUD_URL,CLOUD_KEY);
+   document.getElementById('cloudLogin').addEventListener('click',async()=>{
+     const email=document.getElementById('cloudEmail').value.trim();
+     const password=document.getElementById('cloudPassword').value;
+     if(!email||!password){cloudStatus('कृपया Email आणि Password भरा.');return;}
+     cloudStatus('Login होत आहे…');
+     const {data,error}=await cloudClient.auth.signInWithPassword({email,password});
+     if(error){cloudStatus('Login अयशस्वी: '+error.message);return;}
+     cloudUser=data.user;await restoreCloud();cloudButtons();
+   });
+   document.getElementById('cloudSignup').addEventListener('click',async()=>{
+     const email=document.getElementById('cloudEmail').value.trim();
+     const password=document.getElementById('cloudPassword').value;
+     if(!email||password.length<6){cloudStatus('योग्य Email आणि किमान 6 अक्षरांचा Password भरा.');return;}
+     cloudStatus('Account तयार होत आहे…');
+     const {data,error}=await cloudClient.auth.signUp({email,password,emailRedirectTo:location.href});
+     if(error){cloudStatus('Account तयार झाले नाही: '+error.message);return;}
+     if(data.session&&data.user){cloudUser=data.user;await restoreCloud();cloudButtons();}
+     else cloudStatus('Verification Email पाठवला आहे. Email verify करून Login करा.');
+   });
+   document.getElementById('cloudSync').addEventListener('click',saveCloud);
+   document.getElementById('cloudLogout').addEventListener('click',async()=>{
+     const {error}=await cloudClient.auth.signOut();
+     if(error){cloudStatus('Logout त्रुटी: '+error.message);return;}
+     cloudUser=null;cloudReady=false;cloudButtons();cloudStatus('Logout झाले. या डिव्हाइसवरील माहिती सुरक्षित आहे.');
+   });
+   cloudClient.auth.getSession().then(async({data,error})=>{
+     if(error){cloudStatus('Auth त्रुटी: '+error.message);return;}
+     if(data.session&&data.session.user){cloudUser=data.session.user;await restoreCloud();}
+   });
+ }
+
+
+ // Calculator state: chained operations, decimal input, contextual percent,
+ // repeated equals, clear-entry and safe error handling.
+ let calcDisplay='0', calcCursor=1, cursorAtEnd=true, calcVisualCursor=null, accumulator=null, pendingOp=null;
+ let waitingForOperand=false, lastOperand=null, lastOperator=null;
+ let expressionText='', percentLabel=null, chainExpression='';
+ const isFixed=()=>mode==='date'||mode==='time';
+ const maxLen=()=>mode==='date'?8:4;
+ const fmt=()=>{
+   if(mode==='calc') return calcDisplay;
+   const s=buffer.padEnd(maxLen(),'_').slice(0,maxLen());
+   return mode==='date' ? `${s.slice(0,2)}/${s.slice(2,4)}/${s.slice(4)}` : `${s.slice(0,2)}:${s.slice(2)}`;
+ };
+ function calculatorExpression(){
+   if(expressionText && pendingOp===null) return expressionText.replace(/=$/, '');
+   if(chainExpression){
+     if(pendingOp!==null && waitingForOperand) return chainExpression;
+     return chainExpression+calcDisplay+(percentLabel!==null?'%':'');
+   }
+   if(pendingOp!==null && accumulator!==null){
+     if(percentLabel!==null) return cleanNumber(accumulator)+pendingOp+percentLabel+'%';
+     return cleanNumber(accumulator)+pendingOp+(waitingForOperand?'':calcDisplay);
+   }
+   return calcDisplay+(percentLabel!==null?'%':'');
+ }
+ function calculatorPreview(){
+   // Show a small live preview beneath the expression while typing.
+   // The expression itself remains unchanged; "=" still commits the result.
+   if(pendingOp===null || accumulator===null || waitingForOperand || calcDisplay==='' || calcDisplay==='Error') return '';
+   let rhs=Number(calcDisplay);
+   if(percentLabel!==null){
+     const typedPercent=Number(percentLabel);
+     rhs=(pendingOp==='+'||pendingOp==='−') ? accumulator*typedPercent/100 : typedPercent/100;
+   }
+   const result=calculate(Number(accumulator),rhs,pendingOp);
+   return Number.isFinite(result) ? cleanNumber(result) : '';
+ }
+ function render(){
+   const s=fmt();
+   if(mode==='calc'){
+     if(calcDisplay==='0000' && accumulator===null && pendingOp===null && !expressionText){calcDisplay='0';calcCursor=1;cursorAtEnd=true;calcVisualCursor=null;}
+     const calcText=calculatorExpression();
+     const cursorPrefix=(pendingOp!==null && accumulator!==null)?(cleanNumber(accumulator)+pendingOp):'';
+     const visualCursor=calcVisualCursor!==null?Math.max(0,Math.min(calcText.length,calcVisualCursor)):(cursorAtEnd?calcText.length:Math.max(0,Math.min(cursorPrefix.length+calcCursor,calcText.length)));
+     display.innerHTML=`<span class="calc-value">${calcText.slice(0,visualCursor)}<span class="caret"></span>${calcText.slice(visualCursor)}</span>`;
+     expression.textContent=calculatorPreview();
+     // Before "=": input is prominent and preview is small.
+     // After "=": move emphasis to the final result, like the reference video.
+     const resultShown = pendingOp===null && waitingForOperand && lastOperator!==null && expressionText!=='';
+     if(resultShown){
+       // After equals, show the violet insertion cursor at the end of the large result.
+       display.innerHTML=`<span class="calc-value">${calcText}</span>`;
+       expression.innerHTML=`<span class="calc-value">${calcDisplay}<span class="caret"></span></span>`;
+       calcCursor=calcDisplay.length;
+       if(!displayWrap.classList.contains('result-animate')) displayWrap.classList.add('result-animate');
+       display.style.fontSize='clamp(18px,4.8vw,30px)';
+       display.style.color='#999';
+       display.style.fontWeight='500';
+       display.style.whiteSpace='normal';
+       display.style.overflow='visible';
+       display.style.width='100%';
+       display.style.lineHeight='1.22';
+       display.style.padding='0 10px 0 0';
+       display.querySelector('.calc-value').style.cssText='display:block;white-space:normal;overflow-wrap:anywhere;word-break:break-all;min-height:0;line-height:1.22';
+       expression.style.fontSize='clamp(64px,16vw,112px)';
+       expression.style.color='#fff';
+       expression.style.fontWeight='500';
+       expression.style.lineHeight='1.05';
+       expression.style.padding='0 10px 0 0';
+     }else{
+       expression.textContent=calculatorPreview();
+       displayWrap.classList.remove('result-animate');
+       display.style.fontSize='';
+       display.style.color='';
+       display.style.fontWeight='';
+       display.style.whiteSpace='';
+       display.style.overflow='';
+       display.style.width='';
+       display.style.lineHeight='';
+       display.style.padding='';
+       expression.style.fontSize='clamp(22px,5.5vw,34px)';
+       expression.style.color='#999';
+       expression.style.fontWeight='500';
+       expression.style.lineHeight='';
+       expression.style.padding='10px 10px 0';
+       // Fit the complete entered expression inside the display, shrinking
+       // smoothly as digits/operators are added (as in the reference video).
+       const valueNode=display.querySelector('.calc-value');
+       if(valueNode){
+         const baseSize=Math.min(112,Math.max(64,window.innerWidth*0.16));
+         const available=Math.max(40,display.clientWidth-24);
+         const style=getComputedStyle(display);
+         const weight=style.fontWeight || '500';
+         const family=style.fontFamily || 'sans-serif';
+         const measureCanvas=document.createElement('canvas');
+         const measureContext=measureCanvas.getContext('2d');
+         measureContext.font=`${weight} ${baseSize}px ${family}`;
+         const measured=Math.max(1,measureContext.measureText(calcText).width);
+         const fittedSize=Math.max(20,Math.min(baseSize,baseSize*available/measured));
+         display.style.fontSize=`${fittedSize}px`;
+       }
+     }
+     return;
+   }
+   expression.textContent='';
+   let p=mode==='date'?(cursor<=2?cursor:cursor<=4?cursor+1:cursor+2):(cursor<=2?cursor:cursor+1);
+   display.innerHTML=`<span class="value">${s.slice(0,p)}<span class="caret"></span>${s.slice(p)}</span>`;
+   // Date/time strings must fit fully after switching modes; reduce font size
+   // to the available width instead of clipping the final digits.
+   const valueNode=display.querySelector('.value');
+   if(valueNode){
+     const baseSize=Math.min(96,Math.max(42,window.innerWidth*0.14));
+     const available=Math.max(60,display.clientWidth-24);
+     const ctx=document.createElement('canvas').getContext('2d');
+     const style=getComputedStyle(display);
+     ctx.font=`${style.fontWeight || '500'} ${baseSize}px ${style.fontFamily || 'Arial, sans-serif'}`;
+     const measured=Math.max(1,ctx.measureText(s.replace(/_/g,' ')).width);
+     const fittedSize=Math.max(24,Math.min(baseSize,baseSize*available/measured));
+     display.style.fontSize=`${fittedSize}px`;
+   }
+ }
+ function calculatorGrid(){
+   grid.innerHTML=`
+    <button type="button" class="key utility" data-action="clear">AC</button><button type="button" class="key utility" data-action="percent">%</button><button type="button" class="key utility" data-action="back">⌫</button><button type="button" class="key utility" data-op="÷">÷</button>
+    <button type="button" class="key" data-digit="7">7</button><button type="button" class="key" data-digit="8">8</button><button type="button" class="key" data-digit="9">9</button><button type="button" class="key utility" data-op="×">×</button>
+    <button type="button" class="key" data-digit="4">4</button><button type="button" class="key" data-digit="5">5</button><button type="button" class="key" data-digit="6">6</button><button type="button" class="key utility" data-op="−" aria-label="Subtract">−</button>
+    <button type="button" class="key" data-digit="1">1</button><button type="button" class="key" data-digit="2">2</button><button type="button" class="key" data-digit="3">3</button><button type="button" class="key utility" data-op="+" aria-label="Add">+</button>
+    <button type="button" class="key" data-digit="00">00</button><button type="button" class="key" data-digit="0">0</button><button type="button" class="key" data-action="decimal">.</button><button type="button" class="key confirm" data-action="equals">=</button>`;
+ }
+ function dateTimeGrid(){
+   grid.innerHTML=`
+    <button type="button" class="key utility" data-action="clear">AC</button><button type="button" class="key utility" data-action="left">←</button><button type="button" class="key utility" data-action="back">⌫</button><button type="button" class="key utility" data-action="right">→</button>
+    <button type="button" class="key" data-digit="7">7</button><button type="button" class="key" data-digit="8">8</button><button type="button" class="key" data-digit="9">9</button><button type="button" class="key utility" data-action="cancel">C</button>
+    <button type="button" class="key" data-digit="4">4</button><button type="button" class="key" data-digit="5">5</button><button type="button" class="key" data-digit="6">6</button><button type="button" class="key utility" data-action="double">00</button>
+    <button type="button" class="key" data-digit="1">1</button><button type="button" class="key" data-digit="2">2</button><button type="button" class="key" data-digit="3">3</button><button type="button" class="key utility confirm" data-action="done" style="background:var(--violet)!important;color:#fff">✓</button>
+    <button type="button" class="key wide" data-digit="0" style="grid-column:span 4">0</button>`;
+ }
+ function resetCalculator(){
+   calcDisplay='0'; calcCursor=1; cursorAtEnd=true; calcVisualCursor=null; accumulator=null; pendingOp=null; chainExpression=''; percentLabel=null;
+   waitingForOperand=false; lastOperand=null; lastOperator=null; expressionText='';
+ }
+ function setMode(next){
+   mode=next;
+   document.getElementById('dateMode').classList.toggle('active',mode==='date');
+   document.getElementById('timeMode').classList.toggle('active',mode==='time');
+   document.getElementById('calcMode').classList.toggle('active',mode==='calc');
+   label.textContent=mode==='date'?'Date':mode==='time'?'Time':'Calculator';
+   if(mode==='calc'){
+     display.style.fontSize='';
+     resetCalculator(); calculatorGrid();
+     hint.textContent='Tap the value to place the violet cursor (|). Insert digits or use backspace to correct.';
+   }else{
+     dateTimeGrid();
+     buffer=mode==='date'?lastDate:lastTime; cursor=buffer.length; saved=buffer; fresh=true;
+     hint.textContent=mode==='date'?'Enter date in DD/MM/YYYY format.':'Enter time in HH:MM format.';
+   }
+   render();
+ }
+ function cleanNumber(n){
+   if(!Number.isFinite(n)) return 'Error';
+   if(Math.abs(n)<1e-12) n=0;
+   return String(Number(n.toPrecision(12)));
+ }
+ function normalizeOperator(op){
+   if(op==='x'||op==='X'||op==='*'||op==='×') return '×';
+   if(op==='-'||op==='−') return '−';
+   if(op==='/ '||op==='/'||op==='÷') return '÷';
+   if(op==='+') return '+';
+   return op;
+ }
+ function calculate(a,b,op){
+   op=normalizeOperator(op);
+   if(op==='+') return a+b;
+   if(op==='−') return a-b;
+   if(op==='×') return a*b;
+   if(op==='÷') return b===0?NaN:a/b;
+   return NaN;
+ }
+ function calcDigit(v){
+   if(calcDisplay==='Error') resetCalculator();
+   if(percentLabel!==null && !waitingForOperand) percentLabel=null;
+   if(waitingForOperand){
+     if(pendingOp===null){expressionText='';accumulator=null;lastOperand=null;lastOperator=null;chainExpression='';}
+     calcDisplay=v==='00'?'0':v; waitingForOperand=false; calcCursor=calcDisplay.length;
+   } else {
+     const insert=v==='00'?'00':v;
+     // Replace the default leading zero instead of inserting before/after it.
+     if(calcDisplay==='0' && calcCursor===1 && v!=='00'){
+       calcDisplay=v;
+       calcCursor=calcDisplay.length;
+     } else {
+       const chars=calcDisplay.split('');
+       chars.splice(calcCursor,0,...insert.split(''));
+       calcDisplay=chars.join('');
+       calcCursor+=insert.length;
+     }
+   }
+   if(calcDisplay.length>16){calcDisplay=calcDisplay.slice(0,16);calcCursor=Math.min(calcCursor,calcDisplay.length);}
+   calcCursor=calcDisplay.length; cursorAtEnd=true; calcVisualCursor=null;
+   expressionText=''; render();
+ }
+ function calcOp(op){
+   if(calcDisplay==='Error') return;
+   op=normalizeOperator(op);
+   expressionText='';
+   percentLabel=null;
+
+   // If the user presses another operator before entering the next number,
+   // replace the previous operator instead of stacking operators.
+   if(pendingOp!==null && waitingForOperand){
+     pendingOp=op;
+     chainExpression=(chainExpression || cleanNumber(accumulator===null?calcDisplay:accumulator)).replace(/[+−×÷]$/,'')+op;
+     calcCursor=calcDisplay.length;
+     cursorAtEnd=true;
+     calcVisualCursor=null;
+     render();
+     return;
+   }
+
+   const current=Number(calcDisplay);
+   if(pendingOp!==null){
+     chainExpression += cleanNumber(current);
+     const result=calculate(Number(accumulator),current,pendingOp);
+     if(!Number.isFinite(result)){
+       calcDisplay='Error'; accumulator=null; pendingOp=null;
+       waitingForOperand=true; expressionText='Cannot divide by zero';
+       chainExpression=''; render(); return;
+     }
+     calcDisplay=cleanNumber(result);
+     accumulator=Number(calcDisplay);
+   }else{
+     accumulator=current;
+     if(!chainExpression) chainExpression=cleanNumber(current);
+   }
+
+   pendingOp=op;
+   chainExpression=chainExpression.replace(/[+−×÷]$/,'')+op;
+   waitingForOperand=true;
+   calcCursor=calcDisplay.length;
+   cursorAtEnd=true;
+   calcVisualCursor=null;
+   lastOperand=null;
+   lastOperator=null;
+   render();
+ }
+ function calcEquals(){
+   if(calcDisplay==='Error') return;
+   let op=pendingOp, rhs;
+   if(op!==null && accumulator!==null){
+     rhs=Number(calcDisplay);
+     if(percentLabel!==null && !waitingForOperand){
+       const typedPercent=Number(percentLabel);
+       rhs=(op==='+'||op==='−') ? accumulator*typedPercent/100 : typedPercent/100;
+     }
+     if(waitingForOperand) rhs=accumulator;
+     const result=calculate(accumulator,rhs,op);
+     expressionText=chainExpression
+       ? `${chainExpression}${percentLabel!==null?percentLabel+'%':cleanNumber(rhs)}=`
+       : (percentLabel!==null?`${cleanNumber(accumulator)}${op}${percentLabel}%=`:`${cleanNumber(accumulator)}${op}${cleanNumber(rhs)}=`);
+     calcDisplay=cleanNumber(result);
+     lastOperand=rhs;lastOperator=op;
+     accumulator=null;pendingOp=null;chainExpression='';waitingForOperand=true; calcCursor=calcDisplay.length; cursorAtEnd=true; calcVisualCursor=null; percentLabel=null;
+   }else if(lastOperator!==null && lastOperand!==null){
+     const lhs=Number(calcDisplay), result=calculate(lhs,lastOperand,lastOperator);
+     expressionText=`${cleanNumber(lhs)}${lastOperator}${cleanNumber(lastOperand)}=`;
+     calcDisplay=cleanNumber(result);
+     waitingForOperand=true; calcCursor=calcDisplay.length; cursorAtEnd=true; calcVisualCursor=null;
+   }
+   if(calcDisplay==='Error') expressionText='Cannot divide by zero';
+   else if(expressionText.endsWith('=')&&Number.isFinite(Number(calcDisplay)))recordSaved('CALC',`${expressionText}${calcDisplay}`);
+   render();
+ }
+ function calcAction(a){
+   if(a==='clear'){
+     resetCalculator();
+   }else if(a==='back'){
+     // Backspace removes one visible expression character at a time:
+     // right operand digits first, then the operator, then left operand digits.
+     if(calcDisplay==='Error'){
+       resetCalculator();
+     }else if(pendingOp!==null && waitingForOperand){
+       // Match the reference behavior: 2+ / 2× / 2÷ / 2− -> Backspace -> 2.
+       const beforeOperator=(chainExpression || cleanNumber(accumulator===null?calcDisplay:accumulator)).replace(/[+−×÷]$/,'');
+       calcDisplay=beforeOperator || '0';
+       calcCursor=calcDisplay.length;
+       pendingOp=null;
+       accumulator=null;
+       waitingForOperand=false;
+       expressionText='';
+       chainExpression='';
+       percentLabel=null;
+       lastOperand=null;
+       lastOperator=null;
+       cursorAtEnd=true;
+       calcVisualCursor=null;
+     }else if(pendingOp!==null && !waitingForOperand && calcDisplay===''){
+       // Once the right operand is blank, the next backspace removes the operator too.
+       const beforeOperator=chainExpression ? chainExpression.replace(/[+−×÷]$/,'') : cleanNumber(accumulator===null?0:accumulator);
+       calcDisplay=beforeOperator.match(/(?:^|[+−×÷])([^+−×÷]*)$/)?.[1] || cleanNumber(accumulator===null?0:accumulator);
+       pendingOp=null;
+       accumulator=null;
+       waitingForOperand=false;
+       expressionText=beforeOperator;
+       chainExpression='';
+       lastOperand=null;
+       lastOperator=null;
+       calcCursor=calcDisplay.length;
+       calcVisualCursor=null;
+     }else{
+       if(calcCursor>0){
+         calcDisplay=calcDisplay.slice(0,calcCursor-1)+calcDisplay.slice(calcCursor);
+         calcCursor--;
+       }
+       // Do not restore "0" when the last digit is deleted: keep the slot blank.
+       waitingForOperand=false;
+       expressionText='';
+       lastOperand=null;
+       lastOperator=null;
+     }
+   }else if(a==='decimal'){
+     if(calcDisplay==='Error')resetCalculator();
+     if(waitingForOperand){calcDisplay='0.';waitingForOperand=false;}
+     else if(!calcDisplay.includes('.')){calcDisplay=calcDisplay.slice(0,calcCursor)+'.'+calcDisplay.slice(calcCursor);calcCursor++;}
+     expressionText='';
+   }else if(a==='percent'){
+     if(calcDisplay!=='Error'){
+       // Keep the user's typed percentage visible (e.g. 5000+2.5%).
+       // Convert it to its contextual numeric value only when "=" is pressed.
+       percentLabel=String(calcDisplay);
+       waitingForOperand=false;
+       expressionText='';
+     }
+   }else if(a==='equals')calcEquals();
+   render();
+ }
+ function digit(v){
+   if(fresh){buffer='';cursor=0;fresh=false;}
+   const chars=buffer.padEnd(maxLen(),'_').slice(0,maxLen()).split('');
+   for(const c of v){if(cursor<maxLen())chars[cursor++]=c;}
+   buffer=chars.join('');render();
+ }
+ function commit(){
+   if(mode==='date'){
+     if(!/^\d{8}$/.test(buffer)){hint.textContent='Please complete the date.';return;}
+     const d=+buffer.slice(0,2),m=+buffer.slice(2,4),y=+buffer.slice(4);
+     const dt=new Date(y,m-1,d);
+     if(!d||!m||dt.getFullYear()!==y||dt.getMonth()!==m-1||dt.getDate()!==d){hint.textContent='Please enter a valid date.';return;}
+   }
+   if(mode==='time'&&(!/^\d{4}$/.test(buffer)||+buffer.slice(0,2)>23||+buffer.slice(2)>59)){hint.textContent='Please enter a valid time.';return;}
+   saved=buffer;fresh=true;
+   if(mode==='date'){lastDate=buffer;recordSaved('DATE',`${buffer.slice(0,2)}/${buffer.slice(2,4)}/${buffer.slice(4)}`);}
+   if(mode==='time'){lastTime=buffer;recordSaved('TIME',`${buffer.slice(0,2)}:${buffer.slice(2)}`);}
+   hint.textContent='Value confirmed.';
+ }
+ document.getElementById('dateMode').addEventListener('click',()=>setMode('date'));
+ document.getElementById('timeMode').addEventListener('click',()=>setMode('time'));
+ document.getElementById('calcMode').addEventListener('click',()=>setMode('calc'));
+ grid.addEventListener('click',e=>{
+   const b=e.target.closest('button');if(!b)return;
+   if(mode==='calc'){
+     if(b.dataset.digit!==undefined)calcDigit(b.dataset.digit);
+     else if(b.hasAttribute('data-op'))calcOp(b.getAttribute('data-op'));
+     else if(b.dataset.action)calcAction(b.dataset.action);
+     return;
+   }
+   const a=b.dataset.action;
+   if(b.dataset.digit)digit(b.dataset.digit);
+   else if(a==='clear'){buffer='_'.repeat(maxLen());cursor=0;fresh=false;render();}
+   else if(a==='back'&&cursor>0){const c=buffer.padEnd(maxLen(),'_').split('');c[--cursor]='_';buffer=c.join('');render();}
+   else if(a==='left'){cursor=Math.max(0,cursor-1);render();}
+   else if(a==='right'){cursor=Math.min(maxLen(),cursor+1);render();}
+   else if(a==='double')digit('00');
+   else if(a==='done')commit();
+   else if(a==='cancel'){buffer=saved;cursor=buffer.length;fresh=true;render();}
+ });
+ function moveCalcCursorFromTap(e, target){
+   if(mode!=='calc') return false;
+   const t=target.querySelector('.calc-value');
+   if(!t) return true;
+   let visualPosition=null;
+   // Use the browser's native text hit-testing first. This gives the exact
+   // character offset under the finger, including the boundary before operand 2.
+   let hit=null;
+   if(document.caretRangeFromPoint) hit=document.caretRangeFromPoint(e.clientX,e.clientY);
+   else if(document.caretPositionFromPoint){
+     const p=document.caretPositionFromPoint(e.clientX,e.clientY);
+     if(p){hit=document.createRange();hit.setStart(p.offsetNode,p.offset);hit.collapse(true);}
+   }
+   if(hit && t.contains(hit.startContainer)){
+     const walker=document.createTreeWalker(t,NodeFilter.SHOW_TEXT);
+     let n, offset=0;
+     while((n=walker.nextNode())){
+       if(n===hit.startContainer){visualPosition=offset+hit.startOffset;break;}
+       offset+=n.nodeValue.length;
+     }
+   }
+   // Fallback: choose the nearest measured glyph boundary.
+   if(visualPosition===null){
+     const walker=document.createTreeWalker(t,NodeFilter.SHOW_TEXT);
+     const chars=[]; let n;
+     while((n=walker.nextNode())){
+       for(let i=0;i<n.nodeValue.length;i++){
+         const r=document.createRange();r.setStart(n,i);r.setEnd(n,i+1);
+         const b=r.getBoundingClientRect();
+         if(b.width>0) chars.push({left:b.left,right:b.right});
+       }
+     }
+     let best=Infinity; visualPosition=0;
+     for(let i=0;i<=chars.length;i++){
+       const x=i===0?(chars[0]?.left??e.clientX):i===chars.length?chars[i-1].right:(chars[i-1].right+chars[i].left)/2;
+       const d=Math.abs(e.clientX-x);
+       if(d<best){best=d;visualPosition=i;}
+     }
+   }
+   const resultShown=pendingOp===null && waitingForOperand && lastOperator!==null && expressionText!=='';
+   if(resultShown){
+     calcCursor=Math.max(0,Math.min(calcDisplay.length,visualPosition));
+     calcVisualCursor=visualPosition;
+   }else{
+     const prefix=(pendingOp!==null && accumulator!==null)?(percentLabel!==null?cleanNumber(accumulator)+pendingOp+percentLabel+'%':cleanNumber(accumulator)+pendingOp):'';
+     calcCursor=Math.max(0,Math.min(calcDisplay.length,visualPosition-prefix.length));
+     // Preserve the exact tap location across the entire expression.
+     calcVisualCursor=visualPosition;
+   }
+   cursorAtEnd=false;
+   render();
+   return true;
+ }
+ function moveFixedCursorFromTap(e){
+   if(mode==='calc') return false;
+   const valueNode=display.querySelector('.value');
+   if(!valueNode) return false;
+   const walker=document.createTreeWalker(valueNode,NodeFilter.SHOW_TEXT);
+   const chars=[]; let n;
+   while((n=walker.nextNode())){
+     for(let i=0;i<n.nodeValue.length;i++){
+       const range=document.createRange(); range.setStart(n,i); range.setEnd(n,i+1);
+       const rect=range.getBoundingClientRect();
+       if(rect.width>0) chars.push({char:n.nodeValue[i],left:rect.left,right:rect.right,mid:(rect.left+rect.right)/2});
+     }
+   }
+   if(!chars.length) return false;
+
+   // If the tap lands on a glyph, choose its leading/trailing edge by the
+   // tap's position within that glyph. Otherwise choose the nearest boundary.
+   let visualOffset=-1;
+   for(let i=0;i<chars.length;i++){
+     if(e.clientX>=chars[i].left && e.clientX<=chars[i].right){
+       visualOffset=i+(e.clientX>=chars[i].mid?1:0);
+       break;
+     }
+   }
+   if(visualOffset<0){
+     let best=Infinity;
+     for(let i=0;i<=chars.length;i++){
+       const x=i===0?chars[0].left:(i===chars.length?chars[i-1].right:(chars[i-1].right+chars[i].left)/2);
+       const d=Math.abs(e.clientX-x);
+       if(d<best){best=d;visualOffset=i;}
+     }
+   }
+   const digitsBefore=chars.slice(0,visualOffset).reduce((sum,item)=>sum+(/[0-9]/.test(item.char)?1:0),0);
+   cursor=Math.max(0,Math.min(maxLen(),digitsBefore));
+   render();
+   return true;
+ }
+ display.addEventListener('click',e=>{
+   if(mode==='calc' && moveCalcCursorFromTap(e,display)) return;
+   if(mode!=='calc' && moveFixedCursorFromTap(e)) return;
+   const r=display.getBoundingClientRect(),ratio=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));
+   cursor=Math.min(maxLen(),Math.round(ratio*maxLen()));render();
+ });
+ expression.addEventListener('click',e=>{
+   if(mode==='calc') moveCalcCursorFromTap(e,expression);
+ });
+ document.getElementById('close').addEventListener('click',()=>{buffer=saved;cursor=buffer.length;fresh=true;render();hint.textContent='Keyboard closed.';});
+ window.POTKeyboard={setMode,getValue:()=>mode==='calc'?calcDisplay:buffer,setValue:v=>{buffer=String(v).replace(/\D/g,'').slice(0,maxLen());cursor=buffer.length;fresh=true;render();},confirm:commit,calculator:{digit:calcDigit,operator:calcOp,action:calcAction,equals:calcEquals,reset:resetCalculator}};
+ render();
+ initCloud();
+})();
+</script>
+
+<!-- POT 7 Google Drive Backup: double-tap the existing Cloud (+) button -->
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script>
+(()=> {
+  'use strict';
+  const POT7_DRIVE_CLIENT_ID = "936276633697-9ai2v65q1sqnqe7vui4kf15h8bomuqm7.apps.googleusercontent.com";
+  const BUTTON_ID = "cloudOpen";
+  const APP_NAME = "Keyboard";
+  const FOLDER_NAME = 'POT 7 Backup';
+  let busy = false, tokenClient = null;
+
+  function notice(message, error=false) {
+    let el = document.getElementById('pot7DriveBackupNotice');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'pot7DriveBackupNotice';
+      el.setAttribute('role','status');
+      el.style.cssText = 'position:fixed;z-index:2147483647;left:50%;bottom:18px;transform:translateX(-50%);max-width:92vw;padding:11px 15px;border-radius:12px;background:#172033;color:#fff;border:1px solid '+(error?'#ef7777':'#64c8a0')+';box-shadow:0 8px 28px #0008;font:14px/1.4 system-ui,sans-serif;text-align:center';
+      document.body.appendChild(el);
+    }
+    el.textContent = message;
+    el.style.borderColor = error ? '#ef7777' : '#64c8a0';
+    clearTimeout(el._hideTimer);
+    el._hideTimer = setTimeout(()=>{ if(el.isConnected) el.remove(); }, 6500);
+  }
+
+  function snapshotLocalStorage() {
+    const data = {};
+    for (let i=0; i<localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key) continue;
+      // Never export authentication tokens or credential-like values.
+      if (/supabase\\.auth\\.token|access.?token|refresh.?token|password|client.?secret/i.test(key)) continue;
+      try { data[key] = localStorage.getItem(key); } catch (_) {}
+    }
+    return {
+      format: 'POT7-DRIVE-BACKUP-v1',
+      app: APP_NAME,
+      createdAt: new Date().toISOString(),
+      origin: location.origin,
+      storageType: 'localStorage',
+      data
+    };
+  }
+
+  async function driveRequest(url, token, options={}) {
+    const response = await fetch(url, {
+      ...options,
+      headers: { ...(options.headers||{}), Authorization: 'Bearer '+token }
+    });
+    const body = await response.json().catch(()=>({}));
+    if (!response.ok) throw new Error(body.error?.message || ('Google Drive API error '+response.status));
+    return body;
+  }
+
+  async function uploadBackup(token) {
+    notice('Google Drive Backup तयार करत आहे…');
+    const q = encodeURIComponent("name = '"+FOLDER_NAME+"' and mimeType = 'application/vnd.google-apps.folder' and trashed = false");
+    const found = await driveRequest('https://www.googleapis.com/drive/v3/files?q='+q+'&fields=files(id,name)&pageSize=100', token);
+    let folderId = found.files?.[0]?.id;
+    if (!folderId) {
+      const folder = await driveRequest('https://www.googleapis.com/drive/v3/files?fields=id,name', token, {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({name:FOLDER_NAME,mimeType:'application/vnd.google-apps.folder'})
+      });
+      folderId = folder.id;
+    }
+
+    const backup = snapshotLocalStorage();
+    const stamp = new Date().toISOString().replace(/[:.]/g,'-');
+    const filename = 'POT7-'+APP_NAME.replace(/[^A-Za-z0-9_-]+/g,'_')+'-'+stamp+'.json';
+    const boundary = 'pot7_drive_'+Math.random().toString(16).slice(2);
+    const metadata = {name:filename,mimeType:'application/json',parents:[folderId]};
+    const payload = JSON.stringify(backup);
+    const multipart = '--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(metadata)+'\r\n'
+      +'--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+payload+'\r\n'
+      +'--'+boundary+'--';
+    const uploaded = await driveRequest('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,size', token, {
+      method:'POST',
+      headers:{'Content-Type':'multipart/related; boundary='+boundary},
+      body:multipart
+    });
+    notice('Google Drive Backup पूर्ण ✓  '+filename);
+    return uploaded;
+  }
+
+  function beginBackup() {
+    if (busy || window.pot7DriveBackupBusy) {
+      notice('Backup आधीच सुरू आहे.');
+      return;
+    }
+    if (!navigator.onLine) {
+      notice('Internet उपलब्ध नाही. स्थानिक डेटा सुरक्षित आहे.', true);
+      return;
+    }
+    if (!window.google?.accounts?.oauth2) {
+      notice('Google Sign-In लोड झाले नाही. पेज Refresh करून पुन्हा Double Tap करा.', true);
+      return;
+    }
+    busy = true;
+    window.pot7DriveBackupBusy = true;
+    try {
+      tokenClient = window.google.accounts.oauth2.initTokenClient({
+        client_id: POT7_DRIVE_CLIENT_ID,
+        scope: 'https://www.googleapis.com/auth/drive.file',
+        callback: async (tokenResponse) => {
+          try {
+            if (tokenResponse.error || !tokenResponse.access_token) throw new Error(tokenResponse.error_description || tokenResponse.error || 'Google authorization failed');
+            await uploadBackup(tokenResponse.access_token);
+          } catch (err) {
+            const msg = String(err?.message || err);
+            notice(/storage|quota|space|limit/i.test(msg) ? 'Google Drive जागा अपुरी आहे. जुने Backup हटवलेले नाहीत; Sync थांबवला.' : 'Drive Backup अयशस्वी: '+msg, true);
+          } finally {
+            busy = false;
+            window.pot7DriveBackupBusy = false;
+          }
+        },
+        error_callback: (err) => {
+          busy = false;
+          window.pot7DriveBackupBusy = false;
+          notice('Google Sign-In पूर्ण झाले नाही: '+(err?.message||err?.type||'पुन्हा प्रयत्न करा'), true);
+        }
+      });
+      tokenClient.requestAccessToken({prompt:''});
+    } catch (err) {
+      busy = false;
+      window.pot7DriveBackupBusy = false;
+      notice('Drive Backup सुरू करता आले नाही: '+(err?.message||err), true);
+    }
+  }
+
+  function attach() {
+    const button = document.getElementById(BUTTON_ID);
+    if (!button || button.dataset.pot7DriveDoubleTap === '1') return;
+    button.dataset.pot7DriveDoubleTap = '1';
+    button.addEventListener('dblclick', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      beginBackup();
+    });
+    // Prevent browser zoom on a rapid double tap; retain the existing single-tap handler.
+    button.style.touchAction = 'manipulation';
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', attach, {once:true});
+  else attach();
+})();
+</script>
+
+</body>
+</html>
