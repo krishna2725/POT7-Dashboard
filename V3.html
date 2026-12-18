@@ -703,4 +703,46 @@ render();
 </script>
 
 </body>
+<script>
+/* POT7 nested calculator keyboard Cloud +: single tap = its existing Supabase modal; double tap = parent Google Drive confirmation. */
+(()=>{
+ 'use strict';
+ const OUTER_BUTTON_ID = 'mainCloudOpen';
+ const attached = new WeakSet();
+ function attachFrame(frame){
+   if(!frame || attached.has(frame)) return;
+   const bind=()=>{
+     let doc; try{doc=frame.contentDocument;}catch(_){return;}
+     if(!doc || !doc.getElementById('cloudOpen')) return;
+     const btn=doc.getElementById('cloudOpen');
+     if(btn.dataset.pot7NestedCloudBound==='1') return;
+     btn.dataset.pot7NestedCloudBound='1';
+     let tapTimer=null;
+     btn.addEventListener('click',ev=>{
+       ev.preventDefault(); ev.stopImmediatePropagation();
+       if(tapTimer){
+         clearTimeout(tapTimer); tapTimer=null;
+         const outer=document.getElementById(OUTER_BUTTON_ID);
+         if(outer){
+           outer.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:window}));
+           outer.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:window}));
+         }
+       }else{
+         tapTimer=setTimeout(()=>{
+           tapTimer=null;
+           try{const m=doc.getElementById('cloudModal'); if(m)m.hidden=false;}catch(_){}
+         },340);
+       }
+     },true);
+   };
+   frame.addEventListener('load',bind);
+   try{if(frame.contentDocument && frame.contentDocument.readyState==='complete')bind();}catch(_){}
+   attached.add(frame);
+ }
+ function scan(root){(root||document).querySelectorAll('iframe').forEach(attachFrame);}
+ scan(document);
+ const mo=new MutationObserver(()=>scan(document));
+ mo.observe(document.documentElement,{childList:true,subtree:true});
+})();
+</script>
 </html>
