@@ -1205,7 +1205,7 @@ body.pot-locked-section-only main .grid > .pot-section-data-tile {
 </button>
 <div class="pot-brand-block"><div class="eyebrow">PERSONAL OPERATIVE TRACKER</div><h1>POT 7</h1><div aria-label="Open Time & Date Settings" aria-live="off" class="pot-live-datetime" onclick="potOpenDateTimeSettings()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();potOpenDateTimeSettings();}" role="button" tabindex="0" title="Open Time & Date Settings"><span id="potLiveTime">--:--PM</span><span id="potLiveDate">14DEC2026 MONDAY</span></div></div>
 <div class="pot-header-actions">
-<button aria-label="Cloud Sync. Hold 0.5 seconds for JSON Backup" class="header-cloud-sync" id="potHeaderCloudButton" type="button">
+<button aria-label="Cloud Sync. Single tap: Supabase Cloud Sync. Double tap: JSON Backup. Triple tap: Google Drive Secondary Backup" class="header-cloud-sync" id="potHeaderCloudButton" type="button">
 <svg aria-hidden="true" viewbox="0 0 24 24"><path d="M7.5 18.5h10a4 4 0 0 0 .4-8A6 6 0 0 0 6.4 9.3a4.6 4.6 0 0 0 1.1 9.2Z"></path><path d="M12 12v7m-3-3 3 3 3-3"></path></svg>
 <span>Cloud Sync</span>
 </button>
@@ -1958,21 +1958,23 @@ window.potLibraryAdd=()=>{const input=document.createElement('input');input.type
 <button onclick="potCloudRestore(true)" type="button">↧ Restore Backup</button>
 <button class="cloud-logout" onclick="potCloudLogout()" type="button">Logout</button>
 </div>
-<div class="pot7-drive-panel" style="margin-top:18px;padding-top:16px;border-top:1px solid #ffffff2b">
- <b style="font-size:15px">Google Drive · Secondary Backup</b>
- <p class="cloud-note">Connect Google Drive to keep a second copy in My Drive / POT 7 Backup. Your existing Supabase backup and local data are not removed.</p>
- <div class="cloud-actions">
-  <button id="pot7DriveConnect" onclick="pot7DriveConnect()" type="button">Connect Google Drive</button>
-  <button id="pot7DriveSync" onclick="pot7DriveSync(true)" type="button" disabled>↥ Sync to Drive</button>
-  <button id="pot7DriveRestore" onclick="pot7DriveRestore(true)" type="button" disabled>↧ Restore from Drive</button>
-  <button id="pot7DriveDisconnect" onclick="pot7DriveDisconnect()" type="button" disabled>Disconnect Drive</button>
- </div>
- <p class="cloud-status" id="pot7DriveStatus" role="status">Google Drive not connected. Connect to create the POT 7 Backup folder.</p>
- <p class="cloud-foot">Automatic sync runs after local POT 7 data changes while Google authorization is active. If Drive storage is full, sync pauses; no cloud backups are automatically deleted.</p>
-</div>
 <p class="cloud-status" id="potCloudStatus">Not connected. Create an account or login.</p>
 <p class="cloud-foot">Cloud backup is separate from the Credit Tracker's own cloud record. Restore replaces this dashboard's local backup data.</p>
 </section>
+</div>
+<div class="cloud-modal" hidden="" id="pot7DriveModal">
+ <section aria-labelledby="pot7DriveModalTitle" aria-modal="true" class="cloud-card" role="dialog">
+  <div class="cloud-head"><b id="pot7DriveModalTitle">☁ Google Drive · Secondary Backup</b><button class="cloud-close" onclick="pot7DriveModalClose()" type="button" aria-label="Close Google Drive backup">×</button></div>
+  <p class="cloud-note">Connect Google Drive to keep a second copy in My Drive / POT 7 Backup. Your existing Supabase backup and local data are not removed.</p>
+  <div class="cloud-actions">
+   <button id="pot7DriveConnect" onclick="pot7DriveConnect()" type="button">Connect Google Drive</button>
+   <button id="pot7DriveSync" onclick="pot7DriveSync(true)" type="button" disabled>↥ Sync to Drive</button>
+   <button id="pot7DriveRestore" onclick="pot7DriveRestore(true)" type="button" disabled>↧ Restore from Drive</button>
+   <button id="pot7DriveDisconnect" onclick="pot7DriveDisconnect()" type="button" disabled>Disconnect Drive</button>
+  </div>
+  <p class="cloud-status" id="pot7DriveStatus" role="status">Google Drive not connected. Connect to create the POT 7 Backup folder.</p>
+  <p class="cloud-foot">Automatic sync runs after local POT 7 data changes while Google authorization is active. If Drive storage is full, sync pauses; no cloud backups are automatically deleted.</p>
+ </section>
 </div>
 <style>
 .cloud-modal{position:fixed;inset:0;z-index:20000;background:#03030bdc;backdrop-filter:blur(0px);display:flex;align-items:center;justify-content:center;padding:16px}
@@ -2019,6 +2021,8 @@ let pot7CloudBusy=false;
 function potCloudStatus(msg){const el=document.getElementById("potCloudStatus");if(el)el.textContent=msg;}
 function potCloudOpen(){document.getElementById("potCloudModal").hidden=false;potCloudInit();}
 function potCloudClose(){document.getElementById("potCloudModal").hidden=true;}
+function pot7DriveModalOpen(){const m=document.getElementById("pot7DriveModal");if(m)m.hidden=false;}
+function pot7DriveModalClose(){const m=document.getElementById("pot7DriveModal");if(m)m.hidden=true;}
 function potCloudButtons(logged){document.getElementById("potCloudLogin").hidden=logged;document.getElementById("potCloudSignup").hidden=logged;document.getElementById("potCloudLogged").hidden=!logged;}
 async function potCloudEncodeValue(value){
  if(value instanceof Blob){
@@ -10587,24 +10591,25 @@ img,svg,canvas,video {
 })();
 </script>
 
-<script id="pot-json-backup-cloud-hold">
+<script id="pot-json-backup-cloud-gestures-v2">
 (function(){
  const btn=document.getElementById('potHeaderCloudButton'); if(!btn)return;
- let holdTimer=null,longPressed=false,pointerActive=false,movedBeforeHold=false,holdStartX=0,holdStartY=0;
- const HOLD_MS=500;
- function clearHold(){if(holdTimer!==null){clearTimeout(holdTimer);holdTimer=null;}}
- function finishPointer(){clearHold();pointerActive=false;}
- btn.addEventListener('pointerdown',function(e){
-  if(e.pointerType==='mouse'&&e.button!==0)return;
-  clearHold();longPressed=false;pointerActive=true;movedBeforeHold=false;holdStartX=e.clientX;holdStartY=e.clientY;
-  holdTimer=setTimeout(function(){holdTimer=null;longPressed=true;if(navigator.vibrate){try{navigator.vibrate(25);}catch(_){}}potJSONBackupOpen();},HOLD_MS);
+ let tapTimer=null,lastTapCount=0;
+ const MULTI_TAP_WAIT=450;
+ function clearTap(){if(tapTimer!==null){clearTimeout(tapTimer);tapTimer=null;}}
+ btn.addEventListener('click',function(e){
+  e.preventDefault();e.stopPropagation();
+  const count=Math.max(1,Number(e.detail)||1);
+  clearTap();
+  // Native click detail identifies the tap count in the current sequence.
+  // Wait briefly so a single tap is not fired before a second/third tap arrives.
+  if(count>=3){lastTapCount=0;pot7DriveModalOpen();return;}
+  if(count===2){lastTapCount=0;potJSONBackupOpen();return;}
+  lastTapCount=1;
+  tapTimer=setTimeout(function(){tapTimer=null;if(lastTapCount===1)potCloudOpen();lastTapCount=0;},MULTI_TAP_WAIT);
  });
- btn.addEventListener('pointermove',function(e){if(pointerActive&&Math.hypot(e.clientX-holdStartX,e.clientY-holdStartY)>10){movedBeforeHold=true;clearHold();}});
- btn.addEventListener('pointerup',finishPointer);btn.addEventListener('pointercancel',function(){finishPointer();movedBeforeHold=false;});
- btn.addEventListener('pointerleave',function(){if(pointerActive)finishPointer();});
- btn.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();if(longPressed||movedBeforeHold){longPressed=false;movedBeforeHold=false;return;}potCloudOpen();});
  btn.addEventListener('contextmenu',function(e){e.preventDefault();});
- window.addEventListener('blur',finishPointer);
+ window.addEventListener('blur',function(){clearTap();lastTapCount=0;});
 })();
 function potJSONBackupOpen(){const m=document.getElementById('potJSONBackupModal');if(m)m.hidden=false;}
 function potJSONBackupClose(){const m=document.getElementById('potJSONBackupModal');if(m)m.hidden=true;}
