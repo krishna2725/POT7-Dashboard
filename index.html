@@ -2236,15 +2236,26 @@ async function potCloudRestore(askConfirm=true){
   if(snapshot.version===4&&snapshot.storage==="parts"){
    potCloudStatus("Downloading backup parts…");
    const parts=[];
-   const downloadBatchSize=4;
+   // Smaller restore batches reduce response size; retry transient gateway timeouts.
+   const downloadBatchSize=2;
    for(let first=0;first<snapshot.total_parts;first+=downloadBatchSize){
     const last=Math.min(first+downloadBatchSize,snapshot.total_parts)-1;
     potCloudStatus("Downloading backup parts… "+(first+1)+"-"+(last+1)+"/"+snapshot.total_parts);
-    const {data:batch,error:partsError}=await pot7CloudClient.from("pot7_dashboard_backup_parts")
-     .select("part_index,total_parts,part_data").eq("user_id",user.id)
-     .eq("backup_id",snapshot.backup_id).gte("part_index",first)
-     .lte("part_index",last).order("part_index",{ascending:true});
-    if(partsError)throw partsError;
+    let batch=null,partsError=null;
+    for(let attempt=0;attempt<4;attempt++){
+     const result=await pot7CloudClient.from("pot7_dashboard_backup_parts")
+      .select("part_index,total_parts,part_data").eq("user_id",user.id)
+      .eq("backup_id",snapshot.backup_id).gte("part_index",first)
+      .lte("part_index",last).order("part_index",{ascending:true});
+     batch=result.data;partsError=result.error;
+     if(!partsError&&batch&&batch.length===(last-first+1))break;
+     if(!partsError)break;
+     if(attempt<3){
+      potCloudStatus("Retrying restore parts "+(first+1)+"-"+(last+1)+" (attempt "+(attempt+2)+"/4)…");
+      await new Promise(resolve=>setTimeout(resolve,800*Math.pow(2,attempt)));
+     }
+    }
+    if(partsError)throw new Error("Restore request failed for parts "+(first+1)+"-"+(last+1)+": "+(partsError.message||String(partsError)));
     if(!batch||batch.length!==(last-first+1))throw new Error("Cloud backup is incomplete: received "+(parts.length+(batch?.length||0))+" of "+snapshot.total_parts+" parts. Existing device data was not changed.");
     for(let j=0;j<batch.length;j++){
      const expected=first+j;
