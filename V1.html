@@ -488,16 +488,65 @@ $('standaloneCalcOpen').addEventListener('click',potOpenStandaloneCalculator);
 
   function attach() {
     const button = document.getElementById(BUTTON_ID);
-    if (!button || button.dataset.pot7DriveDoubleTap === '1') return;
-    button.dataset.pot7DriveDoubleTap = '1';
-    button.addEventListener('dblclick', (event) => {
+    if (!button || button.dataset.pot7DriveDoubleTap === '2') return;
+    button.dataset.pot7DriveDoubleTap = '2';
+
+    // Mobile browsers do not reliably emit dblclick. Delay the original single-click
+    // action briefly so a second tap can be recognized before the Cloud modal opens.
+    let lastPointerAt = 0;
+    let singleTapTimer = null;
+    let allowOriginalClick = false;
+    let suppressGeneratedClick = false;
+
+    button.addEventListener('pointerdown', (event) => {
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      const now = Date.now();
+      if (lastPointerAt && now - lastPointerAt <= 500) {
+        lastPointerAt = 0;
+        if (singleTapTimer !== null) {
+          clearTimeout(singleTapTimer);
+          singleTapTimer = null;
+        }
+        suppressGeneratedClick = true;
+        event.preventDefault();
+        event.stopPropagation();
+        const modalIds = ['mainCloudModal', 'cloudModal', 'millingCloudModal', 'cloudSyncModal', 'potCloudModal'];
+        for (const id of modalIds) {
+          const modal = document.getElementById(id);
+          if (modal) modal.hidden = true;
+        }
+        beginBackup();
+      } else {
+        lastPointerAt = now;
+      }
+    }, true);
+
+    // Keep the existing single-tap handler intact; replay it after the double-tap window.
+    button.addEventListener('click', (event) => {
+      if (allowOriginalClick) {
+        allowOriginalClick = false;
+        return;
+      }
       event.preventDefault();
       event.stopPropagation();
-      beginBackup();
-    });
-    // Prevent browser zoom on a rapid double tap; retain the existing single-tap handler.
+      event.stopImmediatePropagation();
+      if (suppressGeneratedClick) {
+        suppressGeneratedClick = false;
+        return;
+      }
+      if (singleTapTimer !== null) return;
+      singleTapTimer = setTimeout(() => {
+        singleTapTimer = null;
+        lastPointerAt = 0;
+        allowOriginalClick = true;
+        button.click();
+      }, 500);
+    }, true);
+
     button.style.touchAction = 'manipulation';
   }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', attach, {once:true});
+  else attach();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', attach, {once:true});
   else attach();
 })();
