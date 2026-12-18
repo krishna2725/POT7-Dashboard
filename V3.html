@@ -41,6 +41,12 @@ label{display:block;color:var(--muted);font-size:12px;font-weight:700;margin:8px
 .main-calculator-modal.open{display:block}
 .main-calculator-frame{width:100%;height:100%;height:100dvh;border:0;display:block;background:#000}
 .main-calculator-exit{position:absolute;top:max(8px,env(safe-area-inset-top));right:10px;z-index:2;width:34px;height:34px;border:0;background:transparent;color:#fff;font-size:30px;line-height:1;cursor:pointer;text-shadow:0 1px 6px #000}
+
+.main-drive-modal{position:fixed;inset:0;z-index:20000;background:#000c;display:flex;align-items:center;justify-content:center;padding:16px}
+.main-drive-modal[hidden]{display:none!important}
+.main-drive-card{width:min(100%,420px);background:#171717;border:1px solid #56306a;border-radius:18px;padding:18px;box-shadow:0 20px 70px #000b}
+.main-drive-actions{display:flex;gap:9px;margin-top:16px}
+.main-drive-actions button{flex:1}
 </style>
 </head>
 <body>
@@ -79,7 +85,13 @@ label{display:block;color:var(--muted);font-size:12px;font-weight:700;margin:8px
     <div id="cloudStatus" class="muted small" role="status" style="margin-top:10px">Not connected · Local save is active</div>
     </section>
   </div>
-
+  <div class="main-drive-modal" id="mainDriveSyncModal" hidden>
+    <section class="main-drive-card" role="dialog" aria-modal="true" aria-labelledby="mainDriveSyncTitle">
+      <div class="main-cloud-heading"><h2 id="mainDriveSyncTitle">☁️ Google Drive Backup Sync</h2><button type="button" class="main-cloud-close" id="mainDriveSyncClose" aria-label="Close">×</button></div>
+      <p class="muted small">Music Master Register चा बॅकअप Google Drive मधील POT 7 Backup फोल्डरमध्ये सेव्ह होईल. पुढे जाण्यासाठी Connect निवडा.</p>
+      <div class="main-drive-actions"><button type="button" class="primary" id="mainDriveSyncConnect">Connect</button><button type="button" id="mainDriveSyncCancel">Cancel</button></div>
+    </section>
+  </div>
 
   <section class="glass" id="jsonBackupPanel">
     <h2>📦 JSON BACKUP &amp; RESTORE</h2>
@@ -527,7 +539,7 @@ render();
   'use strict';
   const POT7_DRIVE_CLIENT_ID = "936276633697-9ai2v65q1sqnqe7vui4kf15h8bomuqm7.apps.googleusercontent.com";
   const BUTTON_ID = "mainCloudOpen";
-  const APP_NAME = "Device Videos Register";
+  const APP_NAME = "Music Master Register";
   const FOLDER_NAME = 'POT 7 Backup';
   let busy = false, tokenClient = null;
 
@@ -547,21 +559,16 @@ render();
   }
 
   function snapshotLocalStorage() {
-    const data = {};
-    for (let i=0; i<localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (!key) continue;
-      // Never export authentication tokens or credential-like values.
-      if (/supabase\\.auth\\.token|access.?token|refresh.?token|password|client.?secret/i.test(key)) continue;
-      try { data[key] = localStorage.getItem(key); } catch (_) {}
-    }
+    const key = 'pot62_music_master_register_v1';
+    let value = null;
+    try { value = localStorage.getItem(key); } catch (_) {}
     return {
       format: 'POT7-DRIVE-BACKUP-v1',
       app: APP_NAME,
       createdAt: new Date().toISOString(),
       origin: location.origin,
       storageType: 'localStorage',
-      data
+      data: { [key]: value }
     };
   }
 
@@ -654,65 +661,42 @@ render();
 
   function attach() {
     const button = document.getElementById(BUTTON_ID);
-    if (!button || button.dataset.pot7DriveDoubleTap === '2') return;
-    button.dataset.pot7DriveDoubleTap = '2';
-
-    // Mobile browsers do not reliably emit dblclick. Delay the original single-click
-    // action briefly so a second tap can be recognized before the Cloud modal opens.
-    let lastPointerAt = 0;
-    let singleTapTimer = null;
-    let allowOriginalClick = false;
-    let suppressGeneratedClick = false;
-
-    button.addEventListener('pointerdown', (event) => {
-      if (event.pointerType === 'mouse' && event.button !== 0) return;
-      const now = Date.now();
-      if (lastPointerAt && now - lastPointerAt <= 500) {
-        lastPointerAt = 0;
-        if (singleTapTimer !== null) {
-          clearTimeout(singleTapTimer);
-          singleTapTimer = null;
-        }
-        suppressGeneratedClick = true;
-        event.preventDefault();
-        event.stopPropagation();
-        const modalIds = ['mainCloudModal', 'cloudModal', 'millingCloudModal', 'cloudSyncModal', 'potCloudModal'];
-        for (const id of modalIds) {
-          const modal = document.getElementById(id);
-          if (modal) modal.hidden = true;
-        }
-        beginBackup();
-      } else {
-        lastPointerAt = now;
-      }
-    }, true);
-
-    // Keep the existing single-tap handler intact; replay it after the double-tap window.
-    button.addEventListener('click', (event) => {
-      if (allowOriginalClick) {
-        allowOriginalClick = false;
-        return;
-      }
+    if (!button || button.dataset.pot7DriveDoubleTap === '1') return;
+    button.dataset.pot7DriveDoubleTap = '1';
+    const driveModal = document.getElementById('mainDriveSyncModal');
+    const closeDriveModal = () => { if (driveModal) driveModal.hidden = true; };
+    const openDriveModal = () => { if (driveModal) driveModal.hidden = false; };
+    document.getElementById('mainDriveSyncConnect')?.addEventListener('click', () => {
+      closeDriveModal();
+      beginBackup();
+    });
+    document.getElementById('mainDriveSyncCancel')?.addEventListener('click', closeDriveModal);
+    document.getElementById('mainDriveSyncClose')?.addEventListener('click', closeDriveModal);
+    if (driveModal) driveModal.addEventListener('click', event => {
+      if (event.target === driveModal) closeDriveModal();
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape') closeDriveModal();
+    });
+    let tapTimer = null;
+    button.addEventListener('click', event => {
       event.preventDefault();
       event.stopPropagation();
       event.stopImmediatePropagation();
-      if (suppressGeneratedClick) {
-        suppressGeneratedClick = false;
-        return;
+      if (tapTimer) {
+        clearTimeout(tapTimer);
+        tapTimer = null;
+        openDriveModal();
+      } else {
+        tapTimer = setTimeout(() => {
+          tapTimer = null;
+          const originalModal = document.getElementById('mainCloudModal');
+          if (originalModal) originalModal.hidden = false;
+        }, 320);
       }
-      if (singleTapTimer !== null) return;
-      singleTapTimer = setTimeout(() => {
-        singleTapTimer = null;
-        lastPointerAt = 0;
-        allowOriginalClick = true;
-        button.click();
-      }, 500);
     }, true);
-
     button.style.touchAction = 'manipulation';
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', attach, {once:true});
-  else attach();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', attach, {once:true});
   else attach();
 })();
