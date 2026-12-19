@@ -1270,6 +1270,67 @@ body.pot-locked-section-only main .grid > .pot-section-data-tile {
   border-color:#bdbdbd !important;
 }
 </style>
+<style id="pot7-unified-module-bottom-header-v2">
+/* Unified full-width bottom toolbar for every built-in module and its content viewers. */
+#moduleScreen > div:first-child,
+#creditScreen > div:first-child {
+  box-sizing:border-box !important;
+  height:58px !important;
+  min-height:58px !important;
+  flex:0 0 58px !important;
+  display:flex !important;
+  align-items:center !important;
+  justify-content:space-around !important;
+  gap:0 !important;
+  padding:3px 5px !important;
+  background:#fff !important;
+  color:#000 !important;
+  border-top:1px solid #d9d9d9 !important;
+  border-bottom:0 !important;
+}
+#moduleScreen > div:first-child > span,
+#creditScreen > div:first-child > span {display:none !important;}
+#moduleScreen > div:first-child > button[aria-label="Close module"],
+#creditScreen > div:first-child > button[aria-label="Close module"] {
+  width:48px !important;height:48px !important;flex:0 0 48px !important;
+  border:1px solid #bdbdbd !important;border-radius:50% !important;
+  background:#fff !important;color:#000 !important;
+}
+#moduleScreen > div:first-child > button[aria-label="Close module"] svg,
+#creditScreen > div:first-child > button[aria-label="Close module"] svg {
+  width:25px !important;height:25px !important;stroke:#000 !important;
+}
+#moduleHeaderToolsToggle,#creditHeaderToolsToggle {
+  width:44px !important;height:48px !important;flex:0 0 44px !important;
+  color:#000 !important;opacity:1 !important;
+}
+#moduleHeaderToolsToggle svg,#creditHeaderToolsToggle svg {width:30px !important;height:30px !important;}
+#moduleHeaderTools,#creditHeaderTools {
+  flex:1 1 auto !important;min-width:0 !important;
+  align-items:center !important;justify-content:space-around !important;gap:0 !important;
+}
+#moduleHeaderTools > button,#creditHeaderTools > button {
+  width:clamp(34px,10vw,52px) !important;height:48px !important;
+  flex:0 1 auto !important;display:grid !important;place-items:center !important;
+  color:#000 !important;background:transparent !important;
+}
+#moduleHeaderTools > button svg,#creditHeaderTools > button svg {
+  width:clamp(25px,7vw,34px) !important;height:clamp(25px,7vw,34px) !important;
+  stroke:#000 !important;color:#000 !important;
+}
+#moduleScreen > iframe,#creditScreen > iframe {
+  height:calc(100% - 58px) !important;
+  flex:1 1 auto !important;min-height:0 !important;
+}
+#moduleScreen.pot-header-hidden > div:first-child,
+#creditScreen.pot-header-hidden > div:first-child {
+  width:100% !important;height:58px !important;min-height:58px !important;
+  flex:0 0 58px !important;left:0 !important;right:0 !important;
+  bottom:0 !important;top:auto !important;padding:3px 5px !important;
+}
+#moduleScreen.pot-header-hidden > iframe,
+#creditScreen.pot-header-hidden > iframe {height:100% !important;flex:1 1 100% !important;}
+</style>
 </head>
 <body>
 <main>
@@ -2960,9 +3021,8 @@ function potBindCloseDoubleTap(buttonId,screenId,closeFn){
  },true);
 })();
 
-// The old on-screen X control is intentionally removed; use the phone's System Back gesture.
-const oldModuleBack=document.getElementById("moduleBack");
-if(oldModuleBack)oldModuleBack.remove();
+// Use the original moduleBack button, with the same tap behaviour as Credit Tracker.
+potBindCloseDoubleTap("moduleBack","moduleScreen",closeEmbeddedModule);
 async function choose(section){
   if(section!=="Add Module"){const replacement=await getBuiltinOverride(section);if(replacement){openUploadedModule({name:section,html:replacement.html});return;}}
   if(section==="Add Module"){openAddModule();return;}
