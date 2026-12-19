@@ -9397,7 +9397,7 @@ main .grid > .tile.pot-section-data-tile > strong,
  window.pot7AboutOpen=function(){render();const m=document.getElementById('pot7AboutPopup');if(m){m.classList.add('open');m.setAttribute('aria-hidden','false');}};
  window.pot7AboutClose=function(){const m=document.getElementById('pot7AboutPopup');if(m){m.classList.remove('open');m.setAttribute('aria-hidden','true');}};
  function init(){
-  const title=document.querySelector('.pot-brand-block h1');if(title){title.style.cursor='pointer';title.title='About POT 7';title.setAttribute('role','button');title.setAttribute('tabindex','0');title.addEventListener('click',window.pot7AboutOpen);title.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();window.pot7AboutOpen();}});}
+  // Header logo tap gestures are handled by pot-header-logo-single-about-double-photo-v2.
   const modal=document.getElementById('pot7AboutPopup');if(modal)modal.addEventListener('click',e=>{if(e.target===modal)window.pot7AboutClose();});
   document.addEventListener('keydown',e=>{if(e.key==='Escape')window.pot7AboutClose();});
   const host=document.getElementById('potAboutDetails');if(host&&!document.getElementById('potAboutEditor')){
@@ -10461,6 +10461,50 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
 </script>
 <!-- Settings Login Page appearance UI permanently disabled; Settings authentication remains enabled. -->
 
+
+<script id="pot-header-logo-single-about-double-photo-v2">
+/* Logo gestures: single tap opens About POT 7; double tap keeps the Dashboard photo picker action. */
+(function(){
+ if(window.__potHeaderLogoGesturesV2)return;
+ window.__potHeaderLogoGesturesV2=true;
+ function init(){
+  const logo=document.querySelector('.pot-brand-logo');
+  const picker=document.getElementById('potThemeFile');
+  if(!logo||!picker)return;
+  let lastTapAt=0,lastX=0,lastY=0,singleTimer=0;
+  const delay=320,windowMs=850;
+  logo.style.cursor='pointer';
+  logo.title='Tap: About POT 7 · Double-tap: Change Dashboard background photo';
+  logo.setAttribute('role','button');
+  logo.setAttribute('tabindex','0');
+  logo.addEventListener('pointerup',function(event){
+   if(event.pointerType==='mouse'&&event.button!==0)return;
+   const now=Date.now(),x=event.clientX,y=event.clientY;
+   const doubleTap=lastTapAt&&now-lastTapAt<=windowMs&&Math.abs(x-lastX)<=70&&Math.abs(y-lastY)<=70;
+   if(doubleTap){
+    clearTimeout(singleTimer);singleTimer=0;lastTapAt=0;lastX=0;lastY=0;
+    event.preventDefault();event.stopPropagation();
+    if(window.potTapActionEnabled&&window.potTapActionEnabled('double_dashboard_theme')){
+     picker.value='';picker.click();
+    }else if(typeof window.pot7AboutOpen==='function'){
+     window.pot7AboutOpen();
+    }
+    return;
+   }
+   clearTimeout(singleTimer);lastTapAt=now;lastX=x;lastY=y;
+   event.preventDefault();event.stopPropagation();
+   singleTimer=setTimeout(function(){
+    lastTapAt=0;lastX=0;lastY=0;singleTimer=0;
+    if(typeof window.pot7AboutOpen==='function')window.pot7AboutOpen();
+   },delay);
+  },{passive:false});
+  logo.addEventListener('keydown',function(event){
+   if(event.key==='Enter'||event.key===' '){event.preventDefault();clearTimeout(singleTimer);lastTapAt=0;if(typeof window.pot7AboutOpen==='function')window.pot7AboutOpen();}
+  });
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+})();
+</script>
 </html>
 <style id="pot-module-custom-icon-left-of-pencil">
 /* Place the ✨ photo/custom-icon control immediately left of the pencil (Rename),
