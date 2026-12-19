@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#080d1c"><title>POT 7 Personal Operative Tracker – Master Credit Register</title>
+<!doctype html><html lang="mr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#080d1c"><title>POT 7 Personal Operative Tracker – Master Credit Register</title>
 <style>
 :root{--bg:#080d1c;--tx:#f4f7ff;--mut:#aab5d0;--cyan:#6ee7f9;--blue:#8ca8ff;--green:#65e6b1;--red:#ff829e;--line:rgba(255,255,255,.17);--glass:rgba(255,255,255,.075)}
 *{box-sizing:border-box}body{margin:0;color:var(--tx);font:14px system-ui;background:radial-gradient(ellipse at 10% 0%,#293d70 0,transparent 38%),radial-gradient(ellipse at 90% 20%,#124b50 0,transparent 32%),radial-gradient(ellipse at 50% 100%,#30234f 0,transparent 38%),var(--bg);background-attachment:fixed}
@@ -32,13 +32,19 @@ header,.toolbar,.section{padding:17px;margin-bottom:15px}header{display:flex;jus
 .cloud-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
 .cloud-actions button{padding:12px 8px}
 .cloud-actions button[hidden]{display:none}
+
+#pot7DriveModal .cloud-card{width:min(100%,460px);max-height:90dvh;overflow:auto;background:linear-gradient(145deg,#242039,#10101c);border:1px solid #9c82df66;border-radius:22px;padding:20px;box-shadow:0 24px 80px #000b;color:#f7f5ff}
+#pot7DriveModal .cloud-head{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:18px}
+#pot7DriveModal .cloud-actions button{min-height:52px;border:1px solid #9c82df66;border-radius:12px;background:#5b3eb2;color:#fff;font-weight:700}
+#pot7DriveModal .cloud-actions button:disabled{opacity:.45}
+
 </style></head><body><div class="wrap">
 <header class="glass"><div class="brand"><div class="logo">✦</div><div><h1>Master Credit Register</h1><div class="sub">POT 7 · PERSONAL OPERATIVE TRACKER · Premium Dark Glass Dashboard · Official baseline V1.5</div></div></div><div class="actions"><button type="button" class="cloud-open" id="cloudOpen" aria-label="Cloud Sync" title="Cloud Backup & Sync">+</button><button type="button" class="cloud-open" id="standaloneCalcOpen" aria-label="Calculator" title="POT 7 Calculator">▦</button><button class="primary" onclick="save()">💾 Save</button><button onclick="configureCalendarSync()">☁️ Calendar Sync</button><button onclick="exportJSON()">⇩ Backup</button><button onclick="document.getElementById('imp').click()">⇧ Restore</button><input id="imp" type="file" accept=".json" hidden onchange="importJSON(event)"></div></header>
 <div class="cloud-modal" id="cloudModal" hidden>
   <div class="cloud-card" role="dialog" aria-modal="true" aria-labelledby="cloudTitle">
     <div class="cloud-head"><b id="cloudTitle">☁ POT Cloud & Sync</b><button type="button" id="cloudClose" class="cloud-x" aria-label="Close">×</button></div>
-    <p class="cloud-status" id="cloudStatus">Login Sign in or create a new account. Keep your Credit Register safe in the Cloud.</p>
-    <label for="cloudEmail">Email</label><input id="cloudEmail" type="email" autocomplete="username" placeholder="Your Email">
+    <p class="cloud-status" id="cloudStatus">Login करा किंवा नवीन खाते तयार करा. तुमचा Credit Register Cloud मध्ये सुरक्षित ठेवा.</p>
+    <label for="cloudEmail">Email</label><input id="cloudEmail" type="email" autocomplete="username" placeholder="तुमचा Email">
     <label for="cloudPassword">Password</label><input id="cloudPassword" type="password" autocomplete="current-password" placeholder="Password">
     <div class="cloud-actions">
       <button type="button" class="primary" id="cloudLoginBtn" onclick="cloudLogin()">Login & Restore</button>
@@ -46,21 +52,36 @@ header,.toolbar,.section{padding:17px;margin-bottom:15px}header{display:flex;jus
       <button type="button" id="cloudSyncBtn" onclick="cloudSyncNow()" hidden>Sync Now</button>
       <button type="button" id="cloudLogoutBtn" onclick="cloudLogout()" hidden>Logout</button>
     </div>
-    <div class="sub" style="margin-top:10px">Create an account first. Then log in & Restore After login, your Cloud Accounts and Transactions will be restored. Cloud Sync will run automatically after every save.</div>
+    <div class="sub" style="margin-top:10px">पहिल्यांदा Create Account करा. नंतर Login & Restore केल्यावर Cloud मधील Accounts आणि Transactions परत येतील. प्रत्येक Save नंतर Cloud Sync आपोआप होईल.</div>
   </div>
 </div>
+<div class="cloud-modal" id="pot7DriveModal" hidden>
+ <div class="cloud-card" role="dialog" aria-modal="true" aria-labelledby="pot7DriveModalTitle">
+  <div class="cloud-head"><b id="pot7DriveModalTitle">☁ Google Drive · Secondary Backup</b><button type="button" class="cloud-x" onclick="pot7DriveModalClose()" aria-label="Close">×</button></div>
+  <p class="cloud-status">Connect Google Drive to keep a second copy in My Drive / POT 7 Backup. Your local Credit Tracker data and existing Supabase backup are not removed.</p>
+  <div class="cloud-actions">
+   <button type="button" id="pot7DriveConnect" onclick="pot7DriveConnect()">Connect Google Drive</button>
+   <button type="button" id="pot7DriveSync" onclick="pot7DriveSync()" disabled>↥ Sync to Drive</button>
+   <button type="button" id="pot7DriveRestore" onclick="pot7DriveRestore()" disabled>↧ Restore from Drive</button>
+   <button type="button" id="pot7DriveDisconnect" onclick="pot7DriveDisconnect()" disabled>Disconnect Drive</button>
+  </div>
+  <p class="cloud-status" id="pot7DriveStatus" role="status">Google Drive not connected. Connect to create the POT 7 Backup folder.</p>
+  <p class="cloud-status">Automatic sync runs after local Credit Tracker data changes while Google authorization is active. If Drive storage is full, sync pauses; no cloud backups are automatically deleted.</p>
+ </div>
+</div>
 
-<div class="hero"><div class="glass"><div class="eyebrow">TOTAL OUTSTANDING</div><div class="big" id="heroOut">₹32,948.34</div><div class="muted">Total Credit Card Outstanding</div><p><span id="count" class="sub">17 Accounts</span> · <span class="sub">Version 1.5</span></p></div><div class="glass"><div class="muted">Credit Utilization</div><div class="big" id="util">5.50%</div><div class="progress"><span id="utilbar" style="width:5.5%"></span></div><div class="muted">Available Credit <b id="availpct">94.50%</b></div></div></div>
+<div class="hero"><div class="glass"><div class="eyebrow">TOTAL OUTSTANDING</div><div class="big" id="heroOut">₹32,948.34</div><div class="muted">एकूण Credit Card थकबाकी</div><p><span id="count" class="sub">17 Accounts</span> · <span class="sub">Version 1.5</span></p></div><div class="glass"><div class="muted">Credit Utilization</div><div class="big" id="util">5.50%</div><div class="progress"><span id="utilbar" style="width:5.5%"></span></div><div class="muted">Available Credit <b id="availpct">94.50%</b></div></div></div>
 <div class="metrics"><div class="glass metric"><small>Total Credit Limit</small><strong id="limit">₹5,98,750</strong></div><div class="glass metric"><small>Total Outstanding</small><strong id="out">₹32,948.34</strong></div><div class="glass metric"><small>Remaining Limit</small><strong id="remain">₹5,65,801.66</strong></div><div class="glass metric"><small>Repayments Recorded</small><strong id="payments">₹6,482.38</strong></div></div>
 <div class="glass toolbar"><div class="tabs"><button class="tab active" onclick="tab('overview',this)">Overview</button><button class="tab" onclick="tab('accounts',this)">Accounts</button><button class="tab" onclick="tab('transactions',this)">Transactions</button><button class="tab" onclick="tab('reminders',this)">Reminders</button></div><div class="actions"><button class="primary" onclick="accountForm()">＋ Add Account</button><button onclick="txForm()">＋ Add Transaction</button></div></div>
 <div id="overview" class="panel active"><div class="grid"><div class="glass chart"><h2>Outstanding · Line</h2><div id="line"></div></div><div class="glass chart"><h2>Outstanding · Bar</h2><div id="bars"></div></div><div class="glass chart"><h2>Remaining Limit</h2><div id="remainingBars"></div></div><div class="glass chart"><h2>Credit Utilization</h2><div class="pie" id="pie"><b id="pieText">5.50%<br><small>Used</small></b></div><div class="legend">● Outstanding　○ Available</div></div></div><div class="glass section" style="margin-top:14px"><h2>Highest Outstanding Accounts</h2><div id="snapshot"></div></div></div>
-<div id="accounts" class="panel"><div class="glass section"><div class="head"><div><h2>Complete Account Register</h2><div class="sub">Edit each field. Delete is also available.</div></div><input id="search" placeholder="Search account..." style="max-width:220px" oninput="renderAccounts()"></div><div class="tablewrap"><table><thead><tr><th>Card Name</th><th>Total Limit</th><th>Due Date</th><th>Statement Date</th><th>Outstanding</th><th>Remaining</th><th>Reminder -5</th><th>Reminder -1</th><th>Actions</th></tr></thead><tbody id="accountRows"></tbody></table></div></div></div>
+<div id="accounts" class="panel"><div class="glass section"><div class="head"><div><h2>Complete Account Register</h2><div class="sub">प्रत्येक field edit करा. Delete करण्याची सुविधाही उपलब्ध.</div></div><input id="search" placeholder="Search account..." style="max-width:220px" oninput="renderAccounts()"></div><div class="tablewrap"><table><thead><tr><th>Card Name</th><th>Total Limit</th><th>Due Date</th><th>Statement Date</th><th>Outstanding</th><th>Remaining</th><th>Reminder -5</th><th>Reminder -1</th><th>Actions</th></tr></thead><tbody id="accountRows"></tbody></table></div></div></div>
 <div id="transactions" class="panel"><div class="glass section"><div class="head"><div><h2>Transaction & Transition History</h2><div class="sub">Transaction Edit / Delete / Add</div></div><button class="primary" onclick="txForm()">＋ Add Transaction</button></div><div id="txList"></div></div></div>
-<div id="reminders" class="panel"><div class="glass section"><h2>Credit Card Due Reminder Dates</h2><div class="sub" style="margin-bottom:14px">Due date 5 days and 1 day before.</div><div class="reminders" id="reminderList"></div><p class="sub">Accounts In the tab, 🔔 Clicking the icon opens the corresponding pre-created Google Calendar reminder directly.</p></div></div>
-<div class="sub" style="text-align:center;padding:18px">Local browser storage · ☁️ Calendar Sync Set once · Calendar events update when changes are saved · Keep regular JSON backups.</div></div>
+<div id="reminders" class="panel"><div class="glass section"><h2>Credit Card Due Reminder Dates</h2><div class="sub" style="margin-bottom:14px">Due date च्या 5 दिवस आणि 1 दिवस आधी.</div><div class="reminders" id="reminderList"></div><p class="sub">Accounts टॅबमधील 🔔 चिन्हावर क्लिक केल्यास संबंधित आधीच तयार केलेला Google Calendar Reminder थेट उघडतो.</p></div></div>
+<div class="sub" style="text-align:center;padding:18px">Local browser storage · ☁️ Calendar Sync एकदाच सेट करा · बदल Save केल्यावर Calendar Events अपडेट होतात · नियमित JSON Backup ठेवा.</div></div>
 <div class="modal" id="am"><div class="glass dialog"><div class="head"><h2 id="atitle">Account</h2><button onclick="closeM('am')">✕</button></div><div class="formgrid" id="af"></div><div class="actions" style="justify-content:flex-end;margin-top:16px"><button onclick="closeM('am')">Cancel</button><button class="primary" onclick="saveAccountForm()">Save Account</button></div></div></div>
-<div class="modal" id="tm"><div class="glass dialog"><div class="head"><h2 id="ttitle">Transaction</h2><button onclick="closeM('tm')">✕</button></div><div class="formgrid" id="tf"></div><div class="actions" style="justify-content:flex-end;margin-top:16px"><button onclick="closeM('tm')">Cancel</button><button class="primary" onclick="saveTxForm()">Save Transaction</button></div></div></div><div class="modal" id="rm"><div class="glass dialog"><div class="head"><h2 id="rtitle">🔔 Google Calendar Reminder</h2><button onclick="closeM('rm')">✕</button></div><p class="sub" id="rinfo">Google Calendar Create an event in</p><textarea id="rprompt" rows="5" style="width:100%;resize:vertical;color:white;background:rgba(5,10,25,.6);border:1px solid var(--line);border-radius:12px;padding:12px"></textarea><div class="actions" style="justify-content:flex-end;margin-top:14px"><button onclick="copyReminder()">📋 Copy Event Details</button><button class="primary" onclick="openChatGPT()">Open Google Calendar ↗</button></div><p class="sub">Google Calendar After opening, review the event and save it. Reminder notifications follow your Google Calendar notification settings.</p></div></div>
+<div class="modal" id="tm"><div class="glass dialog"><div class="head"><h2 id="ttitle">Transaction</h2><button onclick="closeM('tm')">✕</button></div><div class="formgrid" id="tf"></div><div class="actions" style="justify-content:flex-end;margin-top:16px"><button onclick="closeM('tm')">Cancel</button><button class="primary" onclick="saveTxForm()">Save Transaction</button></div></div></div><div class="modal" id="rm"><div class="glass dialog"><div class="head"><h2 id="rtitle">🔔 Google Calendar Reminder</h2><button onclick="closeM('rm')">✕</button></div><p class="sub" id="rinfo">Google Calendar मध्ये Event तयार करा.</p><textarea id="rprompt" rows="5" style="width:100%;resize:vertical;color:white;background:rgba(5,10,25,.6);border:1px solid var(--line);border-radius:12px;padding:12px"></textarea><div class="actions" style="justify-content:flex-end;margin-top:14px"><button onclick="copyReminder()">📋 Copy Event Details</button><button class="primary" onclick="openChatGPT()">Open Google Calendar ↗</button></div><p class="sub">Google Calendar उघडल्यानंतर Event तपासा आणि Save करा. Reminder notification तुमच्या Google Calendar notification settings नुसार येईल.</p></div></div>
 <div class="toast" id="toast"></div><div id="potKeyboardModal" aria-hidden="true"><iframe id="potKeyboardFrame" title="POT 7 Custom Universal Keyboard"></iframe></div>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.95.0"></script>
 <script>
 const seedA=[
@@ -76,7 +97,7 @@ let db={version:"1.5",accounts:seedA,transactions:seedT},editA=null,editT=null;
 const $=id=>document.getElementById(id),n=v=>Math.round((Number(v)||0)*100)/100,fmt=v=>"₹"+n(v).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2}).replace(/\\.00$/,"");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function total(){let l=db.accounts.reduce((s,a)=>s+n(a.limit),0),o=db.accounts.reduce((s,a)=>s+n(a.outstanding),0),p=db.transactions.filter(t=>normalTxType(t.type)==="Repayment").reduce((s,t)=>s+n(t.amount),0);return{l,o,r:l-o,p,u:l?o/l*100:0}}
-function save(){localStorage.setItem("POT62_CREDIT_V15",JSON.stringify(db));render();toast("Data saved.");queueCalendarSync();scheduleCloudSave()}
+function save(){localStorage.setItem("POT62_CREDIT_V15",JSON.stringify(db));render();toast("डेटा Save झाला.");queueCalendarSync();scheduleCloudSave();pot7DriveScheduleAutoSync()}
 function load(){try{let x=JSON.parse(localStorage.getItem("POT62_CREDIT_V15"));if(x?.accounts&&x?.transactions)db=x}catch(e){}}
 function toast(s){$("toast").textContent=s;$("toast").style.display="block";setTimeout(()=>$("toast").style.display="none",2200)}
 function tab(id,b){document.querySelectorAll(".panel").forEach(x=>x.classList.remove("active"));$(id).classList.add("active");document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));b.classList.add("active")}
@@ -88,10 +109,10 @@ function bars(arr,key,max,green=false){return arr.map(a=>`<div class="bar"><span
 function render(){let t=total();$("heroOut").textContent=fmt(t.o);$("out").textContent=fmt(t.o);$("limit").textContent=fmt(t.l);$("remain").textContent=fmt(t.r);$("payments").textContent=fmt(t.p);$("util").textContent=t.u.toFixed(2)+"%";$("availpct").textContent=(100-t.u).toFixed(2)+"%";$("utilbar").style.width=Math.min(100,t.u)+"%";$("pieText").innerHTML=t.u.toFixed(2)+"%<br><small>Used</small>";$("pie").style.setProperty("--used",t.u+"%");$("count").textContent=db.accounts.length+" Accounts";
  let s=[...db.accounts].sort((a,b)=>b.outstanding-a.outstanding),mx=Math.max(1,...s.map(a=>a.outstanding));$("line").innerHTML=bars(s,"outstanding",mx);$("bars").innerHTML=bars(s,"outstanding",mx);let r=[...db.accounts].map(a=>({...a,remaining:a.limit-a.outstanding})).sort((a,b)=>b.remaining-a.remaining);$("remainingBars").innerHTML=bars(r,"remaining",Math.max(1,...r.map(a=>a.remaining)),true);$("snapshot").innerHTML=bars(s.slice(0,5),"outstanding",mx);
  renderAccounts();renderTx();renderReminders()}
-function renderAccounts(){let q=($("search")?.value||"").toLowerCase();$("accountRows").innerHTML=db.accounts.filter(a=>a.name.toLowerCase().includes(q)).map(a=>`<tr><td><input class="nm" disabled value="${esc(a.name)}" onchange="editAField('${a.id}','name',this.value)"></td><td><input disabled type="number" value="${a.limit}" onchange="editAField('${a.id}','limit',this.value)"></td><td><input disabled value="${esc(formatCreditDate(a.due)||a.due)}" onchange="editAField('${a.id}','due',this.value)"></td><td><input disabled value="${esc(formatCreditDate(a.statement)||a.statement)}" onchange="editAField('${a.id}','statement',this.value)"></td><td><input disabled type="number" value="${a.outstanding}" onchange="editAField('${a.id}','outstanding',this.value)"></td><td><b>${fmt(a.limit-a.outstanding)}</b></td><td>${dateMinus(a.due,5)}<br><button class="small" title="Google Calendar Open the reminder 5 days before in" aria-label="Open 5-day Google Calendar reminder" onclick="openSyncedReminder('${esc(a.name)}',5)">🔔</button></td><td>${dateMinus(a.due,1)}<br><button class="small" title="Google Calendar Open the reminder 1 day before in" aria-label="Open 1-day Google Calendar reminder" onclick="openSyncedReminder('${esc(a.name)}',1)">🔔</button></td><td><div class="actions"><button class="small edit-pencil" title="Edit this account" aria-label="Edit this account" onclick="toggleAccountEdit(this)">✏️</button><button class="small danger" onclick="delA('${a.id}')">Delete</button></div></td></tr>`).join("");document.querySelectorAll("#accountRows tr").forEach(row=>{const f=row.querySelectorAll("input");if(f[1])potAttachKeyboard(f[1],"calc");if(f[4])potAttachKeyboard(f[4],"calc");if(f[2]){f[2].dataset.dateformat="full";potAttachKeyboard(f[2],"date");}if(f[3]){f[3].dataset.dateformat="full";potAttachKeyboard(f[3],"date");}})}
-function toggleAccountEdit(btn){const row=btn.closest('tr');const fields=row.querySelectorAll('input');const unlock=btn.dataset.editing!=='true';fields.forEach(el=>el.disabled=!unlock);btn.dataset.editing=String(unlock);btn.textContent=unlock?'✓':'✏️';btn.title=unlock?'Editing enabled — tap to lock':'Edit this account';row.classList.toggle('row-editing',unlock);if(!unlock){fields.forEach(el=>el.blur());toast('Changes saved.');}}
-function editAField(id,k,v){let a=db.accounts.find(x=>x.id===id);a[k]=["limit","outstanding"].includes(k)?n(v):(["due","statement"].includes(k)?(formatCreditDate(v)||v):v);if(a.outstanding>a.limit){alert("Outstanding Limit must not exceed.");a.outstanding=a.limit}save()}
-function delA(id){let a=db.accounts.find(x=>x.id===id);if(confirm(a.name+" Delete Do you want to continue?")){db.accounts=db.accounts.filter(x=>x.id!==id);save()}}
+function renderAccounts(){let q=($("search")?.value||"").toLowerCase();$("accountRows").innerHTML=db.accounts.filter(a=>a.name.toLowerCase().includes(q)).map(a=>`<tr><td><input class="nm" disabled value="${esc(a.name)}" onchange="editAField('${a.id}','name',this.value)"></td><td><input disabled type="number" value="${a.limit}" onchange="editAField('${a.id}','limit',this.value)"></td><td><input disabled value="${esc(formatCreditDate(a.due)||a.due)}" onchange="editAField('${a.id}','due',this.value)"></td><td><input disabled value="${esc(formatCreditDate(a.statement)||a.statement)}" onchange="editAField('${a.id}','statement',this.value)"></td><td><input disabled type="number" value="${a.outstanding}" onchange="editAField('${a.id}','outstanding',this.value)"></td><td><b>${fmt(a.limit-a.outstanding)}</b></td><td>${dateMinus(a.due,5)}<br><button class="small" title="Google Calendar मधील 5 दिवस आधीचा Reminder उघडा" aria-label="Open 5-day Google Calendar reminder" onclick="openSyncedReminder('${esc(a.name)}',5)">🔔</button></td><td>${dateMinus(a.due,1)}<br><button class="small" title="Google Calendar मधील 1 दिवस आधीचा Reminder उघडा" aria-label="Open 1-day Google Calendar reminder" onclick="openSyncedReminder('${esc(a.name)}',1)">🔔</button></td><td><div class="actions"><button class="small edit-pencil" title="Edit this account" aria-label="Edit this account" onclick="toggleAccountEdit(this)">✏️</button><button class="small danger" onclick="delA('${a.id}')">Delete</button></div></td></tr>`).join("");document.querySelectorAll("#accountRows tr").forEach(row=>{const f=row.querySelectorAll("input");if(f[1])potAttachKeyboard(f[1],"calc");if(f[4])potAttachKeyboard(f[4],"calc");if(f[2]){f[2].dataset.dateformat="full";potAttachKeyboard(f[2],"date");}if(f[3]){f[3].dataset.dateformat="full";potAttachKeyboard(f[3],"date");}})}
+function toggleAccountEdit(btn){const row=btn.closest('tr');const fields=row.querySelectorAll('input');const unlock=btn.dataset.editing!=='true';fields.forEach(el=>el.disabled=!unlock);btn.dataset.editing=String(unlock);btn.textContent=unlock?'✓':'✏️';btn.title=unlock?'Editing enabled — tap to lock':'Edit this account';row.classList.toggle('row-editing',unlock);if(!unlock){fields.forEach(el=>el.blur());toast('बदल Save झाले.');}}
+function editAField(id,k,v){let a=db.accounts.find(x=>x.id===id);a[k]=["limit","outstanding"].includes(k)?n(v):(["due","statement"].includes(k)?(formatCreditDate(v)||v):v);if(a.outstanding>a.limit){alert("Outstanding Limit पेक्षा जास्त नसावे.");a.outstanding=a.limit}save()}
+function delA(id){let a=db.accounts.find(x=>x.id===id);if(confirm(a.name+" Delete करायचे?")){db.accounts=db.accounts.filter(x=>x.id!==id);save()}}
 function renderTx(){$("txList").innerHTML=db.transactions.map(t=>`<div class="history"><div class="hrow"><div><b>${esc(t.id)} · ${esc(t.account)}</b><div class="sub">${esc(t.date)} · ${esc(t.type)}</div></div><b style="color:${t.type==="Repayment"?"var(--green)":"#ffd27a"}">${fmt(t.amount)}</b></div><div class="sub">${esc(t.note||"")}</div><div class="actions" style="margin-top:10px"><button class="small edit-pencil" title="Edit transaction" onclick="txForm('${t.id}')">✏️</button><button class="small danger" onclick="delT('${t.id}')">Delete</button></div></div>`).join("")||"No transactions"}
 function txEffect(type,amount){return normalTxType(type)==="Repayment"?-n(amount):n(amount)}
 function normalTxType(type){
@@ -102,26 +123,26 @@ function getAccountByName(name){return db.accounts.find(a=>a.name===name)}
 function validateTxBalance(changes){
  for(const [name,balance] of changes){
   const a=getAccountByName(name);
-  if(!a)return "Transaction No matching account found for";
-  if(balance < -0.001)return a.name+" outstanding will become negative. Check the amount.";
-  if(balance > n(a.limit)+0.001)return a.name+" outstanding will exceed the total limit.";
+  if(!a)return "Transaction साठी संबंधित Account सापडले नाही.";
+  if(balance < -0.001)return a.name+" चे Outstanding शून्यापेक्षा कमी होईल. Amount तपासा.";
+  if(balance > n(a.limit)+0.001)return a.name+" चे Outstanding Total Limit पेक्षा जास्त होईल.";
  }
  return "";
 }
 function delT(id){
  const t=db.transactions.find(x=>x.id===id);if(!t)return;
- if(!confirm(id+" Delete Do you want to proceed? The related outstanding amount will be adjusted again."))return;
- const a=getAccountByName(t.account);if(!a)return alert("Related account not found.");
+ if(!confirm(id+" Delete करायचा? संबंधित Outstanding पुन्हा Adjust होईल. पुढे जायचे?"))return;
+ const a=getAccountByName(t.account);if(!a)return alert("संबंधित Account सापडले नाही.");
  const next=n(a.outstanding-txEffect(t.type,t.amount));
  const err=validateTxBalance([[a.name,next]]);if(err)return alert(err);
  a.outstanding=next;
  db.transactions=db.transactions.filter(x=>x.id!==id);save();
 }
-function renderReminders(){let g={};db.accounts.forEach(a=>{let label=formatCreditDate(a.due)||a.due;(g[label]??=[]).push(a)});$("reminderList").innerHTML=Object.entries(g).map(([d,a])=>`<div class="reminder"><b>Due ${esc(d)}</b><div class="sub">5 days before: ${dateMinus(d,5)}<br>1 days before: ${dateMinus(d,1)}<br>${a.length} Account</div></div>`).join("")}
+function renderReminders(){let g={};db.accounts.forEach(a=>{let label=formatCreditDate(a.due)||a.due;(g[label]??=[]).push(a)});$("reminderList").innerHTML=Object.entries(g).map(([d,a])=>`<div class="reminder"><b>Due ${esc(d)}</b><div class="sub">5 दिवस आधी: ${dateMinus(d,5)}<br>1 दिवस आधी: ${dateMinus(d,1)}<br>${a.length} खाते</div></div>`).join("")}
 function dueDateISO(d){let due=parseCreditDate(d);return due&&Number.isFinite(due.getTime())?due:null}
 
 
-// Google Calendar Direct links to the POT 7 reminder events actually created in
+// Google Calendar मध्ये प्रत्यक्ष तयार केलेल्या POT 7 reminder events चे थेट links
 const calendarReminderLinks={
 "Google Pay Flex Axis Bank Credit Card|1":"https://calendar.google.com/calendar/event?eid=c2JjZGZnMjY4bTZkdTJwYnVuZDgxajV0NzggaWFta3Jpc2huYWthZGFtQG0",
 "Axis Bank Mastercard|1":"https://calendar.google.com/calendar/event?eid=cW9qZG42dTZxbm9nbHJpYnRoY2FjOTMzY3MgaWFta3Jpc2huYWthZGFtQG0",
@@ -142,12 +163,12 @@ const calendarReminderLinks={
 "BOB Uni Visa Credit Card|1":"https://calendar.google.com/calendar/event?eid=dnI0dHE2bWcwOW1yZjJ1NTkwZzFua3N2c2sgaWFta3Jpc2huYWthZGFtQG0",
 "BOB Uni RuPay Credit Card|5":"https://calendar.google.com/calendar/event?eid=ZGE2MzhnZG1rc29obGxrZjY2ZzFnNGt0dGcgaWFta3Jpc2huYWthZGFtQG0"
 };
-function openSyncedReminder(name,days){let url=calendarReminderLinks[name+"|"+days];if(url){window.open(url,"_blank");}else{alert("The calendar entry for this reminder is currently unavailable (the date may have passed). Use Set to create a new reminder.");}}
+function openSyncedReminder(name,days){let url=calendarReminderLinks[name+"|"+days];if(url){window.open(url,"_blank");}else{alert("या Reminder ची Calendar entry सध्या उपलब्ध नाही (कदाचित तारीख निघून गेली आहे). नवीन Reminder सेट करण्यासाठी Set वापरा.");}}
 
 function reminderPrompt(id,days){
  let a=db.accounts.find(x=>x.id===id); if(!a)return;
  let due=dueDateISO(a.due);
- if(!due){alert("Due Date DD-MM-YYYY Enter in this format. Example: 08-12-2026");return}
+ if(!due){alert("Due Date DD-MM-YYYY स्वरूपात भरा. उदा. 08-12-2026");return}
  let r=new Date(due); r.setDate(r.getDate()-days);
  let ymd=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("");
  let start=new Date(r); start.setHours(9,0,0,0);
@@ -156,16 +177,16 @@ function reminderPrompt(id,days){
  let title=a.name+" — Credit Card Payment Due in "+days+" Day(s)";
  let details="Credit Card: "+a.name+"\nDue Date: "+due.toLocaleDateString("en-IN",{day:"2-digit",month:"long",year:"numeric"})+"\nOutstanding: ₹"+Number(a.outstanding||0).toLocaleString("en-IN")+"\n\nPlease make the payment before the due date.";
  let url="https://calendar.google.com/calendar/render?action=TEMPLATE&text="+encodeURIComponent(title)+"&dates="+stamp(start)+"/"+stamp(finish)+"&details="+encodeURIComponent(details)+"&ctz=Asia%2FKolkata";
- $("rtitle").textContent="🔔 "+a.name+" · "+days+" days before";
- $("rinfo").textContent="Google Calendar Event: "+r.toLocaleDateString("en-IN",{day:"2-digit",month:"long",year:"numeric"})+" · 9:00 AM";
+ $("rtitle").textContent="🔔 "+a.name+" · "+days+" दिवस आधी";
+ $("rinfo").textContent="Google Calendar Event: "+r.toLocaleDateString("en-IN",{day:"2-digit",month:"long",year:"numeric"})+" · सकाळी 9:00";
  $("rprompt").value=title+"\n"+details+"\n\nEvent date: "+r.toLocaleDateString("en-IN")+" at 9:00 AM (Asia/Kolkata)";
  window.currentCalendarUrl=url;
  $("rm").classList.add("show");
 }
 async function copyReminder(){
  let v=$("rprompt").value;
- try{await navigator.clipboard.writeText(v);toast("Event details Copy Done.")}
- catch(e){$("rprompt").focus();$("rprompt").select();try{document.execCommand("copy");toast("Event details Copy Done.")}catch(x){toast("Event details selected. Copy them.")}}
+ try{await navigator.clipboard.writeText(v);toast("Event details Copy झाले.")}
+ catch(e){$("rprompt").focus();$("rprompt").select();try{document.execCommand("copy");toast("Event details Copy झाले.")}catch(x){toast("Event details निवडले आहेत. Copy करा.")}}
 }
 function openChatGPT(){
  if(!window.currentCalendarUrl)return;
@@ -174,13 +195,13 @@ function openChatGPT(){
 
 // Google Calendar automatic sync bridge (requires one-time Apps Script deployment)
 function getCalendarSyncConfig(){try{return JSON.parse(localStorage.getItem("POT62_CALENDAR_SYNC")||"{}")}catch(e){return {}}}
-function configureCalendarSync(){let c=getCalendarSyncConfig();let url=prompt("Google Apps Script Web App URL ( /exec ) Paste:",c.url||"");if(url===null)return;let token=prompt("Sync Secret Token Enter:",c.token||"");if(token===null)return;if(!url.trim()||!token.trim()){alert("URL and Secret Token are both required.");return}localStorage.setItem("POT62_CALENDAR_SYNC",JSON.stringify({url:url.trim(),token:token.trim()}));syncCalendarNow()}
+function configureCalendarSync(){let c=getCalendarSyncConfig();let url=prompt("Google Apps Script Web App URL ( /exec ) पेस्ट करा:",c.url||"");if(url===null)return;let token=prompt("Sync Secret Token टाका:",c.token||"");if(token===null)return;if(!url.trim()||!token.trim()){alert("URL आणि Secret Token दोन्ही आवश्यक आहेत.");return}localStorage.setItem("POT62_CALENDAR_SYNC",JSON.stringify({url:url.trim(),token:token.trim()}));syncCalendarNow()}
 function queueCalendarSync(){let c=getCalendarSyncConfig();if(c.url&&c.token){clearTimeout(window.potSyncTimer);window.potSyncTimer=setTimeout(syncCalendarNow,700)}}
-function syncCalendarNow(){let c=getCalendarSyncConfig();if(!c.url||!c.token){toast("Calendar Sync To connect ☁️ Calendar Sync Select.");return}let payload={secret:c.token,accounts:db.accounts.map(a=>({id:a.id,name:a.name,due:a.due,outstanding:a.outstanding}))};try{fetch(c.url,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(payload),keepalive:true}).then(()=>toast("Calendar Sync request Sent. Check Google Calendar." )).catch(()=>alert("Sync request Could not send. Check the Web App URL."))}catch(e){alert("Sync request Could not send. Check the Web App URL.")}}
+function syncCalendarNow(){let c=getCalendarSyncConfig();if(!c.url||!c.token){toast("Calendar Sync जोडण्यासाठी ☁️ Calendar Sync निवडा.");return}let payload={secret:c.token,accounts:db.accounts.map(a=>({id:a.id,name:a.name,due:a.due,outstanding:a.outstanding}))};try{fetch(c.url,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(payload),keepalive:true}).then(()=>toast("Calendar Sync request पाठवली. Google Calendar मध्ये तपासा." )).catch(()=>alert("Sync request पाठवता आली नाही. Web App URL तपासा."))}catch(e){alert("Sync request पाठवता आली नाही. Web App URL तपासा.")}}
 function closeM(id){$(id).classList.remove("show")}
 function inp(id,label,val,type="text"){return `<div><label>${label}</label><input id="${id}" type="${type}" value="${esc(val)}" ${type==="number"?'step="0.01" min="0"':""}></div>`}
 function accountForm(id=null){editA=id;let a=id?db.accounts.find(x=>x.id===id):{name:"",limit:0,due:"",statement:"",outstanding:0};$("atitle").textContent=id?"Edit Account":"Add Account";$("af").innerHTML=inp("an","Card Name",a.name)+inp("al","Total Limit",a.limit,"number")+inp("ad","Due Date (DD-MM-YYYY)",formatCreditDate(a.due)||a.due)+inp("as","Statement Date (DD-MM-YYYY)",formatCreditDate(a.statement)||a.statement)+inp("ao","Outstanding",a.outstanding,"number");$("am").classList.add("show");potSetupKeyboardFields()}
-function saveAccountForm(){let a={name:$("an").value.trim(),limit:n($("al").value),due:formatCreditDate($("ad").value)||$("ad").value.trim(),statement:formatCreditDate($("as").value)||$("as").value.trim(),outstanding:n($("ao").value)};if(!a.name||a.limit<0||a.outstanding<0||a.outstanding>a.limit)return alert("Account details Check.");if(editA)Object.assign(db.accounts.find(x=>x.id===editA),a);else db.accounts.push({id:"AC-"+Date.now(),...a});closeM("am");save()}
+function saveAccountForm(){let a={name:$("an").value.trim(),limit:n($("al").value),due:formatCreditDate($("ad").value)||$("ad").value.trim(),statement:formatCreditDate($("as").value)||$("as").value.trim(),outstanding:n($("ao").value)};if(!a.name||a.limit<0||a.outstanding<0||a.outstanding>a.limit)return alert("Account details तपासा.");if(editA)Object.assign(db.accounts.find(x=>x.id===editA),a);else db.accounts.push({id:"AC-"+Date.now(),...a});closeM("am");save()}
 function txForm(id=null){
  editT=id;
  let t=id?db.transactions.find(x=>x.id===id):{id:"CR-"+String(db.transactions.length+1).padStart(3,"0"),account:db.accounts[0]?.name||"",date:"08-12-2026",type:"Repayment",amount:0,note:""};
@@ -191,16 +212,16 @@ function txForm(id=null){
 }
 function saveTxForm(){
  let t={id:$("ti").value.trim(),account:$("ta").value,date:$("td").value.trim(),type:$("tt").value,amount:n($("tam").value),note:$("tn").value};
- if(!t.id||t.amount<=0)return alert("Transaction ID and enter an amount greater than zero.");
- if(db.transactions.some(x=>x.id===t.id&&x.id!==editT))return alert("This Transaction ID is already in use.");
+ if(!t.id||t.amount<=0)return alert("Transaction ID आणि शून्यापेक्षा जास्त Amount भरा.");
+ if(db.transactions.some(x=>x.id===t.id&&x.id!==editT))return alert("हा Transaction ID आधीपासून वापरला आहे.");
  const changes=new Map();
  if(editT){
-  const old=db.transactions.find(x=>x.id===editT);if(!old)return alert("Old transaction not found.");
-  const oldAcc=getAccountByName(old.account);if(!oldAcc)return alert("The account for the old transaction was not found.");
+  const old=db.transactions.find(x=>x.id===editT);if(!old)return alert("जुना Transaction सापडला नाही.");
+  const oldAcc=getAccountByName(old.account);if(!oldAcc)return alert("जुन्या Transaction चे Account सापडले नाही.");
   changes.set(old.account,n(oldAcc.outstanding-txEffect(old.type,old.amount)));
  }
  const targetBase=changes.has(t.account)?changes.get(t.account):(getAccountByName(t.account)?.outstanding);
- if(targetBase===undefined)return alert("Selected account not found.");
+ if(targetBase===undefined)return alert("निवडलेले Account सापडले नाही.");
  changes.set(t.account,n(targetBase+txEffect(t.type,t.amount)));
  const err=validateTxBalance([...changes]);if(err)return alert(err);
  for(const [name,balance] of changes)getAccountByName(name).outstanding=balance;
@@ -208,7 +229,7 @@ function saveTxForm(){
  closeM("tm");save();
 }
 function exportJSON(){let b=new Blob([JSON.stringify(db,null,2)],{type:"application/json"}),u=URL.createObjectURL(b),a=document.createElement("a");a.href=u;a.download="POT62_Master_Credit_Register_V1.5_Backup.json";a.click();URL.revokeObjectURL(u)}
-function importJSON(e){let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let x=JSON.parse(r.result);if(!Array.isArray(x.accounts)||!Array.isArray(x.transactions))throw 0;if(confirm("Import The current data will be replaced. Do you want to continue?")){db=x;save()}}catch(z){alert("Invalid backup file.")}};r.readAsText(f);e.target.value=""}
+function importJSON(e){let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let x=JSON.parse(r.result);if(!Array.isArray(x.accounts)||!Array.isArray(x.transactions))throw 0;if(confirm("Import केल्यास सध्याचा डेटा replace होईल. पुढे जायचे?")){db=x;save()}}catch(z){alert("Invalid backup file.")}};r.readAsText(f);e.target.value=""}
 
 // Supabase Cloud Backup & Sync — per-user data protected by Row Level Security
 const SB_URL="https://iwgviuhqbunpsddqnhtu.supabase.co";
@@ -219,82 +240,92 @@ function cloudStatus(msg){const el=$("cloudStatus");if(el)el.textContent=msg}
 function cloudModalOpen(){const m=$("cloudModal");if(m)m.hidden=false}
 function cloudModalClose(){const m=$("cloudModal");if(m)m.hidden=true}
 function cloudSetLoggedIn(logged){["cloudLoginBtn","cloudSignupBtn"].forEach(id=>{if($(id))$(id).hidden=logged});["cloudSyncBtn","cloudLogoutBtn"].forEach(id=>{if($(id))$(id).hidden=!logged})}
-// Cloud +: single tap keeps the existing Supabase modal; double tap opens the Drive confirmation popup.
-let potCloudTapTimer=null;
-function showDriveSyncPopup(){
-  let popup=document.getElementById('pot7DriveSyncPopup');
-  if(!popup){
-    popup=document.createElement('div'); popup.id='pot7DriveSyncPopup';
-    popup.style.cssText='position:fixed;inset:0;z-index:2147483000;background:#000c;display:flex;align-items:center;justify-content:center;padding:18px';
-    popup.innerHTML='<div role="dialog" aria-modal="true" style="width:min(100%,430px);background:#111a30;border:1px solid #6ee7f977;border-radius:20px;padding:20px;box-shadow:0 20px 70px #000b;color:#f4f7ff;font:14px system-ui"><div style="display:flex;justify-content:space-between;align-items:center;font-size:19px"><b>☁ Google Drive Backup Sync</b><button type="button" id="pot7DrivePopupClose" aria-label="Close" style="font-size:24px;padding:2px 10px">×</button></div><p style="color:#c5d2ee;line-height:1.5">POT 7 Credit Tracker data will be backed up to Google Drive folder <b>POT 7 Backup</b> . Do you want to back it up securely?</p><p style="color:#aab5d0;font-size:12px">Google Sign-In It will start only after pressing the button below. Older backups will not be deleted automatically.</p><div style="display:flex;gap:8px;margin-top:16px"><button type="button" id="pot7DrivePopupCancel" style="flex:1">Cancel</button><button type="button" id="pot7DrivePopupConnect" class="primary" style="flex:1">Connect Google Drive</button></div></div>';
-    document.body.appendChild(popup);
-    const close=()=>popup.remove();
-    popup.querySelector('#pot7DrivePopupClose').addEventListener('click',close);
-    popup.querySelector('#pot7DrivePopupCancel').addEventListener('click',close);
-    popup.addEventListener('click',e=>{if(e.target===popup)close()});
-    popup.querySelector('#pot7DrivePopupConnect').addEventListener('click',()=>{close();if(window.pot7BeginDriveBackup)window.pot7BeginDriveBackup();else alert('Google Drive Backup module Not loaded yet. Refresh and try again.');});
-  }
-}
-$('cloudOpen')?.addEventListener('click',e=>{
-  if(potCloudTapTimer){
-    clearTimeout(potCloudTapTimer); potCloudTapTimer=null;
-    e.preventDefault(); e.stopPropagation();
-    showDriveSyncPopup();
-  }else{
-    potCloudTapTimer=setTimeout(()=>{potCloudTapTimer=null;cloudModalOpen()},320);
-  }
+let cloudOpenTapTimer=null;
+$("cloudOpen")?.addEventListener("click",e=>{
+ if(e.detail>=2){if(cloudOpenTapTimer){clearTimeout(cloudOpenTapTimer);cloudOpenTapTimer=null;}cloudModalClose();pot7DriveModalOpen();return;}
+ if(cloudOpenTapTimer)clearTimeout(cloudOpenTapTimer);
+ cloudOpenTapTimer=setTimeout(()=>{cloudOpenTapTimer=null;cloudModalOpen();},260);
 });
 $("cloudClose")?.addEventListener("click",cloudModalClose);
 $("cloudModal")?.addEventListener("click",e=>{if(e.target===$("cloudModal"))cloudModalClose()});
+// Google Drive secondary backup for POT 7 Credit Tracker only.
+const POT7_GOOGLE_CLIENT_ID="936276633697-9ai2v65q1sqnqe7vui4kf15h8bomuqm7.apps.googleusercontent.com";
+const POT7_DRIVE_SCOPE="https://www.googleapis.com/auth/drive.file";
+const POT7_DRIVE_FOLDER_NAME="POT 7 Backup";
+const POT7_DRIVE_PRIMARY_NAME="POT7_Credit_Tracker_Latest.json";
+const POT7_DRIVE_SECONDARY_NAME="POT7_Credit_Tracker_Secondary.json";
+let pot7DriveToken=null,pot7DriveTokenExpiry=0,pot7DriveFolderId=null,pot7DriveBusy=false,pot7DriveTimer=null;
+function pot7DriveModalOpen(){const m=$("pot7DriveModal");if(m)m.hidden=false;}
+function pot7DriveModalClose(){const m=$("pot7DriveModal");if(m)m.hidden=true;}
+function pot7DriveStatus(message){const el=$("pot7DriveStatus");if(el)el.textContent=message;}
+function pot7DriveButtons(connected){["pot7DriveSync","pot7DriveRestore","pot7DriveDisconnect"].forEach(id=>{if($(id))$(id).disabled=!connected||pot7DriveBusy;});const c=$("pot7DriveConnect");if(c){c.disabled=false;c.textContent=connected?"Reconnect Google Drive":"Connect Google Drive";}}
+function pot7DriveConnect(){
+ if(!window.google?.accounts?.oauth2){pot7DriveStatus("Google sign-in is loading. Wait a moment and try again.");return;}
+ const client=google.accounts.oauth2.initTokenClient({client_id:POT7_GOOGLE_CLIENT_ID,scope:POT7_DRIVE_SCOPE,callback:async response=>{
+  if(response.error){pot7DriveStatus("Google authorization failed: "+response.error);return;}
+  pot7DriveToken=response.access_token;pot7DriveTokenExpiry=Date.now()+(Number(response.expires_in||3600)*1000)-60000;pot7DriveButtons(true);
+  try{pot7DriveFolderId=await pot7DriveGetFolder();pot7DriveStatus("Connected. Folder ready: My Drive / POT 7 Backup. Tap Sync to create a backup.");}catch(err){pot7DriveStatus("Drive folder setup failed: "+pot7DriveError(err));pot7DriveButtons(false);}
+ },error_callback:e=>pot7DriveStatus("Google sign-in error: "+(e.message||e.type||"unknown"))});client.requestAccessToken({prompt:"consent"});
+}
+function pot7DriveDisconnect(){if(pot7DriveToken&&window.google?.accounts?.oauth2)google.accounts.oauth2.revoke(pot7DriveToken,()=>{});pot7DriveToken=null;pot7DriveTokenExpiry=0;pot7DriveFolderId=null;pot7DriveButtons(false);pot7DriveStatus("Google Drive disconnected. Local Credit Tracker data and existing backups are unchanged.");}
+function pot7DriveError(e){const m=e?.message||String(e||"Unknown error");return /storageQuotaExceeded|quota|insufficientStorage/i.test(m)?"Google Drive storage is full. Sync paused. No existing backup was deleted; free space and retry Sync.":m;}
+async function pot7DriveFetch(url,options={}){if(!pot7DriveToken||Date.now()>=pot7DriveTokenExpiry)throw new Error("Google authorization expired. Tap Connect Google Drive again.");const res=await fetch(url,{...options,headers:{...(options.headers||{}),Authorization:"Bearer "+pot7DriveToken}});if(!res.ok){let msg=res.statusText;try{const j=await res.json();msg=j.error?.message||msg;}catch(_){}throw new Error("Google Drive API "+res.status+": "+msg);}return res;}
+async function pot7DriveGetFolder(){const q="name='"+POT7_DRIVE_FOLDER_NAME+"' and mimeType='application/vnd.google-apps.folder' and trashed=false";const res=await pot7DriveFetch("https://www.googleapis.com/drive/v3/files?fields=files(id,name)&pageSize=100&q="+encodeURIComponent(q));const d=await res.json();if(d.files?.length)return d.files[0].id;const made=await pot7DriveFetch("https://www.googleapis.com/drive/v3/files?fields=id,name",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:POT7_DRIVE_FOLDER_NAME,mimeType:"application/vnd.google-apps.folder"})});return (await made.json()).id;}
+async function pot7DriveFindFile(name){pot7DriveFolderId=pot7DriveFolderId||await pot7DriveGetFolder();const q="'"+pot7DriveFolderId+"' in parents and name='"+name+"' and trashed=false";const res=await pot7DriveFetch("https://www.googleapis.com/drive/v3/files?fields=files(id,name)&pageSize=10&q="+encodeURIComponent(q));return (await res.json()).files?.[0]||null;}
+async function pot7DriveUpload(name,serialized,existing){const meta=existing?{name}:{name,mimeType:"application/json",parents:[pot7DriveFolderId]};const url=existing?"https://www.googleapis.com/upload/drive/v3/files/"+encodeURIComponent(existing.id)+"?uploadType=multipart&fields=id,name":"https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name";const boundary="pot7credittrackerboundary";const body="--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify(meta)+"\r\n--"+boundary+"\r\nContent-Type: application/json\r\n\r\n"+serialized+"\r\n--"+boundary+"--";await pot7DriveFetch(url,{method:existing?"PATCH":"POST",headers:{"Content-Type":"multipart/related; boundary="+boundary},body});}
+async function pot7DriveSync(){if(pot7DriveBusy)return;if(!pot7DriveToken||Date.now()>=pot7DriveTokenExpiry){pot7DriveStatus("Connect Google Drive first.");return;}pot7DriveBusy=true;pot7DriveButtons(true);try{pot7DriveStatus("Preparing Credit Tracker backup…");pot7DriveFolderId=pot7DriveFolderId||await pot7DriveGetFolder();const snapshot={app:"POT7_CREDIT_TRACKER",version:db.version||"1.5",savedAt:new Date().toISOString(),data:db};const raw=JSON.stringify(snapshot);const a=await pot7DriveFindFile(POT7_DRIVE_PRIMARY_NAME);const b=await pot7DriveFindFile(POT7_DRIVE_SECONDARY_NAME);await pot7DriveUpload(POT7_DRIVE_PRIMARY_NAME,raw,a);await pot7DriveUpload(POT7_DRIVE_SECONDARY_NAME,raw,b);pot7DriveStatus("Credit Tracker synced successfully to My Drive / POT 7 Backup.");}catch(e){pot7DriveStatus("Drive sync paused/failed: "+pot7DriveError(e));}finally{pot7DriveBusy=false;pot7DriveButtons(!!pot7DriveToken&&Date.now()<pot7DriveTokenExpiry);}}
+async function pot7DriveRestore(){if(pot7DriveBusy)return;if(!pot7DriveToken||Date.now()>=pot7DriveTokenExpiry){pot7DriveStatus("Connect Google Drive first.");return;}if(!confirm("Restore Credit Tracker from Google Drive? Current local accounts and transactions will be replaced. Export a local JSON backup first. Continue?"))return;pot7DriveBusy=true;pot7DriveButtons(true);try{pot7DriveFolderId=pot7DriveFolderId||await pot7DriveGetFolder();let file=await pot7DriveFindFile(POT7_DRIVE_PRIMARY_NAME)||await pot7DriveFindFile(POT7_DRIVE_SECONDARY_NAME);if(!file)throw new Error("No Credit Tracker backup found in My Drive / POT 7 Backup.");const res=await pot7DriveFetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(file.id)+"?alt=media");const snap=await res.json();if(snap.app!=="POT7_CREDIT_TRACKER"||!Array.isArray(snap.data?.accounts)||!Array.isArray(snap.data?.transactions))throw new Error("This Drive file is not a valid Credit Tracker backup.");db=snap.data;localStorage.setItem("POT62_CREDIT_V15",JSON.stringify(db));render();pot7DriveStatus("Credit Tracker restored successfully from Google Drive.");toast("Google Drive backup restored.");}catch(e){pot7DriveStatus("Drive restore failed: "+pot7DriveError(e));}finally{pot7DriveBusy=false;pot7DriveButtons(!!pot7DriveToken&&Date.now()<pot7DriveTokenExpiry);}}
+function pot7DriveScheduleAutoSync(){if(!pot7DriveToken||Date.now()>=pot7DriveTokenExpiry||pot7DriveBusy)return;clearTimeout(pot7DriveTimer);pot7DriveTimer=setTimeout(()=>pot7DriveSync(),5000);}
+
 function cloudUser(){return cloudClient?.auth?.getUser()}
 async function cloudRestore(){
   if(!cloudClient)return;
   const {data:{user}}=await cloudClient.auth.getUser();
   if(!user){cloudStatus("Not connected");cloudSetLoggedIn(false);return}
-  cloudSetLoggedIn(true);cloudStatus("Cloud Searching for data in…");
+  cloudSetLoggedIn(true);cloudStatus("Cloud मधून डेटा शोधत आहे…");
   const {data,error}=await cloudClient.from("master_credit_register_state").select("data,updated_at").eq("user_id",user.id).maybeSingle();
-  if(error){cloudStatus("Cloud error");alert("Cloud Restore Failed: "+error.message);return}
+  if(error){cloudStatus("Cloud error");alert("Cloud Restore अयशस्वी: "+error.message);return}
   if(data?.data && Array.isArray(data.data.accounts) && Array.isArray(data.data.transactions)){
     db=data.data;
     localStorage.setItem("POT62_CREDIT_V15",JSON.stringify(db));
-    render();cloudStatus("Restored · "+user.email);toast("Cloud All data from has been restored.");
+    render();cloudStatus("Restored · "+user.email);toast("Cloud मधील सर्व डेटा Restore झाला.");
   }else{
-    cloudStatus("New Cloud account · Upload In progress…");
+    cloudStatus("नवीन Cloud खाते · Upload करत आहे…");
     await cloudSyncNow(true);
   }
 }
 async function cloudLogin(){
-  if(!cloudClient){alert("Cloud library Could not load. Check your Internet connection.");return}
+  if(!cloudClient){alert("Cloud library लोड झाली नाही. Internet तपासा.");return}
   const email=$("cloudEmail").value.trim(),password=$("cloudPassword").value;
-  if(!email||!password){alert("Email and enter your Password.");return}
-  cloudStatus("Login In progress…");
+  if(!email||!password){alert("Email आणि Password भरा.");return}
+  cloudStatus("Login होत आहे…");
   const {data,error}=await cloudClient.auth.signInWithPassword({email,password});
-  if(error){cloudStatus("Login failed");alert("Login Failed: "+error.message);return}
+  if(error){cloudStatus("Login failed");alert("Login अयशस्वी: "+error.message);return}
   await cloudRestore();cloudSetLoggedIn(true);
 }
 async function cloudSignup(){
-  if(!cloudClient){alert("Cloud library Could not load. Check your Internet connection.");return}
+  if(!cloudClient){alert("Cloud library लोड झाली नाही. Internet तपासा.");return}
   const email=$("cloudEmail").value.trim(),password=$("cloudPassword").value;
-  if(!email||!password){alert("Email and enter your Password.");return}
-  if(password.length<6){alert("Password Must be at least 6 characters.");return}
-  cloudStatus("Account Creating...…");
+  if(!email||!password){alert("Email आणि Password भरा.");return}
+  if(password.length<6){alert("Password किमान 6 अक्षरांचा असावा.");return}
+  cloudStatus("Account तयार होत आहे…");
   const {data,error}=await cloudClient.auth.signUp({email,password});
-  if(error){cloudStatus("Signup failed");alert("Account Could not create: "+error.message);return}
+  if(error){cloudStatus("Signup failed");alert("Account तयार झाले नाही: "+error.message);return}
   if(data.session){await cloudRestore();cloudSetLoggedIn(true)}
-  else{cloudStatus("Email verification Required");alert("Account Created. Click the confirmation link in your email. Then log in & Restore Do.")}
+  else{cloudStatus("Email verification आवश्यक");alert("Account तयार झाले. Email मधील confirmation link क्लिक करा. त्यानंतर Login & Restore करा.")}
 }
 async function cloudSyncNow(silent=false){
-  if(!cloudClient){if(!silent)alert("Cloud library Could not load.");return}
+  if(!cloudClient){if(!silent)alert("Cloud library लोड झाली नाही.");return}
   if(cloudBusy)return;
   const {data:{user},error:authError}=await cloudClient.auth.getUser();
-  if(authError||!user){cloudStatus("Login Required");if(!silent)alert("Log in with your Email and Password first.");return}
-  cloudBusy=true;cloudStatus("Cloud Sync Active…");
+  if(authError||!user){cloudStatus("Login आवश्यक");if(!silent)alert("आधी Email आणि Password ने Login करा.");return}
+  cloudBusy=true;cloudStatus("Cloud Sync चालू…");
   const payload={user_id:user.id,data:JSON.parse(JSON.stringify(db)),updated_at:new Date().toISOString()};
   const {error}=await cloudClient.from("master_credit_register_state").upsert(payload,{onConflict:"user_id"});
   cloudBusy=false;
-  if(error){cloudStatus("Sync failed");if(!silent)alert("Cloud Sync Failed: "+error.message);return}
+  if(error){cloudStatus("Sync failed");if(!silent)alert("Cloud Sync अयशस्वी: "+error.message);return}
   cloudStatus("Synced · "+user.email);
-  if(!silent)toast("Cloud Sync Completed.");
+  if(!silent)toast("Cloud Sync पूर्ण झाला.");
 }
 function scheduleCloudSave(){
   if(!cloudClient)return;
@@ -304,8 +335,8 @@ function scheduleCloudSave(){
 async function cloudLogout(){
   if(!cloudClient)return;
   const {error}=await cloudClient.auth.signOut();
-  if(error){alert("Logout Failed: "+error.message);return}
-  cloudStatus("Logged out");cloudSetLoggedIn(false);toast("Cloud Logged out. Local data is safe.");
+  if(error){alert("Logout अयशस्वी: "+error.message);return}
+  cloudStatus("Logged out");cloudSetLoggedIn(false);toast("Cloud मधून Logout झाले. Local डेटा सुरक्षित आहे.");
 }
 async function initCloud(){
   if(!cloudClient){cloudStatus("Cloud library unavailable");return}
@@ -377,190 +408,4 @@ function potSetupKeyboardFields(){
 
 load();db.transactions.forEach(t=>t.type=normalTxType(t.type));render();initCloud();
 $('standaloneCalcOpen').addEventListener('click',potOpenStandaloneCalculator);
-</script>
-<!-- POT 7 Google Drive Backup: double-tap the existing Cloud (+) button -->
-<script src="https://accounts.google.com/gsi/client" async defer></script>
-<script>
-(()=> {
-  'use strict';
-  const POT7_DRIVE_CLIENT_ID = "936276633697-9ai2v65q1sqnqe7vui4kf15h8bomuqm7.apps.googleusercontent.com";
-  const BUTTON_ID = "cloudOpen";
-  const APP_NAME = "Credit Tracker";
-  const FOLDER_NAME = 'POT 7 Backup';
-  let busy = false, tokenClient = null;
-
-  function notice(message, error=false) {
-    let el = document.getElementById('pot7DriveBackupNotice');
-    if (!el) {
-      el = document.createElement('div');
-      el.id = 'pot7DriveBackupNotice';
-      el.setAttribute('role','status');
-      el.style.cssText = 'position:fixed;z-index:2147483647;left:50%;bottom:18px;transform:translateX(-50%);max-width:92vw;padding:11px 15px;border-radius:12px;background:#172033;color:#fff;border:1px solid '+(error?'#ef7777':'#64c8a0')+';box-shadow:0 8px 28px #0008;font:14px/1.4 system-ui,sans-serif;text-align:center';
-      document.body.appendChild(el);
-    }
-    el.textContent = message;
-    el.style.borderColor = error ? '#ef7777' : '#64c8a0';
-    clearTimeout(el._hideTimer);
-    el._hideTimer = setTimeout(()=>{ if(el.isConnected) el.remove(); }, 6500);
-  }
-
-  function snapshotLocalStorage() {
-    // Back up only this app's own data key; do not copy unrelated browser storage.
-    const data = {};
-    const key = 'POT62_CREDIT_V15';
-    const value = localStorage.getItem(key);
-    if (value !== null) data[key] = value;
-    return {
-      format: 'POT7-DRIVE-BACKUP-v1',
-      app: APP_NAME,
-      createdAt: new Date().toISOString(),
-      origin: location.origin,
-      storageType: 'localStorage',
-      data
-    };
-  }
-
-  async function driveRequest(url, token, options={}) {
-    const response = await fetch(url, {
-      ...options,
-      headers: { ...(options.headers||{}), Authorization: 'Bearer '+token }
-    });
-    const body = await response.json().catch(()=>({}));
-    if (!response.ok) throw new Error(body.error?.message || ('Google Drive API error '+response.status));
-    return body;
-  }
-
-  async function uploadBackup(token) {
-    notice('Google Drive Backup Creating...…');
-    const q = encodeURIComponent("name = '"+FOLDER_NAME+"' and mimeType = 'application/vnd.google-apps.folder' and trashed = false");
-    const found = await driveRequest('https://www.googleapis.com/drive/v3/files?q='+q+'&fields=files(id,name)&pageSize=100', token);
-    let folderId = found.files?.[0]?.id;
-    if (!folderId) {
-      const folder = await driveRequest('https://www.googleapis.com/drive/v3/files?fields=id,name', token, {
-        method:'POST',
-        headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({name:FOLDER_NAME,mimeType:'application/vnd.google-apps.folder'})
-      });
-      folderId = folder.id;
-    }
-
-    const backup = snapshotLocalStorage();
-    const stamp = new Date().toISOString().replace(/[:.]/g,'-');
-    const filename = 'POT7-'+APP_NAME.replace(/[^A-Za-z0-9_-]+/g,'_')+'-'+stamp+'.json';
-    const boundary = 'pot7_drive_'+Math.random().toString(16).slice(2);
-    const metadata = {name:filename,mimeType:'application/json',parents:[folderId]};
-    const payload = JSON.stringify(backup);
-    const multipart = '--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(metadata)+'\r\n'
-      +'--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+payload+'\r\n'
-      +'--'+boundary+'--';
-    const uploaded = await driveRequest('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,size', token, {
-      method:'POST',
-      headers:{'Content-Type':'multipart/related; boundary='+boundary},
-      body:multipart
-    });
-    notice('Google Drive Backup Complete ✓  '+filename);
-    return uploaded;
-  }
-
-  function beginBackup() {
-    if (busy || window.pot7DriveBackupBusy) {
-      notice('Backup Already in progress.');
-      return;
-    }
-    if (!navigator.onLine) {
-      notice('Internet Unavailable. Local data is safe.', true);
-      return;
-    }
-    if (!window.google?.accounts?.oauth2) {
-      notice('Google Sign-In Could not load. Refresh the page and Double Tap again.', true);
-      return;
-    }
-    busy = true;
-    window.pot7DriveBackupBusy = true;
-    try {
-      tokenClient = window.google.accounts.oauth2.initTokenClient({
-        client_id: POT7_DRIVE_CLIENT_ID,
-        scope: 'https://www.googleapis.com/auth/drive.file',
-        callback: async (tokenResponse) => {
-          try {
-            if (tokenResponse.error || !tokenResponse.access_token) throw new Error(tokenResponse.error_description || tokenResponse.error || 'Google authorization failed');
-            await uploadBackup(tokenResponse.access_token);
-          } catch (err) {
-            const msg = String(err?.message || err);
-            notice(/storage|quota|space|limit/i.test(msg) ? 'Google Drive Insufficient storage space. Older backups were not deleted; sync has been paused.' : 'Drive Backup Failed: '+msg, true);
-          } finally {
-            busy = false;
-            window.pot7DriveBackupBusy = false;
-          }
-        },
-        error_callback: (err) => {
-          busy = false;
-          window.pot7DriveBackupBusy = false;
-          notice('Google Sign-In Could not complete: '+(err?.message||err?.type||'Please try again'), true);
-        }
-      });
-      tokenClient.requestAccessToken({prompt:''});
-    } catch (err) {
-      busy = false;
-      window.pot7DriveBackupBusy = false;
-      notice('Drive Backup Could not start: '+(err?.message||err), true);
-    }
-  }
-
-  window.pot7BeginDriveBackup = beginBackup;
-
-  function attach() {
-    const button = document.getElementById(BUTTON_ID);
-    if (!button || button.dataset.pot7DriveDoubleTap === '1') return;
-    button.dataset.pot7DriveDoubleTap = '1';
-    // The Cloud + tap dispatcher above handles both taps; do not bind a second handler here.
-    button.style.touchAction = 'manipulation';
-  }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', attach, {once:true});
-  else attach();
-})();
-</script>
-
-</body><script>
-/* POT7 nested calculator keyboard Cloud +: single tap = its existing Supabase modal; double tap = parent Google Drive confirmation. */
-(()=>{
- 'use strict';
- const OUTER_BUTTON_ID = 'cloudOpen';
- const attached = new WeakSet();
- function attachFrame(frame){
-   if(!frame || attached.has(frame)) return;
-   const bind=()=>{
-     let doc; try{doc=frame.contentDocument;}catch(_){return;}
-     if(!doc || !doc.getElementById('cloudOpen')) return;
-     const btn=doc.getElementById('cloudOpen');
-     if(btn.dataset.pot7NestedCloudBound==='1') return;
-     btn.dataset.pot7NestedCloudBound='1';
-     let tapTimer=null;
-     btn.addEventListener('click',ev=>{
-       ev.preventDefault(); ev.stopImmediatePropagation();
-       if(tapTimer){
-         clearTimeout(tapTimer); tapTimer=null;
-         const outer=document.getElementById(OUTER_BUTTON_ID);
-         if(outer){
-           outer.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:window}));
-           outer.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:window}));
-         }
-       }else{
-         tapTimer=setTimeout(()=>{
-           tapTimer=null;
-           try{const m=doc.getElementById('cloudModal'); if(m)m.hidden=false;}catch(_){}
-         },340);
-       }
-     },true);
-   };
-   frame.addEventListener('load',bind);
-   try{if(frame.contentDocument && frame.contentDocument.readyState==='complete')bind();}catch(_){}
-   attached.add(frame);
- }
- function scan(root){(root||document).querySelectorAll('iframe').forEach(attachFrame);}
- scan(document);
- const mo=new MutationObserver(()=>scan(document));
- mo.observe(document.documentElement,{childList:true,subtree:true});
-})();
-</script>
-</html>
+</script></body></html>
