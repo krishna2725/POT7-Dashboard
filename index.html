@@ -4508,10 +4508,9 @@ async function openUploadedModule(mod){
     frame.contentWindow.postMessage({type:"POT7_MODULE_ASSETS_RESTORE",moduleId,assets:restored},"*");
    }catch(err){console.warn("Could not restore saved module assets into its screen:",err);}
   });
+  // Use the same shared module header lifecycle as inbuilt modules:
+  // hidden on open, revealed by the first System Back, and toggled by double-tapping X.
   potShowModuleScreen(screen);
-  // Uploaded HTML modules (for example Dipika) must open with the shared bottom header visible.
-  // Keep the existing built-in module startup behaviour unchanged.
-  screen.classList.remove("pot-header-hidden");
  }catch(err){
   console.error("POT 7 module open failed:",err);
   alert("Module could not open: "+(err.message||"Unknown error"));
