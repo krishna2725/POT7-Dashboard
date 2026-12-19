@@ -3021,6 +3021,22 @@ function potBindCloseDoubleTap(buttonId,screenId,closeFn){
  },true);
 })();
 
+// Forward Android-style edge swipes performed inside uploaded-module iframes
+// to the parent dashboard history, where the shared module Back lifecycle lives.
+(function pot7UploadedModuleEdgeBackBridge(){
+ if(window.__pot7UploadedModuleEdgeBackInstalled)return;
+ window.__pot7UploadedModuleEdgeBackInstalled=true;
+ let lastEdgeBackAt=0;
+ window.addEventListener("message",event=>{
+  if(event.source!==document.getElementById("moduleFrame")?.contentWindow)return;
+  if(event.data?.type!=="POT7_MODULE_EDGE_BACK")return;
+  const screen=document.getElementById("moduleScreen");
+  if(!screen||getComputedStyle(screen).display==="none")return;
+  const now=Date.now();if(now-lastEdgeBackAt<650)return;lastEdgeBackAt=now;
+  history.back();
+ },false);
+})();
+
 // Use the original moduleBack button, with the same tap behaviour as Credit Tracker.
 potBindCloseDoubleTap("moduleBack","moduleScreen",closeEmbeddedModule);
 async function choose(section){
@@ -4487,7 +4503,12 @@ async function openUploadedModule(mod){
   window.__potActiveModuleId=Number(current.id||mod.id)||0;
   window.__potActiveModuleBgKey="uploaded:"+String(window.__potActiveModuleId||current.name||mod.name||"module");
   const bridge=window.potBuildSharedPlayerBridge(Number(current.id||mod.id)||0);
-  const injectedSource=/<\/body\s*>/i.test(source)?source.replace(/<\/body\s*>/i,bridge+'</body>'):source+bridge;
+  // Detect a deliberate left/right screen-edge swipe inside this created module.
+  // The iframe cannot access the dashboard history directly, so it asks the parent
+  // to execute the same Back step used by the built-in modules.
+  const edgeBackBridge='<script>(function(){if(window.__pot7EdgeBackBridgeInstalled)return;window.__pot7EdgeBackBridgeInstalled=true;let start=null,lastSent=0;const edge=26,threshold=76;document.addEventListener("touchstart",function(e){if(e.touches.length!==1){start=null;return;}const t=e.touches[0];if(t.clientX<=edge||t.clientX>=window.innerWidth-edge)start={x:t.clientX,y:t.clientY,side:t.clientX<=edge?"left":"right",time:Date.now()};else start=null;},{capture:true,passive:true});document.addEventListener("touchend",function(e){if(!start||!e.changedTouches||!e.changedTouches.length)return;const t=e.changedTouches[0],dx=t.clientX-start.x,dy=t.clientY-start.y,valid=start.side==="left"?dx>=threshold:dx<=-threshold;const elapsed=Date.now()-start.time;start=null;if(valid&&Math.abs(dx)>Math.abs(dy)*1.25&&elapsed<900&&Date.now()-lastSent>700){lastSent=Date.now();parent.postMessage({type:"POT7_MODULE_EDGE_BACK"},"*");}},{capture:true,passive:true});document.addEventListener("touchcancel",function(){start=null;},{capture:true,passive:true});})();<\/script>';
+  const fullBridge=bridge+edgeBackBridge;
+  const injectedSource=/<\/body\s*>/i.test(source)?source.replace(/<\/body\s*>/i,fullBridge+'</body>'):source+fullBridge;
   const screen=document.getElementById("moduleScreen"),frame=document.getElementById("moduleFrame");
   const title=document.getElementById("moduleTitle");
   if(title)title.textContent="POT 7 · "+String(current.name||mod.name||"MODULE").toUpperCase();
