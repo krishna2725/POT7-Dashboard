@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - "pot7-android-source-fixed.zip"
+pot7-android-source-MYPOT-corrected.zip
       - "index.html"
       - "V1.html"
       - "V2.html"
