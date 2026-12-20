@@ -2455,7 +2455,25 @@ async function potDownloadJSONBackup(){
  try{
   if(status)status.textContent="Preparing JSON backup…";
   const snapshot=await potCloudSnapshot();
-  const blob=new Blob([JSON.stringify(snapshot,null,2)],{type:"application/json"});
+  const serialized=JSON.stringify(snapshot,null,2);
+  const blob=new Blob([serialized],{type:"application/json"});
+  // Android APK: pass the generated JSON bytes to the native Downloads writer.
+  // Browsers/GitHub Pages continue using the standard Blob + anchor download below.
+  if(window.POT7NativeDownload&&typeof window.POT7NativeDownload.saveBase64File==="function"){
+   if(status)status.textContent="Saving JSON backup to Android Downloads…";
+   const stamp=new Date().toISOString().replace(/[:.]/g,"-");
+   const reader=new FileReader();
+   reader.onload=()=>{
+    try{
+     const dataUrl=String(reader.result||"");
+     const base64=dataUrl.slice(dataUrl.indexOf(",")+1);
+     window.POT7NativeDownload.saveBase64File("POT7-Backup-"+stamp+".json","application/json",base64);
+    }catch(err){if(status)status.textContent="Backup failed: "+(err.message||"Android save failed");}
+   };
+   reader.onerror=()=>{if(status)status.textContent="Backup failed: Could not prepare the Android download.";};
+   reader.readAsDataURL(blob);
+   return;
+  }
   const url=URL.createObjectURL(blob);
   const a=document.createElement("a");
   const stamp=new Date().toISOString().replace(/[:.]/g,"-");
@@ -2465,6 +2483,10 @@ async function potDownloadJSONBackup(){
   if(status)status.textContent="JSON backup downloaded successfully.";
  }catch(err){if(status)status.textContent="Backup failed: "+(err.message||"Unknown error");}
 }
+window.pot7NativeDownloadResult=function(success,message){
+ const status=document.getElementById("potJSONBackupStatus");
+ if(status)status.textContent=success?"JSON backup downloaded successfully. "+(message||""):"Backup failed: "+(message||"Android could not save the file.");
+};
 async function potRestoreJSONBackup(event){
  const input=event&&event.target;
  const status=document.getElementById("potJSONBackupStatus");
@@ -10235,7 +10257,7 @@ async function potRenderInsideContentPasswordFolder(){
   const pics=uiShot('SETTINGS — APPEARANCE',['Appearance','Module Background Appearance','Password & Lock','Tap & Actions'])+
              uiShot('SETTINGS — SECURITY & HISTORY',['Authentication History','Mobile Number Setup','Refresh History','Clear History'],'#55c8e8')+
              uiShot('SETTINGS — TAP & ACTIONS',['Single Tap Actions','Hold Gesture Actions','Double Tap Actions','Triple Tap Actions'],'#8bd6a8');
-  return `<!doctype html><html><head><meta charset="utf-8"><title>POT 7 User Manual</title>${manualCss}</head><body><h1>POT 7 USER MANUAL</h1><p>Updated: ${safe(stamp)}</p><p>This guide explains the current POT 7 interface and its main workflows. Passwords, PINs, recovery answers and recovery keys are intentionally excluded.</p><h2>1. Dashboard and navigation</h2><ul><li>Tap Dashboard tiles to open their content.</li><li>In a Module, four System Back presses follow the header sequence: show X, hide media/tools, hide X, then return to Dashboard.</li><li>Dashboard +: Single Tap performs its regular add action; Double Tap opens Create Section.</li></ul><h2>2. Modules and content</h2><ul><li>Use module controls to add, open, replace or export content.</li><li>After Replace, confirm the new file opens using its actual file type.</li><li>Use available media controls for playback, seeking, zoom or rotation.</li></ul><h2>3. Settings</h2><p>Current Settings headings detected in the app: ${safe(settings.join(' · ')||'Settings options')}.</p><p>The following visual references illustrate the main Settings areas and are included directly in this HTML, so the generated manual does not depend on separate image files.</p>${pics}<h3>Tap &amp; Actions</h3><p>Review Single Tap Actions, Double Tap and Triple Tap folders. Enable only the actions you want. A normal touch is not an assigned gesture action.</p><h3>Authentication History</h3><p>Review DATE, TIME, WHERE, ACTION and PASS/FAIL. Refresh reloads the records. Mobile Number Setup requires Main UI login authentication. If mobile verification is configured, clearing history requires the last six digits and confirmation.</p><h3>Library</h3><p>Browse saved content by folder, including PHOTO, VIDEO, MUSIC, FILES, THEME and OTHER where available.</p><h2>4. Safe updates and backup</h2><ul><li>Keep a copy of the previous HTML file before replacing it.</li><li>After uploading a new version to HTTPS hosting, reopen or refresh the hosted page.</li><li>Do not clear browser site data until local content is backed up.</li><li>If cloud storage is full, preserve local data and retry sync after resolving capacity.</li></ul><h2>5. Troubleshooting</h2><ul><li>Refresh and reopen the hosted page if the interface looks stale.</li><li>Check for active overlays or lock screens if a button does not respond.</li><li>Use Authentication History Refresh if new records are not visible.</li><li>Never enter passwords or recovery secrets into screenshots or manual notes.</li></ul><div class="note"><b>Security:</b> This manual never reads or prints password values, PINs, recovery answers or recovery keys.</div><p>Generated from the current POT 7 interface on ${safe(stamp)}.</p><script>window.onload=()=>setTimeout(()=>window.print(),350)<\/script></body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><title>POT 7 User Manual</title>${manualCss}</head><body><h1>POT 7 USER MANUAL</h1><p>Revision: 2026.12.21-JSON-DOWNLOAD · Updated: ${safe(stamp)}</p><p>This guide explains the current POT 7 interface and its main workflows. Passwords, PINs, recovery answers and recovery keys are intentionally excluded.</p><h2>1. Dashboard and navigation</h2><ul><li>Tap Dashboard tiles to open their content.</li><li>In a Module, four System Back presses follow the header sequence: show X, hide media/tools, hide X, then return to Dashboard.</li><li>Dashboard +: Single Tap performs its regular add action; Double Tap opens Create Section.</li></ul><h2>2. Modules and content</h2><ul><li>Use module controls to add, open, replace or export content.</li><li>After Replace, confirm the new file opens using its actual file type.</li><li>Use available media controls for playback, seeking, zoom or rotation.</li></ul><h2>3. Settings</h2><p>Current Settings headings detected in the app: ${safe(settings.join(' · ')||'Settings options')}.</p><p>The following visual references illustrate the main Settings areas and are included directly in this HTML, so the generated manual does not depend on separate image files.</p>${pics}<h3>Tap &amp; Actions</h3><p>Review Single Tap Actions, Double Tap and Triple Tap folders. Enable only the actions you want. A normal touch is not an assigned gesture action.</p><h3>Authentication History</h3><p>Review DATE, TIME, WHERE, ACTION and PASS/FAIL. Refresh reloads the records. Mobile Number Setup requires Main UI login authentication. If mobile verification is configured, clearing history requires the last six digits and confirmation.</p><h3>Library</h3><p>Browse saved content by folder, including PHOTO, VIDEO, MUSIC, FILES, THEME and OTHER where available.</p><h2>4. Safe updates and backup</h2><ul><li>Keep a copy of the previous HTML file before replacing it.</li><li>After uploading a new version to HTTPS hosting, reopen or refresh the hosted page.</li><li>Use JSON Backup (Offline) to download a local POT 7 snapshot or restore a previously saved JSON file.</li><li>On the Android APK, JSON Backup is saved through the native Android Downloads handler. Android 10 and later save under Downloads/POT 7; older Android versions ask where to save the JSON file.</li><li>On GitHub Pages and normal browsers, the standard browser download remains in use.</li><li>Do not clear browser site data until local content is backed up.</li><li>If cloud storage is full, preserve local data and retry sync after resolving capacity.</li></ul><h2>5. Troubleshooting</h2><ul><li>Refresh and reopen the hosted page if the interface looks stale.</li><li>Check for active overlays or lock screens if a button does not respond.</li><li>Use Authentication History Refresh if new records are not visible.</li><li>Never enter passwords or recovery secrets into screenshots or manual notes.</li></ul><div class="note"><b>Security:</b> This manual never reads or prints password values, PINs, recovery answers or recovery keys.</div><p>Generated from the current POT 7 interface on ${safe(stamp)}.</p><script>window.onload=()=>setTimeout(()=>window.print(),350)<\/script></body></html>`;
  };
 
  let timer=null,fired=false,manualHtml='';
