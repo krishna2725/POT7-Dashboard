@@ -1701,7 +1701,7 @@ html:not(.pot7-nested-dashboard) .pot-switch-main-dashboard{display:none!importa
 <button onclick="potSettingsAuthCancel()" style="margin-top:7px;padding:7px 12px;border:0;background:transparent;color:#aaa2bd;font-size:12px" type="button">CANCEL</button>
 </section>
 </div>
-<div id="settingsPlaceholder" style="display:none;position:fixed;inset:0;z-index:10020;background:#000b;backdrop-filter:blur(0px);align-items:center;justify-content:center;padding:18px">
+<div id="settingsPlaceholder" style="display:none;position:fixed;inset:0;z-index:10020;background-color:#080812;background-image:radial-gradient(circle at 18% 12%,rgba(83,65,126,.28),transparent 42%),linear-gradient(145deg,#10101b,#070710);background-size:cover;background-position:center;backdrop-filter:none;-webkit-backdrop-filter:none;align-items:center;justify-content:center;padding:18px">
 <div id="potSettingsPageCard" style="width:min(100%,440px);max-height:84vh;overflow:auto;padding:16px;border:1px solid #a58bd866;border-radius:20px;background:linear-gradient(145deg,#211d35f5,#11111df5);color:#f7f5ff;box-shadow:0 18px 55px #0009">
 <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px">
 <div style="display:flex;align-items:center;gap:9px;min-width:0">
@@ -2161,21 +2161,6 @@ n-height:16px;margin-top:7px;color:#bdb5d1;font-size:11px"></div>
 <div style="overflow-x:auto;border:1px solid #ffffff20;border-radius:9px"><table style="width:100%;min-width:650px;border-collapse:collapse;font-size:10px;color:#f7f5ff;table-layout:fixed"><thead><tr style="background:#ffffff12;text-align:left"><th style="padding:9px">DATE</th><th style="padding:9px">TIME</th><th style="padding:9px;width:22%">WHERE</th><th style="padding:9px;width:30%">ACTION</th><th style="padding:9px;width:14%">PASS/FAIL</th></tr></thead><tbody id="potAuthHistoryRows"><tr><td colspan="5" style="padding:12px;color:#bdb5d1">No history recorded yet.</td></tr></tbody></table></div>
 <div id="potAuthHistoryStatus" role="status" style="min-height:15px;margin-top:7px;color:#bdb5d1;font-size:10px"></div>
 </div></section>
-<div aria-hidden="true" id="potAuthHistoryDialog" style="display:none;position:fixed;inset:0;z-index:2147483000;background:rgba(5,8,20,.76);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);align-items:center;justify-content:center;padding:18px;box-sizing:border-box;width:100vw;max-width:100vw;overflow-y:auto">
-<div aria-labelledby="potAuthHistoryDialogTitle" aria-modal="true" role="dialog" style="display:block!important;box-sizing:border-box!important;position:relative;flex:0 0 auto!important;width:min(420px,calc(100vw - 36px))!important;min-width:0!important;max-width:420px!important;margin:auto!important;border-radius:24px;overflow:hidden;background:linear-gradient(145deg,#30233f 0%,#202b4b 52%,#173e4b 100%);border:1px solid rgba(255,255,255,.22);box-shadow:0 22px 70px #0009;color:#fff">
-<div style="height:6px;background:linear-gradient(90deg,#ff6b9d,#a78bfa,#38d9c5,#fbbf24)"></div>
-<div style="padding:23px 22px 20px">
-<div id="potAuthHistoryDialogIcon" style="width:46px;height:46px;border-radius:15px;display:grid;place-items:center;background:linear-gradient(135deg,#a855f7,#ec4899);font-size:24px;margin-bottom:14px">✦</div>
-<div id="potAuthHistoryDialogTitle" style="font-size:20px;font-weight:750;letter-spacing:.2px;margin-bottom:9px">VERIFY MOBILE NUMBER</div>
-<div id="potAuthHistoryDialogMessage" style="font-size:14px;line-height:1.5;color:#e5dff2;margin-bottom:16px"></div>
-<input autocomplete="off" id="potAuthHistoryDialogInput" inputmode="numeric" style="display:none;width:100%;box-sizing:border-box;height:49px;border-radius:12px;border:1px solid #c4a5fd;background:#101827;color:#fff;padding:0 14px;font-size:18px;letter-spacing:3px;outline:none" type="tel"/>
-<div style="display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;gap:10px;justify-content:stretch;margin-top:20px;width:100%;box-sizing:border-box">
-<button id="potAuthHistoryDialogCancel" style="box-sizing:border-box;display:block;flex:1 1 0!important;min-width:0!important;white-space:nowrap!important;writing-mode:horizontal-tb!important;word-break:normal!important;min-height:42px;height:42px;border-radius:12px;border:1px solid #ffffff38;background:#ffffff12;color:#eee;font-weight:650" type="button">CANCEL</button>
-<button id="potAuthHistoryDialogOk" style="box-sizing:border-box;display:block;flex:1 1 0!important;min-width:0!important;white-space:nowrap!important;writing-mode:horizontal-tb!important;word-break:normal!important;min-height:42px;height:42px;border:0;border-radius:12px;background:linear-gradient(110deg,#a855f7,#ec4899);color:white;font-weight:750;box-shadow:0 5px 18px #a855f755" type="button">CONTINUE</button>
-</div>
-</div>
-</div>
-</div>
 <script id="pot7-authentication-history-v2">
 (()=>{
  const KEY='POT7_AUTHENTICATION_HISTORY_V1',MAX=2000;
@@ -2195,7 +2180,11 @@ n-height:16px;margin-top:7px;color:#bdb5d1;font-size:11px"></div>
  const digest=async(value,salt)=>{if(!window.crypto?.subtle)throw new Error('Secure verification is unavailable in this browser context. Open POT 7 using HTTPS.');const bytes=new TextEncoder().encode(salt+'|'+value);const hash=await crypto.subtle.digest('SHA-256',bytes);return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('')};
  const salt=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
  const status=(msg)=>{const el=document.getElementById('potAuthHistoryMobileStatus');if(el)el.textContent=msg};
- const dialog=(title,message,placeholder='',icon='✦',confirmOnly=false)=>new Promise(resolve=>{const wrap=document.getElementById('potAuthHistoryDialog'),inp=document.getElementById('potAuthHistoryDialogInput'),ok=document.getElementById('potAuthHistoryDialogOk'),cancel=document.getElementById('potAuthHistoryDialogCancel');if(!wrap){resolve(null);return;}document.getElementById('potAuthHistoryDialogTitle').textContent=title;document.getElementById('potAuthHistoryDialogMessage').textContent=message;document.getElementById('potAuthHistoryDialogIcon').textContent=icon;inp.style.display=confirmOnly?'none':'block';inp.value='';inp.placeholder=placeholder;inp.maxLength=placeholder.includes('10')?10:6;ok.textContent=confirmOnly?'CONFIRM':'CONTINUE';wrap.style.display='flex';wrap.setAttribute('aria-hidden','false');if(!confirmOnly)setTimeout(()=>inp.focus(),80);let finished=false;const finish=value=>{if(finished)return;finished=true;wrap.style.display='none';wrap.setAttribute('aria-hidden','true');ok.onclick=null;cancel.onclick=null;inp.onkeydown=null;wrap.onclick=null;document.removeEventListener('keydown',onGlobalKey,true);resolve(value);};const onGlobalKey=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();finish(null);}};ok.onclick=e=>{e.preventDefault();e.stopPropagation();finish(confirmOnly?true:inp.value);};cancel.onclick=e=>{e.preventDefault();e.stopPropagation();finish(null);};wrap.onclick=e=>{if(e.target===wrap)finish(null);};inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();finish(inp.value);}if(e.key==='Escape'){e.preventDefault();finish(null);}};document.addEventListener('keydown',onGlobalKey,true);});
+ const dialog=async(title,message,placeholder='',icon='✦',confirmOnly=false)=>{
+ // Only request confirmation when the user explicitly chooses a History action.
+ if(confirmOnly)return window.confirm(title+'\n\n'+message);
+ return window.prompt(title+'\n\n'+message, '');
+ };
  window.potAuthHistoryMobileSetup=async()=>{try{
  // Require the actual Main UI password before allowing mobile-number setup or changes.
  const uiLock=typeof potLockRead==='function'?potLockRead():null;
@@ -12293,5 +12282,38 @@ function potJSONBackupClose(){const m=document.getElementById('potJSONBackupModa
 .grid > .tile:not(.add)::after {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
+}
+</style>
+
+
+<style id="pot7-settings-crystal-clear-glass-v2">
+/* Settings overlay and all setting rows: fully transparent, no blur or tint. Keep only subtle outlines. */
+#settingsPlaceholder,
+#settingsPlaceholder::before,
+#settingsPlaceholder::after {
+  /* Keep the Settings page's own independent background visible; never expose the Main UI behind it. */
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important; filter: none !important;
+}
+#settingsPlaceholder #potSettingsPageCard,
+#settingsPlaceholder #potSettingsPageCard::before,
+#settingsPlaceholder #potSettingsPageCard::after {
+  background: transparent !important; background-color: transparent !important; background-image: none !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important; filter: none !important;
+  box-shadow: none !important;
+}
+#settingsPlaceholder #potSettingsPageCard section,
+#settingsPlaceholder #potSettingsPageCard section > div,
+#settingsPlaceholder #potSettingsPageCard .pot-inline-setting-row,
+#settingsPlaceholder #potSettingsPageCard section::before,
+#settingsPlaceholder #potSettingsPageCard section::after,
+#settingsPlaceholder #potSettingsPageCard section > div::before,
+#settingsPlaceholder #potSettingsPageCard section > div::after {
+  background: transparent !important; background-color: transparent !important; background-image: none !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important; filter: none !important;
+}
+#settingsPlaceholder #potSettingsPageCard { border-color: rgba(225,215,255,.38) !important; }
+#settingsPlaceholder #potSettingsPageCard section,
+#settingsPlaceholder #potSettingsPageCard .pot-inline-setting-row {
+  border-color: rgba(225,215,255,.27) !important;
 }
 </style>
