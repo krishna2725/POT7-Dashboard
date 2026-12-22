@@ -1493,6 +1493,68 @@ html:not(.pot7-nested-dashboard) .pot-switch-main-dashboard{display:none!importa
   pointer-events:auto !important;
 }
 </style>
+
+<style id="pot7-swap-target-green-glow">
+.grid > .tile.pot-swap-target-glow{
+ outline:3px solid #39f56a !important;
+ outline-offset:2px !important;
+ box-shadow:0 0 8px 2px #39f56a, 0 0 20px 6px #20df58aa, inset 0 0 14px #39f56a33 !important;
+ transition:box-shadow .12s ease, outline-color .12s ease !important;
+}
+</style>
+
+<style id="pot7-section-move-confirm-popup-style">
+.pot-section-move-confirm-overlay{
+ position:fixed!important;inset:0!important;z-index:2147483000!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ padding:22px!important;box-sizing:border-box!important;
+ background:rgba(0,0,0,.58)!important;
+ -webkit-backdrop-filter:blur(13px)!important;backdrop-filter:blur(13px)!important;
+}
+.pot-section-move-confirm-card{
+ width:min(100%,270px)!important;box-sizing:border-box!important;
+ padding:14px!important;border:1px solid rgba(255,255,255,.36)!important;
+ border-radius:17px!important;background:rgba(65,65,65,.88)!important;
+ box-shadow:0 16px 48px rgba(0,0,0,.48),inset 0 1px 0 rgba(255,255,255,.13)!important;
+ color:#fff!important;font-family:Arial,sans-serif!important;
+}
+.pot-section-move-confirm-heading{
+ padding:9px 12px!important;border-radius:9px!important;
+ background:rgba(255,255,255,.13)!important;color:#fff!important;
+ font-size:13px!important;font-weight:800!important;letter-spacing:.2px!important;
+}
+.pot-section-move-confirm-message{
+ padding:13px 2px 14px!important;color:#f2f2f2!important;
+ font-size:12px!important;line-height:1.55!important;
+}
+.pot-section-move-confirm-actions{
+ display:flex!important;justify-content:flex-end!important;gap:8px!important;
+}
+.pot-section-move-confirm-actions button{
+ min-width:76px!important;padding:7px 12px!important;
+ border:1px solid rgba(255,255,255,.43)!important;border-radius:9px!important;
+ background:rgba(255,255,255,.12)!important;color:#fff!important;
+ font-size:11px!important;font-weight:700!important;
+ box-shadow:none!important;
+}
+.pot-section-move-confirm-actions button:active{transform:scale(.97)!important;background:rgba(255,255,255,.22)!important;}
+</style>
+
+<style id="pot7-section-target-green-glow">
+#potSectionBar .pot-section-tab.pot-section-target-green-glow{
+ color:#eaffef!important;
+ border-color:#39f56a!important;
+ outline:2px solid #39f56a!important;
+ outline-offset:2px!important;
+ text-shadow:0 0 5px #39f56a,0 0 12px #20df58!important;
+ box-shadow:0 0 7px 2px #39f56a,0 0 18px 5px #20df5888,inset 0 0 12px #39f56a44!important;
+ animation:potSectionTargetGlow  .9s ease-in-out infinite alternate!important;
+}
+@keyframes potSectionTargetGlow{
+ from{filter:brightness(1);box-shadow:0 0 5px 1px #39f56a,inset 0 0 7px #39f56a33;}
+ to{filter:brightness(1.35);box-shadow:0 0 12px 4px #39f56a,0 0 24px 7px #20df5899,inset 0 0 15px #39f56a66;}
+}
+</style>
 </head>
 <body>
 <main>
@@ -3413,11 +3475,19 @@ function potApplyFormatCard(tile,kind,thumbnail,filename){
     Built-in, user-module and section cards use the same media preview structure. */
  const target=tile.matches('.user-module-open')?tile:(tile.querySelector('.user-module-open')||tile);
  const k=String(kind||'file').toLowerCase();
- const old=target.querySelector(':scope > .pot7-format-preview');if(old)old.remove();
  let icon=target.querySelector(':scope > .icon');
+ // Preserve the module's original circular icon before any replacement changes it.
+ // Replacements may alter the preview, but must never replace the module identity icon.
+ if(!tile.dataset.potOriginalModuleIconHtml && icon){
+  tile.dataset.potOriginalModuleIconHtml=icon.innerHTML;
+ }
+ const old=target.querySelector(':scope > .pot7-format-preview');if(old)old.remove();
  const title=target.querySelector(':scope > strong');
  const moduleLabel=target.querySelector(':scope > span:not(.icon):not(.pot7-format-preview)');
  tile.dataset.potReplacementKind=k;tile.dataset.potReplacementName=String(filename||'');
+ // A replaced Module keeps the same translucent glass card treatment,
+ // regardless of whether the replacement is an image, video, HTML or file.
+ tile.classList.add('pot7-replaced-glass');
  const isMedia=k==='photo'||k==='video';
  tile.classList.toggle('pot7-format-card',isMedia);
  if(isMedia){
@@ -3436,8 +3506,15 @@ function potApplyFormatCard(tile,kind,thumbnail,filename){
   if(moduleLabel)moduleLabel.style.display='none';
  }else{
   if(!icon){icon=document.createElement('span');icon.className='icon';if(title)target.insertBefore(icon,title);else target.appendChild(icon);}
-  icon.style.display='';icon.textContent='';
-  const glyph=({html:'▤',music:'♫',audio:'♫',pdf:'▧',document:'▤',archive:'▣',file:'▣',other:'▣'})[k]||'▣';icon.textContent=glyph;
+  icon.style.display='';
+  if(k==='html' && tile.dataset.potOriginalModuleIconHtml){
+   // HTML replacement keeps the original module icon inside its circle.
+   icon.innerHTML=tile.dataset.potOriginalModuleIconHtml;
+  }else{
+   icon.textContent='';
+   const glyph=({music:'♫',audio:'♫',pdf:'▧',document:'▤',archive:'▣',file:'▣',other:'▣'})[k]||'▣';
+   icon.textContent=glyph;
+  }
   if(title){title.style.width='';title.style.textAlign='';title.style.margin='';title.style.padding='';title.style.overflow='';title.style.textOverflow='';title.style.whiteSpace='';}
   if(moduleLabel)moduleLabel.style.display='';
  }
@@ -3474,23 +3551,74 @@ function setupModuleLongPress(tile){
  // Shared interaction for built-in modules and every section-content format:
  // 500 ms hold reveals only +; the + button toggles the full action set.
  if(tile.dataset.longPressReady==='6')return;tile.dataset.longPressReady='6';
- let holdTimer=null,ready=false,moving=false,pointerId=null,startX=0,startY=0,lastX=0,lastY=0,offsetX=0,offsetY=0,ghost=null,placeholder=null,originalOpacity='',sectionEdge='',lastEdgeAt=0,suppressNextHoldClick=false;
+ let holdTimer=null,ready=false,moving=false,pointerId=null,startX=0,startY=0,lastX=0,lastY=0,offsetX=0,offsetY=0,ghost=null,placeholder=null,originalOpacity='',sectionEdge='',lastEdgeAt=0,suppressNextHoldClick=false,currentDropTarget=null;
  tile.addEventListener('click',e=>{if(suppressNextHoldClick){const target=e.target instanceof Element?e.target:null;if(target&&target.closest('.module-actions-plus'))return;suppressNextHoldClick=false;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();}},true);
  const grid=tile.closest('.grid')||document.querySelector('.grid');
  const ignored='.module-update-option,.builtin-restore-option,.builtin-delete-option,.user-module-delete-option,.module-rename-option,.module-photo-option,.module-photo-clear,.module-icon-option,.module-lock-option,.module-download-option,.module-actions-plus,.module-move-option,.pot-section-move,input,a,select,textarea,button:not(.user-module-open)';
  const clearTimer=()=>{if(holdTimer){clearTimeout(holdTimer);holdTimer=null;}};
  const cleanup=()=>{document.removeEventListener('pointermove',onMove,true);document.removeEventListener('pointerup',onUp,true);document.removeEventListener('pointercancel',onCancel,true);};
- const restore=()=>{if(ghost){ghost.remove();ghost=null;}if(placeholder){placeholder.remove();placeholder=null;}tile.style.opacity=originalOpacity;tile.classList.remove('pot-module-move-selected','pot-module-moving');tile.style.removeProperty('touch-action');};
+ const restore=()=>{if(ghost){ghost.remove();ghost=null;}if(placeholder){placeholder.remove();placeholder=null;}if(currentDropTarget){currentDropTarget.classList.remove('pot-swap-target-glow');currentDropTarget=null;}tile.style.opacity=originalOpacity;tile.classList.remove('pot-module-move-selected','pot-module-moving');tile.style.removeProperty('touch-action');};
  const finish=async(cancelled=false)=>{
   clearTimer();cleanup();
   if(moving){
-   const destination=String(tile.dataset.potPendingMoveSection||'').trim().toLocaleUpperCase();
+   // Same-grid drop swaps the lifted Module / file card with the card under it.
+   // Keep the existing edge-to-edge Section move behavior unchanged.
+   // Resolve the card under the finger, not the drag preview or the
+   // placeholder. elementsFromPoint is more reliable on touch/WebView,
+   // especially when dragging from an upper row to a lower row (or back).
+   const sourceGrid=tile.closest('.grid');
+   const pendingSection=String(tile.dataset.potPendingMoveSection||'').trim();
+   let dropTarget=null;
+   if(sourceGrid){
+    const cards=[...sourceGrid.querySelectorAll(':scope > .tile:not(.add)')].filter(el=>el!==tile);
+    // Rect-based hit testing is deterministic in Android WebView and works
+    // equally for both drag directions, even when a child overlays the card.
+    dropTarget=cards.find(el=>{const r=el.getBoundingClientRect();return lastX>=r.left&&lastX<=r.right&&lastY>=r.top&&lastY<=r.bottom;})||null;
+   }
+   if(!dropTarget){
+    const hits=(document.elementsFromPoint?document.elementsFromPoint(lastX,lastY):[document.elementFromPoint(lastX,lastY)]).filter(Boolean);
+    for(const hit of hits){const candidate=hit.closest?.('.tile:not(.add)');if(candidate&&candidate!==tile&&candidate.parentElement===sourceGrid){dropTarget=candidate;break;}}
+   }
+   if(!cancelled&&!pendingSection&&dropTarget&&sourceGrid){
+    const before=[...sourceGrid.querySelectorAll(':scope > .tile:not(.add)')].map(el=>({el,rect:el.getBoundingClientRect()}));
+    const markerA=document.createComment('POT7 swap A'),markerB=document.createComment('POT7 swap B');
+    sourceGrid.insertBefore(markerA,tile);
+    sourceGrid.insertBefore(markerB,dropTarget);
+    markerA.replaceWith(dropTarget);
+    markerB.replaceWith(tile);
+    if(typeof potAnimateModuleOrder==='function')potAnimateModuleOrder(sourceGrid,before);
+    else if(typeof potSaveModuleOrder==='function')potSaveModuleOrder();
+    tile.classList.add('pot-module-move-complete');setTimeout(()=>tile.classList.remove('pot-module-move-complete'),380);
+    restore();moving=false;ready=false;pointerId=null;potModuleMoveSource=null;potModuleMoveArmedClick=false;return;
+   }
+   const destination=pendingSection.toLocaleUpperCase();
    const key=potModuleKey(tile);
    try{
     if(!cancelled&&destination){
      // A destination Section lock must be authenticated before changing any
      // content/module assignment. Closing the password dialog without success
      // cancels the move and leaves the source assignment untouched.
+     const sourceName=String(potModuleMoveSource||tile.dataset.potContentSection||'Current Section').toLocaleUpperCase();
+     const approved=await new Promise(resolve=>{
+      const overlay=document.createElement('div');
+      overlay.className='pot-section-move-confirm-overlay';
+      overlay.innerHTML='<div class="pot-section-move-confirm-card" role="dialog" aria-modal="true" aria-labelledby="potSectionMoveConfirmTitle"><div class="pot-section-move-confirm-heading" id="potSectionMoveConfirmTitle">MOVE TO SECTION?</div><div class="pot-section-move-confirm-message"></div><div class="pot-section-move-confirm-actions"><button type="button" class="pot-section-move-cancel">Cancel</button><button type="button" class="pot-section-move-accept">Confirm</button></div></div>';
+      overlay.querySelector('.pot-section-move-confirm-message').textContent='Move this module from '+sourceName+' to '+destination+'?';
+      const onKey=e=>{if(e.key==='Escape')finishPopup(false);};
+      const finishPopup=value=>{document.removeEventListener('keydown',onKey);overlay.remove();resolve(value);};
+      overlay.querySelector('.pot-section-move-cancel').addEventListener('click',()=>finishPopup(false));
+      overlay.querySelector('.pot-section-move-accept').addEventListener('click',()=>finishPopup(true));
+      overlay.addEventListener('click',e=>{if(e.target===overlay)finishPopup(false);});
+      document.addEventListener('keydown',onKey);
+      document.body.append(overlay);
+     });
+     bar.querySelectorAll('.pot-section-target-green-glow').forEach(tab=>tab.classList.remove('pot-section-target-green-glow'));
+     if(!approved){
+      tile.dataset.potPendingMoveSection='';
+      if(potModuleMoveSource){window.potSetActiveSectionAfterMoveCancel?.(potModuleMoveSource);}
+      restore();moving=false;ready=false;pointerId=null;potModuleMoveSource=null;potModuleMoveArmedClick=false;
+      return;
+     }
      if(typeof window.potAuthorizeSectionMove==='function'){
       const authorized=await window.potAuthorizeSectionMove(destination);
       if(!authorized){
@@ -3515,7 +3643,7 @@ function setupModuleLongPress(tile){
     console.error('POT 7 edge-drop move failed:',err);
     tile.dataset.potPendingMoveSection='';
     if(typeof window.potRefreshModuleSections==='function')window.potRefreshModuleSections();
-    alert('Move failed. The original item has been kept in its current Section.');
+    window.potShowSectionMoveMessage('Move failed. The original item has been kept in its current Section.');
    }
    // The real tile never leaves the grid during the gesture. Remove the visual
    // drag copy only after the destination assignment has been persisted.
@@ -3563,8 +3691,11 @@ function setupModuleLongPress(tile){
   if(!moving){
    moving=true;clearTimer();document.querySelectorAll('.pot-actions-visible,.pot-module-tools-open').forEach(el=>{if(el!==tile)el.classList.remove('pot-actions-visible','pot-module-tools-open');});
    const rect=tile.getBoundingClientRect();offsetX=startX-rect.left;offsetY=startY-rect.top;originalOpacity=tile.style.opacity;
-   placeholder=document.createElement('div');placeholder.className='pot-drag-placeholder';placeholder.style.cssText=`width:${rect.width}px;height:${rect.height}px;min-height:${rect.height}px;visibility:visible;opacity:.28;pointer-events:none;flex:none;box-sizing:border-box;border:2px dashed #65d7ff;border-radius:18px;background:#4263ff18`;
-   if(tile.parentNode)tile.parentNode.insertBefore(placeholder,tile.nextSibling);
+   // Keep the original grid geometry stable while dragging. Inserting an
+   // extra grid item after the source card shifts later cards and made
+   // reverse-direction cross-swaps miss their intended target.
+   placeholder=document.createElement('div');placeholder.className='pot-drag-placeholder';placeholder.style.cssText=`display:none!important;width:${rect.width}px;height:${rect.height}px;min-height:${rect.height}px;pointer-events:none;flex:none;box-sizing:border-box`;
+
    ghost=tile.cloneNode(true);ghost.removeAttribute('id');ghost.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));
    ghost.classList.remove('pot-module-move-selected','pot-actions-visible','pot-module-tools-open');
    // The moving preview shows only the unchanged module card itself.
@@ -3576,11 +3707,37 @@ function setupModuleLongPress(tile){
    document.body.append(ghost);tile.style.opacity='.42';tile.classList.add('pot-module-moving');if(navigator.vibrate)navigator.vibrate(35);
   }
   if(ghost){ghost.style.left=(e.clientX-offsetX)+'px';ghost.style.top=(e.clientY-offsetY)+'px';}
-  const edge=34,now=Date.now();
-  if(e.clientX>innerWidth-edge){if(sectionEdge!=='right'&&now-lastEdgeAt>220){sectionEdge='right';lastEdgeAt=now;if(typeof window.potMoveModuleAcrossSection==='function')window.potMoveModuleAcrossSection(tile,1);}}
-  else if(e.clientX<edge){if(sectionEdge!=='left'&&now-lastEdgeAt>220){sectionEdge='left';lastEdgeAt=now;if(typeof window.potMoveModuleAcrossSection==='function')window.potMoveModuleAcrossSection(tile,-1);}}
-  else sectionEdge='';
-  if(e.clientY<edge)window.scrollBy(0,-14);else if(e.clientY>innerHeight-edge)window.scrollBy(0,14);
+  // Temporarily glow the exact same-Section card currently under the pointer.
+  const activeGrid=tile.closest('.grid');
+  let hoveredCard=null;
+  if(activeGrid){
+   hoveredCard=[...activeGrid.querySelectorAll(':scope > .tile:not(.add)')].find(card=>{
+    if(card===tile)return false;
+    const r=card.getBoundingClientRect();
+    return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom;
+   })||null;
+  }
+  if(currentDropTarget!==hoveredCard){
+   if(currentDropTarget)currentDropTarget.classList.remove('pot-swap-target-glow');
+   currentDropTarget=hoveredCard;
+   if(currentDropTarget)currentDropTarget.classList.add('pot-swap-target-glow');
+  }
+  // Move to the adjacent Section only when the dragged card is deliberately
+  // held at the extreme left/right screen edge. A short dwell avoids accidental
+  // navigation while aiming for cards near the edge.
+  const edgeSize=18,now=Date.now();
+  const edge=e.clientX<=edgeSize?'left':(e.clientX>=innerWidth-edgeSize?'right':'');
+  if(edge&&sectionEdge===edge+'-used'){
+   // One adjacent-Section move per continuous edge hold.
+  }else if(edge!==sectionEdge){sectionEdge=edge;lastEdgeAt=edge?now:0;}
+  else if(edge&&now-lastEdgeAt>=420){
+   const direction=edge==='right'?1:-1;
+   if(typeof window.potMoveModuleAcrossSection==='function'&&window.potMoveModuleAcrossSection(tile,direction)){
+    lastEdgeAt=now;
+    sectionEdge=edge+'-used';
+   }
+  }
+  if(e.clientY<34)window.scrollBy(0,-14);else if(e.clientY>innerHeight-34)window.scrollBy(0,14);
  };
  const onUp=e=>{if(e.pointerId===pointerId){lastX=e.clientX;lastY=e.clientY;finish(false);}};
  const onCancel=e=>{if(e.pointerId===pointerId){suppressNextHoldClick=false;finish(true);}};
@@ -7669,7 +7826,8 @@ window.potSettingsAuthCreate=async()=>{
   if(e.target instanceof Element && e.target.closest('#potContentLoginShade')){pageSwipeStart=null;return;}
   if(!e.touches||e.touches.length!==1){pageSwipeStart=null;return;}
   const t=e.touches[0],fromSectionBar=!!e.target.closest?.('#potSectionBar');
-  pageSwipeStart={x:t.clientX,y:t.clientY,lastX:t.clientX,lastY:t.clientY,time:Date.now(),fromSectionBar,moved:false};
+  const moduleTile=e.target instanceof Element?e.target.closest('main .grid > .tile:not(.add)'):null;
+  pageSwipeStart={x:t.clientX,y:t.clientY,lastX:t.clientX,lastY:t.clientY,time:Date.now(),fromSectionBar,fromModuleTile:!!moduleTile,moduleTile,moved:false,moduleDrag:false};
  },{passive:true,capture:true});
  document.addEventListener('touchmove',e=>{
   if(isSectionLockInteraction(e)){pageSwipeStart=null;return;}
@@ -7678,6 +7836,9 @@ window.potSettingsAuthCreate=async()=>{
   const t=e.touches[0],g=pageSwipeStart;
   g.lastX=t.clientX;g.lastY=t.clientY;
   const dx=t.clientX-g.x,dy=t.clientY-g.y;
+  // A held module/file drag must never be interpreted as the dashboard's
+  // global horizontal Section-swipe gesture.
+  if(g.fromModuleTile&&(g.moduleTile?.classList.contains('pot-module-moving')||g.moduleTile?.classList.contains('pot-module-move-selected')))g.moduleDrag=true;
   if(Math.abs(dx)>12&&Math.abs(dx)>Math.abs(dy)*1.1)g.moved=true;
  },{passive:true,capture:true});
  document.addEventListener('touchend',e=>{
@@ -7687,6 +7848,10 @@ window.potSettingsAuthCreate=async()=>{
   const start=pageSwipeStart;pageSwipeStart=null;
   if(start.fromSectionBar)return;
   const t=e.changedTouches[0],dx=t.clientX-start.x,dy=t.clientY-start.y,elapsed=Math.max(1,Date.now()-start.time);
+  // Explicitly discard the complete gesture if it originated on a Module/File
+  // card and became a long-press drag. This prevents an accidental section
+  // jump even if pointerup/touchend event ordering differs across WebViews.
+  if(start.fromModuleTile&&(start.moduleDrag||start.moduleTile?.classList.contains('pot-module-moving')||start.moduleTile?.classList.contains('pot-module-move-selected')||(elapsed>=450&&Math.hypot(dx,dy)>=14)))return;
   const distance=Math.abs(dx),velocity=distance/elapsed;
   // Classify horizontal movement before any click/double-tap handler runs.
   const horizontal=distance>=30&&distance>Math.abs(dy)*1.12;
@@ -7722,7 +7887,7 @@ window.potSettingsAuthCreate=async()=>{
   sections.forEach(n=>{const o=document.createElement('option');o.value=n;o.textContent=n;sel.append(o)});
   sel.value=assignments[keyFor(tile)]||'CHATS';
   sel.addEventListener('click',e=>e.stopPropagation());
-  sel.addEventListener('change',async e=>{e.stopPropagation();if(!sel.value)return;const next=String(sel.value).trim().toLocaleUpperCase();const key=keyFor(tile);const previous=assignments[key]||tile.dataset.potContentSection||sections[0]||'CHATS';sel.disabled=true;try{if(tile.classList.contains('pot-section-data-tile')){const id=tile.dataset.sectionDataId;if(typeof window.potAssignSectionContent!=='function')throw new Error('Content move service is unavailable.');await window.potAssignSectionContent(id,next);tile.dataset.potContentSection=next;}assignments[key]=next;save();apply();if(typeof window.potRefreshModuleSections==='function')window.potRefreshModuleSections();}catch(err){console.error('POT 7 move failed:',err);assignments[key]=previous;sel.value=previous;alert('Move failed. The original content has been kept in its current Section.');}finally{sel.disabled=false;}});
+  sel.addEventListener('change',async e=>{e.stopPropagation();if(!sel.value)return;const next=String(sel.value).trim().toLocaleUpperCase();const key=keyFor(tile);const previous=assignments[key]||tile.dataset.potContentSection||sections[0]||'CHATS';sel.disabled=true;try{if(tile.classList.contains('pot-section-data-tile')){const id=tile.dataset.sectionDataId;if(typeof window.potAssignSectionContent!=='function')throw new Error('Content move service is unavailable.');await window.potAssignSectionContent(id,next);tile.dataset.potContentSection=next;}assignments[key]=next;save();apply();if(typeof window.potRefreshModuleSections==='function')window.potRefreshModuleSections();}catch(err){console.error('POT 7 move failed:',err);assignments[key]=previous;sel.value=previous;window.potShowSectionMoveMessage('Move failed. The original content has been kept in its current Section.');}finally{sel.disabled=false;}});
   tile.append(sel);
  }
  let emptySectionPlusButton=null;
@@ -7918,9 +8083,13 @@ window.potSettingsAuthCreate=async()=>{
   const next=sections[nextIndex];
   tile.dataset.potPendingMoveSection=next;
   active=next;
+  // Highlight the destination Section name while the dragged card is queued
+  // to move there. drawTabs() rebuilds the tabs, so apply the glow afterward.
+  save();drawTabs();
+  const destinationTab=bar.querySelector('.pot-section-tab[data-section-name="'+CSS.escape(next)+'"]');
+  if(destinationTab)destinationTab.classList.add('pot-section-target-green-glow');
   // Keep the dragged element mounted until pointerup; applying filters here
   // used to detach/hide it before the drop could be committed.
-  save();drawTabs();
   return true;
  };
  // Header + icon: single tap opens Add Module; double tap opens Create Section. Hold has no action.
@@ -10685,6 +10854,48 @@ async function potRenderInsideContentPasswordFolder(){
  text-overflow:ellipsis!important;white-space:nowrap!important;line-height:1.4!important;text-align:left!important;
 }
 </style>
+
+<script id="pot7-custom-section-move-failure-popup">
+(function(){
+ window.potShowSectionMoveMessage=function(message){
+  const old=document.querySelector('.pot-section-move-failure-overlay');
+  if(old)old.remove();
+  const overlay=document.createElement('div');
+  overlay.className='pot-section-move-confirm-overlay pot-section-move-failure-overlay';
+  overlay.innerHTML='<div class="pot-section-move-confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="potSectionMoveFailureTitle"><div class="pot-section-move-confirm-heading" id="potSectionMoveFailureTitle">MOVE FAILED</div><div class="pot-section-move-confirm-message"></div><div class="pot-section-move-confirm-actions"><button type="button" class="pot-section-move-failure-ok">OK</button></div></div>';
+  overlay.querySelector('.pot-section-move-confirm-message').textContent=message||'The item could not be moved. It has been kept in its current Section.';
+  const close=()=>overlay.remove();
+  overlay.querySelector('.pot-section-move-failure-ok').addEventListener('click',close);
+  overlay.addEventListener('click',e=>{if(e.target===overlay)close();});
+  const onKey=e=>{if(e.key==='Escape'){document.removeEventListener('keydown',onKey);close();}};
+  document.addEventListener('keydown',onKey);
+  overlay.querySelector('.pot-section-move-failure-ok').addEventListener('click',()=>document.removeEventListener('keydown',onKey),{once:true});
+  document.body.append(overlay);
+ };
+})();
+</script>
+
+<style id="pot7-replaced-module-glass-card">
+.grid > .tile.pot7-replaced-glass,
+.grid > .tile.pot7-replaced-glass > .user-module-open{
+ box-sizing:border-box!important;
+ background:rgba(255,255,255,.115)!important;
+ background-image:none!important;
+ border:1px solid rgba(255,255,255,.25)!important;
+ -webkit-backdrop-filter:blur(13px) saturate(145%)!important;
+ backdrop-filter:blur(13px) saturate(145%)!important;
+ box-shadow:0 12px 32px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.13)!important;
+ color:#f7f5ff!important;
+}
+.grid > .tile.pot7-replaced-glass:active{
+ background:rgba(255,255,255,.15)!important;
+}
+.grid > .tile.pot7-replaced-glass > .pot7-format-preview,
+.grid > .tile.pot7-replaced-glass > .user-module-open > .pot7-format-preview{
+ border:1px solid rgba(255,255,255,.25)!important;
+ box-shadow:inset 0 0 0 1px rgba(255,255,255,.04)!important;
+}
+</style>
 </body>
 <style id="pot-50-theme-pack-css">
 #potBuiltInThemes{margin:12px 0;padding:11px;border:1px solid #a78bfa55;border-radius:12px;background:#ffffff08}
@@ -12033,3 +12244,54 @@ function potJSONBackupClose(){const m=document.getElementById('potJSONBackupModa
  };
 })();
 </script>
+
+
+<style id="pot7-all-module-cards-clear-glass">
+/* All dashboard module cards: near-clear glass so the wallpaper is plainly visible through them. */
+.grid > .tile:not(.add) {
+  background:rgba(255,255,255,.025)!important;
+  background-color:rgba(255,255,255,.025)!important;
+  background-image:none!important;
+  -webkit-backdrop-filter:blur(3px) saturate(120%)!important;
+  backdrop-filter:blur(3px) saturate(120%)!important;
+  border:1px solid rgba(255,255,255,.22)!important;
+  box-shadow:0 8px 24px rgba(0,0,0,.10),inset 0 1px 0 rgba(255,255,255,.10)!important;
+}
+.grid > .tile:not(.add):active {
+  background:rgba(255,255,255,.045)!important;
+}
+.grid > .tile:not(.add) > .user-module-open {
+  background:transparent!important;
+  background-color:transparent!important;
+  background-image:none!important;
+  -webkit-backdrop-filter:none!important;
+  backdrop-filter:none!important;
+}
+.grid > .tile:not(.add) .icon {
+  background:rgba(120,105,170,.16)!important;
+  border-color:rgba(210,195,255,.22)!important;
+}
+</style>
+
+<style id="pot7-module-cards-no-blur-crystal-clear">
+/* Crystal-clear module cards: do not blur, tint, or dim the wallpaper behind cards. */
+.grid > .tile:not(.add),
+.grid > .tile:not(.add):active,
+.grid > .tile:not(.add):focus,
+.grid > .tile:not(.add):focus-within {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  filter: none !important;
+  opacity: 1 !important;
+  border: 1px solid rgba(235,235,255,.28) !important;
+  box-shadow: 0 5px 18px rgba(0,0,0,.08), inset 0 1px 0 rgba(255,255,255,.10) !important;
+}
+.grid > .tile:not(.add)::before,
+.grid > .tile:not(.add)::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+</style>
