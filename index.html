@@ -107,7 +107,7 @@
   if(!button)return;
   e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
   const run=button.__potDownloadAction;
-  if(typeof run==="function")Promise.resolve().then(()=>run()).catch(err=>{console.error(err);alert("Download could not be started.");});
+  if(typeof run==="function"&&button.dataset.potDownloadDispatch!=="1"){button.dataset.potDownloadDispatch="1";Promise.resolve().then(()=>run()).catch(err=>{console.error(err);alert("Download could not be started.");}).finally(()=>{delete button.dataset.potDownloadDispatch;});}
  },true);
 })();
 </script>
@@ -3700,7 +3700,7 @@ function setupModuleLongPress(tile){
  // 500 ms hold reveals only +; the + button toggles the full action set.
  if(tile.dataset.longPressReady==='6')return;tile.dataset.longPressReady='6';
  let holdTimer=null,ready=false,moving=false,pointerId=null,startX=0,startY=0,lastX=0,lastY=0,offsetX=0,offsetY=0,ghost=null,placeholder=null,originalOpacity='',sectionEdge='',lastEdgeAt=0,suppressNextHoldClick=false,currentDropTarget=null;
- tile.addEventListener('click',e=>{if(suppressNextHoldClick){const target=e.target instanceof Element?e.target:null;if(target&&target.closest('.module-actions-plus'))return;suppressNextHoldClick=false;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();}},true);
+ tile.addEventListener('click',e=>{if(suppressNextHoldClick){const target=e.target instanceof Element?e.target:null;if(target&&target.closest('.module-actions-plus')){suppressNextHoldClick=false;return;}suppressNextHoldClick=false;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();}},true);
  const grid=tile.closest('.grid')||document.querySelector('.grid');
  const ignored='.module-update-option,.builtin-restore-option,.builtin-delete-option,.user-module-delete-option,.module-rename-option,.module-photo-option,.module-photo-clear,.module-icon-option,.module-lock-option,.module-download-option,.module-actions-plus,.module-move-option,.pot-section-move,input,a,select,textarea,button:not(.user-module-open)';
  const clearTimer=()=>{if(holdTimer){clearTimeout(holdTimer);holdTimer=null;}};
@@ -4730,7 +4730,7 @@ function potOpenTileWithModuleLock(tile){
   if(!tile||tile.classList.contains("pot-section-data-tile"))return;
   if(!window.potTapActionEnabled("double_module_tile_photo")&&!window.potTapActionEnabled("triple_module_lock"))return;
   if(e.detail===0)return; // Keep keyboard activation unchanged.
-  if(e.target.closest(".module-update-option,.builtin-restore-option,.builtin-delete-option,.user-module-delete-option,.module-rename-option,.module-photo-option,.module-photo-clear,.module-icon-option,.module-lock-option,.module-actions-plus,input,a,select,textarea"))return;
+  if(e.target.closest(".module-update-option,.builtin-restore-option,.builtin-delete-option,.user-module-delete-option,.module-rename-option,.module-photo-option,.module-photo-clear,.module-icon-option,.module-lock-option,.module-download-option,.module-actions-plus,input,a,select,textarea"))return;
   e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
   const now=Date.now(),prior=states.get(tile);
   if(prior&&now-prior.last<=delay){
@@ -6159,6 +6159,68 @@ function potBuildPhotoGallery(images,title){
  photos.forEach((p,i)=>{if(deleted.includes(i))return;const wrap=document.createElement('div');wrap.className='photo-wrap';const b=document.createElement('button');b.className='photo';b.type='button';b.setAttribute('aria-label','Open photo '+(i+1));const im=document.createElement('img');im.src=p.src;im.alt=p.name||('Photo '+(i+1));im.loading='lazy';b.appendChild(im);b.onclick=()=>{document.getElementById('large').src=p.src;document.getElementById('viewer').classList.add('show')};const del=document.createElement('button');del.className='photo-trash';del.type='button';del.setAttribute('aria-label','Delete photo');del.title='Delete photo';del.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 15H6L5 6M10 11v6M14 11v6"/></svg>';del.onclick=e=>{e.preventDefault();e.stopPropagation();if(!confirm('Do you want to delete this photo?'))return;deleted.push(i);try{localStorage.setItem(deletedKey,JSON.stringify(deleted));}catch(_e){}wrap.remove();updateCount();};wrap.append(b,del);grid.appendChild(wrap)});updateCount();
  <\/script>
 
+
+
+<style id="pot7-module-content-card-action-parity-v1">
+/* Keep every shared action icon in the same position, size, stacking order,
+   and + controlled visibility on Module Cards and Section Content Cards. */
+.grid > .tile.pot-section-data-tile{
+  position:relative!important;overflow:visible!important;
+}
+.grid > .tile.pot-section-data-tile > .builtin-restore-option,
+.grid > .tile.pot-section-data-tile > .module-rename-option,
+.grid > .tile.pot-section-data-tile > .module-update-option,
+.grid > .tile.pot-section-data-tile > .module-actions-plus,
+.grid > .tile.pot-section-data-tile > .builtin-delete-option,
+.grid > .tile.pot-section-data-tile > .user-module-delete-option,
+.grid > .tile.pot-section-data-tile > .module-photo-option,
+.grid > .tile.pot-section-data-tile > .module-lock-option,
+.grid > .tile.pot-section-data-tile > .module-download-option,
+.grid > .tile.pot-section-data-tile > .module-icon-option{
+  position:absolute!important;width:25px!important;height:25px!important;
+  min-width:25px!important;min-height:25px!important;max-width:25px!important;max-height:25px!important;
+  box-sizing:border-box!important;margin:0!important;transform:none!important;
+  left:auto!important;bottom:auto!important;z-index:120!important;
+}
+/* Top row: Restore, Rename, Replace, +. */
+.grid > .tile.pot-section-data-tile > .builtin-restore-option{top:8px!important;right:116px!important;}
+.grid > .tile.pot-section-data-tile > .module-rename-option{top:8px!important;right:80px!important;}
+.grid > .tile.pot-section-data-tile > .module-update-option{top:8px!important;right:44px!important;}
+.grid > .tile.pot-section-data-tile > .module-actions-plus{top:8px!important;right:8px!important;}
+/* Right-side action stack: Delete, Photo, Lock, Download. */
+.grid > .tile.pot-section-data-tile > .builtin-delete-option,
+.grid > .tile.pot-section-data-tile > .user-module-delete-option{top:44px!important;right:8px!important;}
+.grid > .tile.pot-section-data-tile > .module-photo-option{top:80px!important;right:8px!important;}
+.grid > .tile.pot-section-data-tile > .module-lock-option{top:116px!important;right:8px!important;}
+.grid > .tile.pot-section-data-tile > .module-download-option{top:152px!important;right:8px!important;}
+.grid > .tile.pot-section-data-tile > .module-icon-option{top:auto!important;right:8px!important;bottom:8px!important;left:auto!important;}
+/* Same single + launcher / expanded action menu state as Module Cards. */
+.grid > .tile.pot-section-data-tile:not(.pot-module-tools-open) > .builtin-restore-option,
+.grid > .tile.pot-section-data-tile:not(.pot-module-tools-open) > .module-rename-option,
+.grid > .tile.pot-section-data-tile:not(.pot-module-tools-open) > .module-update-option,
+.grid > .tile.pot-section-data-tile:not(.pot-module-tools-open) > .builtin-delete-option,
+.grid > .tile.pot-section-data-tile:not(.pot-module-tools-open) > .user-module-delete-option,
+.grid > .tile.pot-section-data-tile:not(.pot-module-tools-open) > .module-photo-option,
+.grid > .tile.pot-section-data-tile:not(.pot-module-tools-open) > .module-lock-option,
+.grid > .tile.pot-section-data-tile:not(.pot-module-tools-open) > .module-download-option,
+.grid > .tile.pot-section-data-tile:not(.pot-module-tools-open) > .module-icon-option{
+  opacity:0!important;visibility:hidden!important;pointer-events:none!important;
+}
+.grid > .tile.pot-section-data-tile.pot-module-tools-open > .builtin-restore-option,
+.grid > .tile.pot-section-data-tile.pot-module-tools-open > .module-rename-option,
+.grid > .tile.pot-section-data-tile.pot-module-tools-open > .module-update-option,
+.grid > .tile.pot-section-data-tile.pot-module-tools-open > .builtin-delete-option,
+.grid > .tile.pot-section-data-tile.pot-module-tools-open > .user-module-delete-option,
+.grid > .tile.pot-section-data-tile.pot-module-tools-open > .module-photo-option,
+.grid > .tile.pot-section-data-tile.pot-module-tools-open > .module-lock-option,
+.grid > .tile.pot-section-data-tile.pot-module-tools-open > .module-download-option,
+.grid > .tile.pot-section-data-tile.pot-module-tools-open > .module-icon-option{
+  opacity:1!important;visibility:visible!important;pointer-events:auto!important;
+}
+.grid > .tile.pot-section-data-tile.pot-actions-visible > .module-actions-plus{
+  opacity:1!important;visibility:visible!important;pointer-events:auto!important;
+}
+</style>
 
 </body>
 
@@ -9547,7 +9609,25 @@ try{window.potInstallSectionSharedPlayer();}catch(err){console.error('Section pl
  });
  const rename=document.createElement('button');rename.type='button';rename.className='module-rename-option';rename.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5M4 20l4.2-.9L19 8.3a2.1 2.1 0 0 0-3-3L5.2 16.1 4 20Z"/></svg>';rename.title='Rename';rename.onclick=async e=>{e.stopPropagation();const n=await window.pot7ActionInput('RENAME FILE','Enter a new name for “'+item.name+'”.',item.name,'#7654c8');if(!n||!n.trim())return;item.name=n.trim();await putItem(item);title.textContent=item.name;};
  const update=document.createElement('button');update.type='button';update.className='module-update-option';update.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4.9 9a7.5 7.5 0 0 1 12.6-2L20 12M4 17v-5h5m10.1 3a7.5 7.5 0 0 1-12.6 2L4 12"/></svg>';update.title='Update / Replace';update.setAttribute('aria-label','Update / Replace');update.onclick=e=>{e.stopPropagation();showSectionReplaceChoices(item);};
- const del=document.createElement('button');del.type='button';del.className='builtin-delete-option';del.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 15H6L5 6m4 4v7m6-7v7"/></svg>';del.title='Delete';del.onclick=async e=>{e.stopPropagation();if(!confirm('Delete “'+item.name+'”?'))return;await deleteItem(item.id);tile.remove();};tile.append(rename,update,del);
+ const del=document.createElement('button');del.type='button';del.className='builtin-delete-option';del.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 15H6L5 6m4 4v7m6-7v7"/></svg>';del.title='Delete';del.onclick=async e=>{
+   e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+   if(del.dataset.potDeleteBusy==="1")return;
+   del.dataset.potDeleteBusy="1";
+   del.disabled=true;
+   try{
+    const confirmAction=window.pot7ActionConfirm||((title,message)=>Promise.resolve(window.confirm(title+'\\n\\n'+message)));
+    const ok=await confirmAction('Delete module?','Delete “'+item.name+'” from this section? This cannot be undone.','#b73559');
+    if(!ok)return;
+    await deleteItem(item.id);
+    tile.remove();
+   }catch(err){
+    console.error('POT 7 content card delete failed',err);
+    alert('Could not delete this content.');
+   }finally{
+    delete del.dataset.potDeleteBusy;
+    if(del.isConnected)del.disabled=false;
+   }
+  };tile.append(rename,update,del);
  // Restore is always shown for every Section content card (Photo / Video / Music / other formats).
  // Section files do not have an Inbuilt Module restore snapshot, so tapping reports unavailable.
  const sectionRestore=document.createElement('button');sectionRestore.type='button';sectionRestore.className='builtin-restore-option';
@@ -9586,7 +9666,7 @@ try{window.potInstallSectionSharedPlayer();}catch(err){console.error('Section pl
  fileDownload.style.cssText='position:absolute;top:38px;left:7px;width:25px;height:25px;min-width:25px;min-height:25px;padding:0;border-radius:50%;border:1px solid #f4c36d;background:linear-gradient(145deg,#b77928,#704313);color:#fff;display:grid;place-items:center;cursor:pointer;z-index:10;box-shadow:0 2px 8px #0008';
  fileDownload.querySelector('svg').style.cssText='width:14px;height:14px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round';
  const stopFileCardGesture=e=>{e.stopPropagation();if(e.stopImmediatePropagation)e.stopImmediatePropagation();};
- fileDownload.__potDownloadAction=async()=>{const confirmAction=window.pot7ActionConfirm||((title,message)=>Promise.resolve(window.confirm(title+"\\n\\n"+message)));const ok=await confirmAction('Download file?','Download “'+(item.name||'File')+'” to your device?','#b77928');if(!ok)return;try{let blob;if(item.blob instanceof Blob)blob=item.blob;else if(item.data instanceof Blob)blob=item.data;else if(item.data instanceof ArrayBuffer)blob=new Blob([item.data],{type:item.mimeType||'application/octet-stream'});else if(ArrayBuffer.isView(item.data))blob=new Blob([item.data],{type:item.mimeType||'application/octet-stream'});else if(typeof item.data==='string'&&item.data.startsWith('data:')){const r=await fetch(item.data);blob=await r.blob();}else blob=new Blob([item.data||''],{type:item.mimeType||'application/octet-stream'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.setAttribute("download","");a.rel="noopener";a.target="_self";a.download=item.name||'download';a.style.display='none';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);}catch(err){console.error(err);alert('Could not download this file.');}};
+ fileDownload.__potDownloadAction=async()=>{if(fileDownload.dataset.potDownloadBusy==='1')return;fileDownload.dataset.potDownloadBusy='1';try{const name=(item.name||'File').trim();const confirmAction=window.pot7ActionConfirm||((title,message)=>Promise.resolve(window.confirm(title+'\n\n'+message)));const ok=await confirmAction('Download module?','Download the saved content in “'+name+'”? The file will download directly to your device.','#b77928');if(!ok)return;let blob;if(item.blob instanceof Blob)blob=item.blob;else if(item.data instanceof Blob)blob=item.data;else if(item.data instanceof ArrayBuffer)blob=new Blob([item.data],{type:item.mimeType||'application/octet-stream'});else if(ArrayBuffer.isView(item.data))blob=new Blob([item.data],{type:item.mimeType||'application/octet-stream'});else if(typeof item.data==='string'&&item.data.startsWith('data:')){const r=await fetch(item.data);blob=await r.blob();}else blob=new Blob([item.data||''],{type:item.mimeType||'application/octet-stream'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.setAttribute("download","");a.rel='noopener';a.target='_self';a.download=item.name||'download';a.style.display='none';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);}catch(err){console.error(err);alert('Could not download this file.');}finally{delete fileDownload.dataset.potDownloadBusy;}};
  tile.append(fileDownload);
  /* Reuse the same module tool controls for saved section files. */
  tile.dataset.builtinModule='section-file-'+item.id;
@@ -9625,18 +9705,29 @@ try{window.potInstallSectionSharedPlayer();}catch(err){console.error('Section pl
  }
  window.pot7ActionConfirm=function(title,message,accent="#8b5cf6"){
  return new Promise(resolve=>{
-  const old=document.getElementById("pot7ActionConfirmOverlay");if(old)old.remove();
+  // Finish any older confirmation cleanly; never leave a hidden promise hanging.
+  if(typeof window.__pot7ConfirmFinish==='function')window.__pot7ConfirmFinish(false);
   const overlay=document.createElement("div");overlay.id="pot7ActionConfirmOverlay";
-  overlay.style.cssText="position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;padding:22px;background:rgba(0,0,0,.72);backdrop-filter:blur(7px);";
+  overlay.style.cssText="position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;padding:22px;background:rgba(0,0,0,.72);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);";
   const panel=document.createElement("div");panel.style.cssText="width:min(100%,360px);box-sizing:border-box;padding:22px 20px 17px;border-radius:22px;border:1px solid rgba(255,255,255,.38);background:rgba(255,255,255,.16);-webkit-backdrop-filter:blur(22px) saturate(155%);backdrop-filter:blur(22px) saturate(155%);color:#fff;box-shadow:0 22px 70px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.22);font-family:system-ui,sans-serif;";
-  const head=document.createElement("div");head.textContent=title.toUpperCase();head.style.cssText="font-size:17px;font-weight:850;letter-spacing:.5px;margin:0 0 12px;padding:11px 13px;border-radius:12px;background:rgba(255,255,255,.10);border-left:3px solid rgba(255,255,255,.55);color:#fff;";
-  const body=document.createElement("div");body.textContent=message;body.style.cssText="font-size:15px;line-height:1.5;color:#e5dfef;overflow-wrap:anywhere;margin-bottom:22px;";
+  const head=document.createElement("div");head.textContent=String(title||'CONFIRM').toUpperCase();head.style.cssText="font-size:17px;font-weight:850;letter-spacing:.5px;margin:0 0 12px;padding:11px 13px;border-radius:12px;background:rgba(255,255,255,.10);border-left:3px solid "+accent+";color:#fff;";
+  const body=document.createElement("div");body.textContent=String(message||'');body.style.cssText="font-size:15px;line-height:1.5;color:#e5dfef;overflow-wrap:anywhere;margin-bottom:22px;";
   const actions=document.createElement("div");actions.style.cssText="display:flex;justify-content:flex-end;gap:12px;";
-  const make=(label,primary)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.style.cssText="min-width:104px;padding:11px 16px;border-radius:11px;border:1px solid rgba(255,255,255,.42);background:rgba(255,255,255,.16);color:#fff;font-size:14px;font-weight:800;box-shadow:inset 0 1px 0 rgba(255,255,255,.16);";return b;};
+  const make=(label,primary)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.style.cssText="min-width:104px;min-height:42px;padding:11px 16px;border-radius:11px;border:1px solid rgba(255,255,255,.42);background:"+(primary?accent:"rgba(255,255,255,.16)")+";color:#fff;font-size:14px;font-weight:800;box-shadow:inset 0 1px 0 rgba(255,255,255,.16);cursor:pointer;touch-action:manipulation;";return b;};
   const cancel=make("Cancel",false),ok=make("Confirm",true);
-  const finish=value=>{overlay.remove();resolve(value);};
-  cancel.onclick=()=>finish(false);ok.onclick=()=>finish(true);overlay.addEventListener("click",e=>{if(e.target===overlay)finish(false);});
-  actions.append(cancel,ok);panel.append(head,body,actions);overlay.append(panel);overlay.addEventListener("pointerdown",e=>{e.stopPropagation();});panel.addEventListener("click",e=>{e.stopPropagation();});document.body.append(overlay);
+  let settled=false,opened=false;
+  const finish=value=>{if(settled)return;settled=true;if(window.__pot7ConfirmFinish===finish)delete window.__pot7ConfirmFinish;overlay.remove();resolve(value);};
+  window.__pot7ConfirmFinish=finish;
+  cancel.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();finish(false);});
+  ok.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();finish(true);});
+  // Do not close from the pointer sequence that opened the popup. The popup is
+  // mounted only after the originating card click has fully finished bubbling.
+  panel.addEventListener('pointerdown',e=>e.stopPropagation());
+  panel.addEventListener('click',e=>e.stopPropagation());
+  overlay.addEventListener('pointerdown',e=>{if(!opened)return;e.preventDefault();e.stopPropagation();if(e.target===overlay)finish(false);},{capture:true});
+  overlay.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();});
+  actions.append(cancel,ok);panel.append(head,body,actions);overlay.append(panel);
+  setTimeout(()=>{if(settled)return;document.body.append(overlay);opened=true;},0);
  });
 };
 window.pot7ActionInput=window.pot7ActionInput||function(title,message,initial='',accent='#7654c8'){
@@ -11153,7 +11244,17 @@ async function potRenderInsideContentPasswordFolder(){
   const pics=uiShot('SETTINGS — APPEARANCE',['Appearance','Module Background Appearance','Password & Lock','Tap & Actions'])+
              uiShot('SETTINGS — SECURITY & HISTORY',['Authentication History','Mobile Number Setup','Refresh History','Clear History'],'#55c8e8')+
              uiShot('SETTINGS — TAP & ACTIONS',['Single Tap Actions','Hold Gesture Actions','Double Tap Actions','Triple Tap Actions'],'#8bd6a8');
-  return `<!doctype html><html><head><meta charset="utf-8"><title>POT 7 User Manual</title>${manualCss}</head><body><h1>POT 7 USER MANUAL</h1><p>Updated: ${safe(stamp)} · Revision: 2026.12.22</p><p>This guide explains the current POT 7 interface and its main workflows. Passwords, PINs, recovery answers and recovery keys are intentionally excluded.</p><h2>1. Dashboard and navigation</h2><ul><li>Revision: 2026-12-22 · Format-based replacement card rendering: after a file replacement, Section content cards, Inbuilt Module cards and User Module cards now rebuild their visible preview from the replacement file type. Photo replacements show an image preview; video replacements show a video thumbnail with a play indicator; non-media module formats restore the matching format icon. The original card position and module name are preserved, and User Module Restore rebuilds the card from its saved original file type.</li><li>Revision: 2026-12-22 · HTML module loading correction: uploaded HTML source is now loaded unchanged into the module iframe; the shared POT 7 bridge is attached afterward as a DOM script. Section HTML viewing uses the same safe post-load bridge injection, preventing bridge insertion from breaking uploaded HTML script boundaries or displaying JavaScript source as page text.</li><li>Revision: 2026-12-22 · Standardized card interaction: hold any Inbuilt Module card or Section content card for 0.5 seconds. The blue ring completes and only the + launcher appears. Tap + once to show the card action icons; tap + again to hide them. Holding another card closes the previous card action icons. Holding a card never opens it. The same interaction is used for every supported Section content format.</li><li>Revision: 2026-12-22 · Inbuilt Module Restore fix: the Restore control is rebuilt to discard stale event listeners, its click handler is rebound directly, and restore resolves/deletes the exact matching record from the builtinOverrides store before resetting the original icon and reloading the bundled module.</li><li>Revision: 2026-12-22 · Inbuilt Module Restore handler correction v2: Restore now reuses any pre-existing Restore button node and binds a capture-phase click handler, overriding stale handlers injected by older versions. It resolves the exact Inbuilt Module key from the card, reads and closes the IndexedDB connection safely, then removes only that module replacement override and restores its original bundled card/icon.</li><li>Revision: 2026-12-22 · Inbuilt Module Restore binding fix: the Restore and Replace handlers are now attached before the existing-delete-button guard, so an already-present delete control cannot skip installation of the Inbuilt Module Restore action. Restore still removes only that module’s override and resets its original icon.</li><li>Revision: 2026-12-22 · Inbuilt Module replacement card parity: replacing an Inbuilt Module now changes only its saved file payload. The original Inbuilt Module card layout, theme, title and built-in icon remain unchanged. Restore Original removes the replacement and resets any custom module icon to the bundled original icon.</li><li>Revision: 2026-12-22 · HTML Section rendering fix: newly added or replacement HTML files now open in an HTML iframe even when Android returns an empty or generic MIME type. The viewer identifies HTML by MIME type or .html/.htm extension and normalizes data URLs to text/html, preventing JavaScript source from being displayed as plain text.</li><li>Revision: 2026-12-22 · Section HTML Add/Replace hardening: .html, .htm and .xhtml files are explicitly classified as HTML from their filename even when Android supplies application/octet-stream; the shared viewer opens them in an HTML iframe rather than the document/text path. Existing file records are also reclassified at open time without changing their stored content or Section position.</li><li>Revision: 2026-12-22 · Section PDF opening fix: Section PDF content now uses the shared PDF.js renderer when available and automatically falls back to the device-native PDF viewer when the online renderer or worker cannot load. PDF cards remain Section content and do not create User Modules.</li><li>Tap Dashboard tiles to open their content.</li><li>In a Module, four System Back presses follow the header sequence: show X, hide media/tools, hide X, then return to Dashboard.</li><li>Dashboard +: Single Tap performs its regular add action; Double Tap opens Create Section.</li></ul><h2>Latest changes</h2><ul><li>Removed the INSIDE MODULE / CONTENT PASSWORD option permanently from Settings. Other Settings password categories remain available.</li><li>Main Settings UI now restores its saved PHOTO/THEME every time the Settings panel is reopened; the appearance remains scoped to Settings and does not alter the Dashboard background.</li><li>Section Add Content picker now uses clear, consistent line icons and labels for PHOTO, VIDEO, MUSIC, DOCUMENT, PDF and OTHERS. PDF has its own file input; OTHERS opens the general file picker for other supported formats.</li><li>User Module creation and Section content are independent. Creating a User Module requires a module name and creates its own Module Card. Selecting one or more files in Add Module sends those files directly to the selected Section, regardless of the module-name field; it does not create a User Module. Section content uses its actual file format to choose the matching viewer or player.</li><li>Uploaded HTML files open directly in the full-screen HTML viewer and do not create or display User Module cards. The nested User Dashboard launcher now bypasses unsaved HTML uploads, preventing them from being mistaken for saved User Modules. User Module creation remains separate.</li><li>Embedded Saving Tracker keyboard rendering correction: the keyboard document’s closing script delimiters are escaped inside the JavaScript string so the parent HTML parser cannot terminate the tracker script early; date, time and calculator keyboard handlers remain part of the tracker script instead of appearing as visible page text.</li><li>Visibility correction: SETTING LOGIN APPEARANCE now uses the active Settings Authentication state and applies an explicit display priority, so it remains visible while authentication is enabled and is hidden when disabled.</li><li>SETTING LOGIN APPEARANCE is shown only while Settings Authentication (Settings Password Lock) is active. When Settings Authentication is disabled or no Settings password is configured, this option is hidden in both Main Dashboard and User Module Settings.</li><li>User Module Dashboard header title now reads USER MODULE DASHBOARD in place of PERSONAL OPERATIVE TRACKER.</li><li>User Module wordmark: every renamed User Module uses the same silver italic wordmark styling and blue swoosh; only the displayed name changes.</li></ul><h2>2. Modules and content</h2><ul><li>Use module controls to add, open, replace or export content.</li><li>Section Photo, Video, Music, PDF, Document, Archive and other content cards keep the original file as a restore backup before the first replacement. Restore opens a confirmation popup; RESTORE returns the original file and its original name/type, while CANCEL leaves the current file unchanged. The saved original backup remains until Restore is completed.</li><li>After Replace, confirm the new file opens using its actual file type.</li><li>Use available media controls for playback, seeking, zoom or rotation.</li></ul><h2>3. Settings</h2><p>Current Settings headings detected in the app: ${safe(settings.join(' · ')||'Settings options')}.</p><p>The following visual references illustrate the main Settings areas and are included directly in this HTML, so the generated manual does not depend on separate image files.</p>${pics}<h3>Tap &amp; Actions</h3><p>Review Single Tap Actions, Double Tap and Triple Tap folders. Enable only the actions you want. A normal touch is not an assigned gesture action.</p><h3>Authentication History</h3><p>Review DATE, TIME, WHERE, ACTION and PASS/FAIL. Refresh reloads the records. Mobile Number Setup requires Main UI login authentication. If mobile verification is configured, clearing history requires the last six digits and confirmation.</p><h3>Library</h3><p>Browse saved content by folder, including PHOTO, VIDEO, MUSIC, FILES, THEME and OTHER where available.</p><h2>4. Safe updates and backup</h2><ul><li>Keep a copy of the previous HTML file before replacing it.</li><li>After uploading a new version to HTTPS hosting, reopen or refresh the hosted page.</li><li>Do not clear browser site data until local content is backed up.</li><li>If cloud storage is full, preserve local data and retry sync after resolving capacity.</li></ul><h2>5. Troubleshooting</h2><ul><li>Refresh and reopen the hosted page if the interface looks stale.</li><li>Check for active overlays or lock screens if a button does not respond.</li><li>Use Authentication History Refresh if new records are not visible.</li><li>Never enter passwords or recovery secrets into screenshots or manual notes.</li></ul><div class="note"><b>Security:</b> This manual never reads or prints password values, PINs, recovery answers or recovery keys.</div><h2>6. Latest update notes</h2><ul><li>Revision: 2026-12-22 · Section Content Restore now saves the pre-replacement original file for every supported content format and restores it through a confirmation popup. Restore preserves the original name, MIME type, format, file data and section assignment; Cancel makes no changes. The first original backup is retained across subsequent replacements until restored.</li><li>Revision: 2026-12-22 · Fixed Inbuilt Module + launcher single-tap toggle: the first tap now opens the action icons and changes + to − while keeping the launcher visible; the next single tap closes the action icons. This removes the CSS state conflict that hid the launcher immediately after the first tap. Section content interaction and the 0.5-second hold/blue-ring behavior remain unchanged.</li><li>Revision: 2026-12-22 · Inbuilt Module Restore handler correction v2: Restore now reuses any pre-existing Restore button node and binds a capture-phase click handler, overriding stale handlers injected by older versions. It resolves the exact Inbuilt Module key from the card, reads and closes the IndexedDB connection safely, then removes only that module replacement override and restores its original bundled card/icon.</li><li>Revision: 2026-12-22 · Universal Section Replace: replacement files now use extension-based MIME fallback when Android supplies an empty/generic MIME type, preserve the original Section content record, and reopen through the format-aware viewer/player after replacement. Supports HTML, PDF, images, video, audio, documents and other recognized file types.</li><li>Revision: 2026-12-22 · Fixed HTML open/replace rendering in Section content: HTML detection now uses both filename extension and MIME type. Generic Android file MIME values are normalized to text/html before iframe loading, so the HTML page executes/renders instead of showing its JavaScript source as text.</li><li>Revision: 2026-12-22 · Fixed Inbuilt Module replacement card appearance: replacement no longer converts the module card into a Section content card or replaces its original icon with a file-type preview. Restore Original also restores the bundled icon.</li><li>Revision: 2026-12-22 · Separated Add Module file handling from User Module creation: selected files of any supported format are saved directly as Section content and do not create a User Module card; a User Module is created only when a name is entered without selecting content files. Section content retains its actual MIME/type detection for the matching viewer or player.</li><li>Revision: 2026-12-22 · Fixed the uploaded-HTML launch conflict: unsaved HTML uploads now bypass the nested User Dashboard launcher and open in the full-screen HTML viewer, so the uploaded page and its scripts are rendered as HTML instead of being routed as a User Module dashboard. User Module creation remains separate.</li><li>Revision: 2026-12-22 · Repositioned the User Module power (on/off) switch onto the O letter of the MY POT logo. It remains User-Module-only and returns to the parent Main Dashboard when tapped. Revision: 2026-12-22 · Replaced the text SWITCH button with a compact power (on/off) icon placed beside the MY POT logo in each User Module Dashboard. Tapping it returns to the parent Main Dashboard; it is not shown on the Main Dashboard.</li><li>Revision: 2026-12-22 · Permanently removed INSIDE MODULE / CONTENT PASSWORD from the Settings UI in Main Dashboard and User Module Dashboards. Section, Module and UI password settings remain unchanged.</li><li>Revision: 2026-12-22 · Refreshed Section Add Content icons: distinct PHOTO, VIDEO, MUSIC, DOCUMENT, PDF and OTHERS symbols with matching labels. OTHERS opens the general file picker for other supported formats.</li><li>Revision: 2026-12-22 · Fixed Main Settings UI appearance persistence: the selected Settings-page PHOTO/THEME is reapplied whenever the Settings panel changes from closed to open, after its open handler finishes. The restore is scoped to the Settings panel only and does not change the Dashboard background or Settings Login overlay. Settings Login PHOTO/THEME persistence remains separate.</li><li>Revision: 2026-12-22 · The + icon beside each Section name now opens the same ADD CONTENT TO SECTION popup used by the large empty-section + icon, with that Section preselected; all six content types (Photo, Video, Music, Document, PDF and Others) use the same picker and direct-to-section save flow.</li><li>Revision: 2026-12-21 · Removed ADD CONTENT (OPTIONAL) from the Settings-adjacent Create Module dialog. The large + icon inside the active Section now opens the Add Content picker and stores selected files directly in that Section; module creation remains separate.</li><li>Revision: 2026-12-21 · Scope correction: USER MODULE × [NAME] appears only inside nested User Module Dashboards. The Main Dashboard eyebrow is restored to PERSONAL OPERATIVE TRACKER; its original MY POT branding remains unchanged.</li><li>Revision: 2026-12-21 · Removed the duplicate User Module name line. The single purple heading now reads USER MODULE × [NAME], with the Main Dashboard MY POT logo retained below.</li><li>Revision: 2026-12-21 · User Module header branding updated: the single purple header heading now reads USER MODULE × [NAME] using the current module name; the duplicate silver name line is removed, and the large wordmark area retains the Main Dashboard MY POT logo asset and sizing.</li><li>Revision: 2026-12-21 · Fixed SETTING LOGIN APPEARANCE remaining hidden while Settings Authentication was active. Both Main Dashboard and User Module Dashboards now force the option visible from the canonical active authentication state; disabling authentication hides it.</li><li>Revision: 2026-12-21 · Visibility rule added for SETTING LOGIN APPEARANCE: the option appears only when Settings Authentication is active (Settings Password Lock enabled with a configured password). It stays hidden when authentication is disabled or no password is configured, in Main Dashboard and independent User Module Dashboards.</li><li>Revision: 2026-12-21 · Removed the floating X button from User Module Dashboards. A single Android/system Back gesture now closes the active User Module Dashboard and returns to its parent Dashboard; nested User Modules return to their immediate parent.</li><li>Revision: 2026-12-21 · Fixed Settings panel clipping after closing and reopening. Settings accordion cards now retain their natural height, and the Settings panel is the single vertical scroll area on both Main Dashboard and independent User Module Dashboards.</li><li>Revision: 2026-12-21 · Changed the top User Module Dashboard header title from PERSONAL OPERATIVE TRACKER to USER MODULE DASHBOARD. Other header elements and their positions are unchanged.</li><li>User Module dynamic wordmark: renaming a User Module from the Main Dashboard now updates the displayed name while retaining the same metallic-silver italic wordmark treatment and blue swoosh. The branding is no longer hard-coded to the name Dipika; all User Module names use the same styling. Main Dashboard header geometry and controls remain unchanged.</li><li>User Module wordmark refinement: the supplied custom metallic-silver Dipika wordmark artwork with the blue swoosh is now used in place of the MY POT logo for the Dipika User Module, with the original header placement preserved. Other renamed User Module names continue to use the responsive text-based metallic wordmark fallback.</li><li>Revision: 2026-12-21 · Made the User Module logo replacement name-dynamic so external renames change only the text, not its styling.</li><li>Dipika User Module wordmark asset: added a metallic silver italic custom wordmark with a blue swoosh in place of the MY POT logo when the nested User Module name is Dipika; other User Module names retain the responsive text fallback. The rest of the Main Dashboard header remains unchanged.</li><li>User Module wordmark styling refinement: replaced the fallback Georgia text treatment with a high-contrast italic serif stack, metallic gradient and blue swoosh to more closely match the original MY POT logo while preserving the Main Dashboard header layout and controls.</li><li>Credit Tracker Inbuilt Module HTML replacement: the shared Player/Viewer bridge is now inserted before the final document closing body tag, so embedded HTML strings containing their own body tags do not split or expose JavaScript code on screen.</li><li>Inbuilt Module replacement cards now use the same large media-preview card layout and responsive card height as Main Content. Photo and video replacements display a full-card thumbnail; other formats display a large type icon. The original Inbuilt Module position and open action are preserved.</li><li>Every replaced Inbuilt Module now exposes Restore Original (↶). It deletes only that module’s replacement override and reloads the bundled original Inbuilt Module, restoring its original card and behavior without deleting other module data.</li><li>Restore Original now uses a dedicated standalone confirmation popup matching the Replace Module popup, with separate Cancel and Restore actions; it does not use the shared confirmation handler.</li><li>Dashboard Module Action Icons can now be reordered by holding any visible action icon for 0.5 seconds and dragging it onto another action icon. The two icons swap positions; the selected icon takes the target position and the target icon moves to the selected icon's former position. The new arrangement is saved on this device and reapplied to Dashboard module and section-content tiles.</li><li>Restore icon is now always visible for every Inbuilt Module. When tapped, it checks whether a replacement override exists: if available, the original-module confirmation popup opens; if unavailable, it displays “Restore उपलब्ध नाही.”</li><li>Dashboard Action Icon order is now shared globally: one saved drag-and-swap arrangement is applied consistently to all Module cards and Content cards, including when the swap is performed between different cards. The shared arrangement is saved on this device and reused for newly rendered cards.</li><li>Restore Original icon is positioned immediately beside the Edit/Rename icon with the same spacing, while preserving its existing popup and restore action.</li><li>Newly added User HTML Modules also show the Restore icon in the same action position. Since they do not have an Inbuilt Module original backup, tapping Restore displays “Restore उपलब्ध नाही.”</li><li>Content cards inside an opened Inside Module (Photo, Video, Music, Document and other formats) also show the Restore icon in the + action menu. Since these inner content items do not currently have a Restore backup workflow, tapping Restore displays “Restore उपलब्ध नाही.”</li><li>Revision: 2026-12-21 · Added Restore to content cards inside opened Inside Modules; Restore reports unavailable when no restore backup exists. Retained the globally shared saved action-icon order and Restore visibility across Inbuilt, User HTML Module and Section content cards.</li><li>Visibility fix: Restore is explicitly forced visible in the opened User/Inside Module content action menu, alongside Edit, Replace and the other content tools; tapping it reports “Restore उपलब्ध नाही.” when no restore backup exists.</li><li>User Module Dashboard Builder: opening a User Module now launches a complete independent POT 7 Dashboard copy. Each User Dashboard has its own namespaced localStorage and IndexedDB data, so its Modules, Sections, Content, settings and saved icon arrangement are independent from the Main Dashboard and from other User Dashboards. User Dashboards can open further User Modules as nested independent dashboards.</li><li>Revision: 2026-12-21 · Added independent full POT 7 Dashboard instances for User Modules with isolated local and IndexedDB storage.</li><li>User Module parity update: User Modules now use the same Replace format detection as Inbuilt Modules. HTML opens in the Module screen; photo, video, music and other supported files open through the shared POT 7 viewer/player. Replacement keeps the User Module card position and updates its saved file type, MIME type and content. The first replacement stores an original backup; Restore returns to that backup, or reports “Restore उपलब्ध नाही.” when no backup exists.</li><li>User Dashboard header cleanup: inside every independent User Module Dashboard, the MY POT logo, PERSONAL OPERATIVE TRACKER title, live time/date and Cloud Sync icon are hidden. Search, Add Module, Settings and the outer close control remain available; the Main Dashboard header is unchanged.</li>
+  return `<!doctype html><html><head><meta charset="utf-8"><title>POT 7 User Manual</title>${manualCss}</head><body><h1>POT 7 USER MANUAL</h1><p>Updated: ${safe(stamp)} · Revision: 2026.12.22</p><p>This guide explains the current POT 7 interface and its main workflows. Passwords, PINs, recovery answers and recovery keys are intentionally excluded.</p>
+<h2>Latest update log — 2026-12-24</h2>
+<p class="note">This section records the latest POT 7 changes included in this build. The manual is generated when the Settings Hold manual is opened, so its update timestamp reflects the latest generated copy. For future code changes, the corresponding release note must also be added to this built-in update log.</p>
+<table><thead><tr><th>Date</th><th>Area</th><th>Change and expected behaviour</th></tr></thead><tbody>
+<tr><td>2026-12-24</td><td>Module Card &amp; Content Card icons</td><td>Matching action icons use the same interaction pattern, visual arrangement and action behaviour across Module Cards and Content Cards, while each action continues to operate on its own card's data.</td></tr>
+<tr><td>2026-12-24</td><td>Global icon swap order</td><td>Swapping two action icons on any one card changes the shared icon order for all Module Cards and Content Cards. The common order is reused when cards are rendered again and for newly created cards.</td></tr>
+<tr><td>2026-12-24</td><td>Plus (+) icon visibility</td><td>Tap + to reveal the card's action icons. Tap the same + again to hide all action icons on that card. The same toggle behaviour applies to Module Cards and Content Cards.</td></tr>
+<tr><td>2026-12-24</td><td>Content Card delete confirmation</td><td>Content Card deletion is intended to use the same single confirmation-popup pattern as Module Card deletion. Confirm proceeds with deletion; Cancel leaves the content unchanged.</td></tr>
+<tr><td>2026-12-24</td><td>User Manual access</td><td>Hold Settings for 0.5 seconds to open the User Manual chooser. Preview displays the generated manual; Download PDF opens a print-ready copy. The manual excludes passwords, PINs and recovery secrets.</td></tr>
+</tbody></table>
+<h2>1. Dashboard and navigation</h2><ul><li>Revision: 2026-12-22 · Format-based replacement card rendering: after a file replacement, Section content cards, Inbuilt Module cards and User Module cards now rebuild their visible preview from the replacement file type. Photo replacements show an image preview; video replacements show a video thumbnail with a play indicator; non-media module formats restore the matching format icon. The original card position and module name are preserved, and User Module Restore rebuilds the card from its saved original file type.</li><li>Revision: 2026-12-22 · HTML module loading correction: uploaded HTML source is now loaded unchanged into the module iframe; the shared POT 7 bridge is attached afterward as a DOM script. Section HTML viewing uses the same safe post-load bridge injection, preventing bridge insertion from breaking uploaded HTML script boundaries or displaying JavaScript source as page text.</li><li>Revision: 2026-12-22 · Standardized card interaction: hold any Inbuilt Module card or Section content card for 0.5 seconds. The blue ring completes and only the + launcher appears. Tap + once to show the card action icons; tap + again to hide them. Holding another card closes the previous card action icons. Holding a card never opens it. The same interaction is used for every supported Section content format.</li><li>Revision: 2026-12-22 · Inbuilt Module Restore fix: the Restore control is rebuilt to discard stale event listeners, its click handler is rebound directly, and restore resolves/deletes the exact matching record from the builtinOverrides store before resetting the original icon and reloading the bundled module.</li><li>Revision: 2026-12-22 · Inbuilt Module Restore handler correction v2: Restore now reuses any pre-existing Restore button node and binds a capture-phase click handler, overriding stale handlers injected by older versions. It resolves the exact Inbuilt Module key from the card, reads and closes the IndexedDB connection safely, then removes only that module replacement override and restores its original bundled card/icon.</li><li>Revision: 2026-12-22 · Inbuilt Module Restore binding fix: the Restore and Replace handlers are now attached before the existing-delete-button guard, so an already-present delete control cannot skip installation of the Inbuilt Module Restore action. Restore still removes only that module’s override and resets its original icon.</li><li>Revision: 2026-12-22 · Inbuilt Module replacement card parity: replacing an Inbuilt Module now changes only its saved file payload. The original Inbuilt Module card layout, theme, title and built-in icon remain unchanged. Restore Original removes the replacement and resets any custom module icon to the bundled original icon.</li><li>Revision: 2026-12-22 · HTML Section rendering fix: newly added or replacement HTML files now open in an HTML iframe even when Android returns an empty or generic MIME type. The viewer identifies HTML by MIME type or .html/.htm extension and normalizes data URLs to text/html, preventing JavaScript source from being displayed as plain text.</li><li>Revision: 2026-12-22 · Section HTML Add/Replace hardening: .html, .htm and .xhtml files are explicitly classified as HTML from their filename even when Android supplies application/octet-stream; the shared viewer opens them in an HTML iframe rather than the document/text path. Existing file records are also reclassified at open time without changing their stored content or Section position.</li><li>Revision: 2026-12-22 · Section PDF opening fix: Section PDF content now uses the shared PDF.js renderer when available and automatically falls back to the device-native PDF viewer when the online renderer or worker cannot load. PDF cards remain Section content and do not create User Modules.</li><li>Tap Dashboard tiles to open their content.</li><li>In a Module, four System Back presses follow the header sequence: show X, hide media/tools, hide X, then return to Dashboard.</li><li>Dashboard +: Single Tap performs its regular add action; Double Tap opens Create Section.</li></ul><h2>Latest changes</h2><ul><li>Removed the INSIDE MODULE / CONTENT PASSWORD option permanently from Settings. Other Settings password categories remain available.</li><li>Main Settings UI now restores its saved PHOTO/THEME every time the Settings panel is reopened; the appearance remains scoped to Settings and does not alter the Dashboard background.</li><li>Section Add Content picker now uses clear, consistent line icons and labels for PHOTO, VIDEO, MUSIC, DOCUMENT, PDF and OTHERS. PDF has its own file input; OTHERS opens the general file picker for other supported formats.</li><li>User Module creation and Section content are independent. Creating a User Module requires a module name and creates its own Module Card. Selecting one or more files in Add Module sends those files directly to the selected Section, regardless of the module-name field; it does not create a User Module. Section content uses its actual file format to choose the matching viewer or player.</li><li>Uploaded HTML files open directly in the full-screen HTML viewer and do not create or display User Module cards. The nested User Dashboard launcher now bypasses unsaved HTML uploads, preventing them from being mistaken for saved User Modules. User Module creation remains separate.</li><li>Embedded Saving Tracker keyboard rendering correction: the keyboard document’s closing script delimiters are escaped inside the JavaScript string so the parent HTML parser cannot terminate the tracker script early; date, time and calculator keyboard handlers remain part of the tracker script instead of appearing as visible page text.</li><li>Visibility correction: SETTING LOGIN APPEARANCE now uses the active Settings Authentication state and applies an explicit display priority, so it remains visible while authentication is enabled and is hidden when disabled.</li><li>SETTING LOGIN APPEARANCE is shown only while Settings Authentication (Settings Password Lock) is active. When Settings Authentication is disabled or no Settings password is configured, this option is hidden in both Main Dashboard and User Module Settings.</li><li>User Module Dashboard header title now reads USER MODULE DASHBOARD in place of PERSONAL OPERATIVE TRACKER.</li><li>User Module wordmark: every renamed User Module uses the same silver italic wordmark styling and blue swoosh; only the displayed name changes.</li></ul><h2>2. Modules and content</h2><ul><li>Use module controls to add, open, replace or export content.</li><li>Section Photo, Video, Music, PDF, Document, Archive and other content cards keep the original file as a restore backup before the first replacement. Restore opens a confirmation popup; RESTORE returns the original file and its original name/type, while CANCEL leaves the current file unchanged. The saved original backup remains until Restore is completed.</li><li>After Replace, confirm the new file opens using its actual file type.</li><li>Use available media controls for playback, seeking, zoom or rotation.</li></ul><h2>3. Settings</h2><p>Current Settings headings detected in the app: ${safe(settings.join(' · ')||'Settings options')}.</p><p>The following visual references illustrate the main Settings areas and are included directly in this HTML, so the generated manual does not depend on separate image files.</p>${pics}<h3>Tap &amp; Actions</h3><p>Review Single Tap Actions, Double Tap and Triple Tap folders. Enable only the actions you want. A normal touch is not an assigned gesture action.</p><h3>Authentication History</h3><p>Review DATE, TIME, WHERE, ACTION and PASS/FAIL. Refresh reloads the records. Mobile Number Setup requires Main UI login authentication. If mobile verification is configured, clearing history requires the last six digits and confirmation.</p><h3>Library</h3><p>Browse saved content by folder, including PHOTO, VIDEO, MUSIC, FILES, THEME and OTHER where available.</p><h2>4. Safe updates and backup</h2><ul><li>Keep a copy of the previous HTML file before replacing it.</li><li>After uploading a new version to HTTPS hosting, reopen or refresh the hosted page.</li><li>Do not clear browser site data until local content is backed up.</li><li>If cloud storage is full, preserve local data and retry sync after resolving capacity.</li></ul><h2>5. Troubleshooting</h2><ul><li>Refresh and reopen the hosted page if the interface looks stale.</li><li>Check for active overlays or lock screens if a button does not respond.</li><li>Use Authentication History Refresh if new records are not visible.</li><li>Never enter passwords or recovery secrets into screenshots or manual notes.</li></ul><div class="note"><b>Security:</b> This manual never reads or prints password values, PINs, recovery answers or recovery keys.</div><h2>6. Latest update notes</h2><ul><li>Revision: 2026-12-22 · Section Content Restore now saves the pre-replacement original file for every supported content format and restores it through a confirmation popup. Restore preserves the original name, MIME type, format, file data and section assignment; Cancel makes no changes. The first original backup is retained across subsequent replacements until restored.</li><li>Revision: 2026-12-22 · Fixed Inbuilt Module + launcher single-tap toggle: the first tap now opens the action icons and changes + to − while keeping the launcher visible; the next single tap closes the action icons. This removes the CSS state conflict that hid the launcher immediately after the first tap. Section content interaction and the 0.5-second hold/blue-ring behavior remain unchanged.</li><li>Revision: 2026-12-22 · Inbuilt Module Restore handler correction v2: Restore now reuses any pre-existing Restore button node and binds a capture-phase click handler, overriding stale handlers injected by older versions. It resolves the exact Inbuilt Module key from the card, reads and closes the IndexedDB connection safely, then removes only that module replacement override and restores its original bundled card/icon.</li><li>Revision: 2026-12-22 · Universal Section Replace: replacement files now use extension-based MIME fallback when Android supplies an empty/generic MIME type, preserve the original Section content record, and reopen through the format-aware viewer/player after replacement. Supports HTML, PDF, images, video, audio, documents and other recognized file types.</li><li>Revision: 2026-12-22 · Fixed HTML open/replace rendering in Section content: HTML detection now uses both filename extension and MIME type. Generic Android file MIME values are normalized to text/html before iframe loading, so the HTML page executes/renders instead of showing its JavaScript source as text.</li><li>Revision: 2026-12-22 · Fixed Inbuilt Module replacement card appearance: replacement no longer converts the module card into a Section content card or replaces its original icon with a file-type preview. Restore Original also restores the bundled icon.</li><li>Revision: 2026-12-22 · Separated Add Module file handling from User Module creation: selected files of any supported format are saved directly as Section content and do not create a User Module card; a User Module is created only when a name is entered without selecting content files. Section content retains its actual MIME/type detection for the matching viewer or player.</li><li>Revision: 2026-12-22 · Fixed the uploaded-HTML launch conflict: unsaved HTML uploads now bypass the nested User Dashboard launcher and open in the full-screen HTML viewer, so the uploaded page and its scripts are rendered as HTML instead of being routed as a User Module dashboard. User Module creation remains separate.</li><li>Revision: 2026-12-22 · Repositioned the User Module power (on/off) switch onto the O letter of the MY POT logo. It remains User-Module-only and returns to the parent Main Dashboard when tapped. Revision: 2026-12-22 · Replaced the text SWITCH button with a compact power (on/off) icon placed beside the MY POT logo in each User Module Dashboard. Tapping it returns to the parent Main Dashboard; it is not shown on the Main Dashboard.</li><li>Revision: 2026-12-22 · Permanently removed INSIDE MODULE / CONTENT PASSWORD from the Settings UI in Main Dashboard and User Module Dashboards. Section, Module and UI password settings remain unchanged.</li><li>Revision: 2026-12-22 · Refreshed Section Add Content icons: distinct PHOTO, VIDEO, MUSIC, DOCUMENT, PDF and OTHERS symbols with matching labels. OTHERS opens the general file picker for other supported formats.</li><li>Revision: 2026-12-22 · Fixed Main Settings UI appearance persistence: the selected Settings-page PHOTO/THEME is reapplied whenever the Settings panel changes from closed to open, after its open handler finishes. The restore is scoped to the Settings panel only and does not change the Dashboard background or Settings Login overlay. Settings Login PHOTO/THEME persistence remains separate.</li><li>Revision: 2026-12-22 · The + icon beside each Section name now opens the same ADD CONTENT TO SECTION popup used by the large empty-section + icon, with that Section preselected; all six content types (Photo, Video, Music, Document, PDF and Others) use the same picker and direct-to-section save flow.</li><li>Revision: 2026-12-21 · Removed ADD CONTENT (OPTIONAL) from the Settings-adjacent Create Module dialog. The large + icon inside the active Section now opens the Add Content picker and stores selected files directly in that Section; module creation remains separate.</li><li>Revision: 2026-12-21 · Scope correction: USER MODULE × [NAME] appears only inside nested User Module Dashboards. The Main Dashboard eyebrow is restored to PERSONAL OPERATIVE TRACKER; its original MY POT branding remains unchanged.</li><li>Revision: 2026-12-21 · Removed the duplicate User Module name line. The single purple heading now reads USER MODULE × [NAME], with the Main Dashboard MY POT logo retained below.</li><li>Revision: 2026-12-21 · User Module header branding updated: the single purple header heading now reads USER MODULE × [NAME] using the current module name; the duplicate silver name line is removed, and the large wordmark area retains the Main Dashboard MY POT logo asset and sizing.</li><li>Revision: 2026-12-21 · Fixed SETTING LOGIN APPEARANCE remaining hidden while Settings Authentication was active. Both Main Dashboard and User Module Dashboards now force the option visible from the canonical active authentication state; disabling authentication hides it.</li><li>Revision: 2026-12-21 · Visibility rule added for SETTING LOGIN APPEARANCE: the option appears only when Settings Authentication is active (Settings Password Lock enabled with a configured password). It stays hidden when authentication is disabled or no password is configured, in Main Dashboard and independent User Module Dashboards.</li><li>Revision: 2026-12-21 · Removed the floating X button from User Module Dashboards. A single Android/system Back gesture now closes the active User Module Dashboard and returns to its parent Dashboard; nested User Modules return to their immediate parent.</li><li>Revision: 2026-12-21 · Fixed Settings panel clipping after closing and reopening. Settings accordion cards now retain their natural height, and the Settings panel is the single vertical scroll area on both Main Dashboard and independent User Module Dashboards.</li><li>Revision: 2026-12-21 · Changed the top User Module Dashboard header title from PERSONAL OPERATIVE TRACKER to USER MODULE DASHBOARD. Other header elements and their positions are unchanged.</li><li>User Module dynamic wordmark: renaming a User Module from the Main Dashboard now updates the displayed name while retaining the same metallic-silver italic wordmark treatment and blue swoosh. The branding is no longer hard-coded to the name Dipika; all User Module names use the same styling. Main Dashboard header geometry and controls remain unchanged.</li><li>User Module wordmark refinement: the supplied custom metallic-silver Dipika wordmark artwork with the blue swoosh is now used in place of the MY POT logo for the Dipika User Module, with the original header placement preserved. Other renamed User Module names continue to use the responsive text-based metallic wordmark fallback.</li><li>Revision: 2026-12-21 · Made the User Module logo replacement name-dynamic so external renames change only the text, not its styling.</li><li>Dipika User Module wordmark asset: added a metallic silver italic custom wordmark with a blue swoosh in place of the MY POT logo when the nested User Module name is Dipika; other User Module names retain the responsive text fallback. The rest of the Main Dashboard header remains unchanged.</li><li>User Module wordmark styling refinement: replaced the fallback Georgia text treatment with a high-contrast italic serif stack, metallic gradient and blue swoosh to more closely match the original MY POT logo while preserving the Main Dashboard header layout and controls.</li><li>Credit Tracker Inbuilt Module HTML replacement: the shared Player/Viewer bridge is now inserted before the final document closing body tag, so embedded HTML strings containing their own body tags do not split or expose JavaScript code on screen.</li><li>Inbuilt Module replacement cards now use the same large media-preview card layout and responsive card height as Main Content. Photo and video replacements display a full-card thumbnail; other formats display a large type icon. The original Inbuilt Module position and open action are preserved.</li><li>Every replaced Inbuilt Module now exposes Restore Original (↶). It deletes only that module’s replacement override and reloads the bundled original Inbuilt Module, restoring its original card and behavior without deleting other module data.</li><li>Restore Original now uses a dedicated standalone confirmation popup matching the Replace Module popup, with separate Cancel and Restore actions; it does not use the shared confirmation handler.</li><li>Dashboard Module Action Icons can now be reordered by holding any visible action icon for 0.5 seconds and dragging it onto another action icon. The two icons swap positions; the selected icon takes the target position and the target icon moves to the selected icon's former position. The new arrangement is saved on this device and reapplied to Dashboard module and section-content tiles.</li><li>Restore icon is now always visible for every Inbuilt Module. When tapped, it checks whether a replacement override exists: if available, the original-module confirmation popup opens; if unavailable, it displays “Restore उपलब्ध नाही.”</li><li>Dashboard Action Icon order is now shared globally: one saved drag-and-swap arrangement is applied consistently to all Module cards and Content cards, including when the swap is performed between different cards. The shared arrangement is saved on this device and reused for newly rendered cards.</li><li>Restore Original icon is positioned immediately beside the Edit/Rename icon with the same spacing, while preserving its existing popup and restore action.</li><li>Newly added User HTML Modules also show the Restore icon in the same action position. Since they do not have an Inbuilt Module original backup, tapping Restore displays “Restore उपलब्ध नाही.”</li><li>Content cards inside an opened Inside Module (Photo, Video, Music, Document and other formats) also show the Restore icon in the + action menu. Since these inner content items do not currently have a Restore backup workflow, tapping Restore displays “Restore उपलब्ध नाही.”</li><li>Revision: 2026-12-21 · Added Restore to content cards inside opened Inside Modules; Restore reports unavailable when no restore backup exists. Retained the globally shared saved action-icon order and Restore visibility across Inbuilt, User HTML Module and Section content cards.</li><li>Visibility fix: Restore is explicitly forced visible in the opened User/Inside Module content action menu, alongside Edit, Replace and the other content tools; tapping it reports “Restore उपलब्ध नाही.” when no restore backup exists.</li><li>User Module Dashboard Builder: opening a User Module now launches a complete independent POT 7 Dashboard copy. Each User Dashboard has its own namespaced localStorage and IndexedDB data, so its Modules, Sections, Content, settings and saved icon arrangement are independent from the Main Dashboard and from other User Dashboards. User Dashboards can open further User Modules as nested independent dashboards.</li><li>Revision: 2026-12-21 · Added independent full POT 7 Dashboard instances for User Modules with isolated local and IndexedDB storage.</li><li>User Module parity update: User Modules now use the same Replace format detection as Inbuilt Modules. HTML opens in the Module screen; photo, video, music and other supported files open through the shared POT 7 viewer/player. Replacement keeps the User Module card position and updates its saved file type, MIME type and content. The first replacement stores an original backup; Restore returns to that backup, or reports “Restore उपलब्ध नाही.” when no backup exists.</li><li>User Dashboard header cleanup: inside every independent User Module Dashboard, the MY POT logo, PERSONAL OPERATIVE TRACKER title, live time/date and Cloud Sync icon are hidden. Search, Add Module, Settings and the outer close control remain available; the Main Dashboard header is unchanged.</li>
 <li>User Dashboard header layout correction: preserve the Main Dashboard header layout exactly; show only the active User Module name as a non-layout overlay beneath the header, without shifting or resizing the MY POT logo, subtitle, live time/date, Cloud Sync, Search, Add Module, Settings or close controls.</li><li>Revision: 2026-12-21 · Preserve all original header elements inside User Module Dashboards and show the User Module name beneath the logo/date.</li><li>User Module identity label: each independent User Module Dashboard displays its own name beneath the unchanged Main Dashboard header layout; all original header elements remain in their original positions.</li><li>Revision: 2026-12-21 · Display the active User Module name in its independent Dashboard header.</li><li>Revision: 2026-12-21 · Unified User Module and Main/Inbuilt Module replacement support for HTML, photo, video, music and other supported file formats.</li><li>User Module header branding: inside a User Module Dashboard, the Main Dashboard header layout and all controls remain unchanged; only the MY POT logo artwork is replaced in-place with the User Module name, using a matching large silver italic display style. The separate name label below the clock is removed.</li><li>Revision: 2026-12-21 · Replaced the MY POT logo in-place with the User Module name while preserving the complete Main Dashboard header layout.</li></ul><p>Generated from the current POT 7 interface on ${safe(stamp)}.</p><script>window.onload=()=>setTimeout(()=>window.print(),350)<\/script></body></html>`;
  };
 
@@ -12663,107 +12764,79 @@ function potJSONBackupClose(){const m=document.getElementById('potJSONBackupModa
 .pot7-asset-card.pot7-asset-tools-open .pot7-asset-tool.pot7-asset-restore{display:grid!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;position:absolute!important;top:7px!important;right:116px!important;left:auto!important;z-index:45!important;width:25px!important;height:25px!important;min-width:25px!important;min-height:25px!important;background:linear-gradient(145deg,#247052,#174b3b)!important;border:1px solid #a8e3c5!important;border-radius:50%!important;color:#fff!important;font-size:17px!important;line-height:1!important;place-items:center!important;}
 .pot7-asset-card .pot7-asset-tool.pot7-asset-restore{box-sizing:border-box!important;}
 </style>
-<script id="pot7-dashboard-action-icon-position-swap-v3">
+<style id="pot7-icon-swap-android-touch-v7">
+.grid > .tile.pot-module-tools-open .module-actions-plus,
+.grid > .tile.pot-module-tools-open .module-icon-option,
+.grid > .tile.pot-module-tools-open .module-rename-option,
+.grid > .tile.pot-module-tools-open .module-update-option,
+.grid > .tile.pot-module-tools-open .builtin-restore-option,
+.grid > .tile.pot-module-tools-open .builtin-delete-option,
+.grid > .tile.pot-module-tools-open .user-module-delete-option,
+.grid > .tile.pot-module-tools-open .module-photo-option,
+.grid > .tile.pot-module-tools-open .module-lock-option,
+.grid > .tile.pot-module-tools-open .module-download-option,
+.grid > .tile.pot-module-tools-open .module-move-option,
+.grid > .tile.pot-actions-visible .module-actions-plus,
+.grid > .tile.pot-actions-visible .module-icon-option,
+.grid > .tile.pot-actions-visible .module-rename-option,
+.grid > .tile.pot-actions-visible .module-update-option,
+.grid > .tile.pot-actions-visible .builtin-restore-option,
+.grid > .tile.pot-actions-visible .builtin-delete-option,
+.grid > .tile.pot-actions-visible .user-module-delete-option,
+.grid > .tile.pot-actions-visible .module-photo-option,
+.grid > .tile.pot-actions-visible .module-lock-option,
+.grid > .tile.pot-actions-visible .module-download-option,
+.grid > .tile.pot-actions-visible .module-move-option,
+.grid > .tile.pot-section-data-tile .module-actions-plus,
+.grid > .tile.pot-section-data-tile .module-icon-option,
+.grid > .tile.pot-section-data-tile .module-rename-option,
+.grid > .tile.pot-section-data-tile .module-update-option,
+.grid > .tile.pot-section-data-tile .builtin-restore-option,
+.grid > .tile.pot-section-data-tile .builtin-delete-option,
+.grid > .tile.pot-section-data-tile .user-module-delete-option,
+.grid > .tile.pot-section-data-tile .module-photo-option,
+.grid > .tile.pot-section-data-tile .module-lock-option,
+.grid > .tile.pot-section-data-tile .module-download-option,
+.grid > .tile.pot-section-data-tile .module-move-option {
+ touch-action:none!important;
+ -webkit-user-select:none!important;user-select:none!important;
+ -webkit-touch-callout:none!important;
+}
+.pot7-icon-swap-dragging{z-index:2147483000!important;filter:brightness(1.2)!important;opacity:.96!important;}
+.pot7-icon-swap-target{outline:2px solid #8bdcff!important;outline-offset:3px!important;filter:brightness(1.3)!important;}
+</style>
+<script id="pot7-dashboard-action-icon-position-swap-v9">
 (function(){
  'use strict';
- if(window.__pot7DashboardIconSwapV3)return;
- window.__pot7DashboardIconSwapV3=true;
- // One shared position map is intentionally used by every Dashboard Module and Content card.
- const STORE='POT7_DASHBOARD_ACTION_ICON_POSITIONS_V1';
- const SELECTOR='.grid > .tile .module-update-option,.grid > .tile .builtin-restore-option,.grid > .tile .builtin-delete-option,.grid > .tile .user-module-delete-option,.grid > .tile .module-rename-option,.grid > .tile .module-photo-option,.grid > .tile .module-photo-clear,.grid > .tile .module-lock-option,.grid > .tile .module-download-option,.grid > .tile .module-move-option,.grid > .tile .module-icon-option,.grid > .tile .module-actions-plus';
- let positions={};try{positions=JSON.parse(localStorage.getItem(STORE)||'{}')||{};}catch(_){}
- const key=el=>[...el.classList].find(c=>/^(module-update-option|builtin-restore-option|builtin-delete-option|user-module-delete-option|module-rename-option|module-photo-option|module-photo-clear|module-lock-option|module-download-option|module-move-option|module-icon-option|module-actions-plus)$/.test(c))||'';
- const tile=el=>el&&el.closest?el.closest('.grid > .tile:not(.add)'):null;
- const snap=el=>{const c=getComputedStyle(el);return {top:c.top,right:c.right,bottom:c.bottom,left:c.left};};
- const apply=(el,p)=>{if(!p)return;for(const k of ['top','right','bottom','left'])el.style.setProperty(k,p[k]||'auto','important');};
- const applyAll=root=>(root||document).querySelectorAll?.(SELECTOR).forEach(el=>{const k=key(el);if(positions[k])apply(el,positions[k]);});
- const save=()=>{try{localStorage.setItem(STORE,JSON.stringify(positions));}catch(e){console.warn('POT 7 icon order save failed',e);}};
- const swap=(a,b)=>{
-  const ka=key(a),kb=key(b);if(!ka||!kb||ka===kb)return false;
-  const pa=positions[ka]||snap(a),pb=positions[kb]||snap(b);
-  positions[ka]=pb;positions[kb]=pa;save();applyAll(document);return true;
- };
- let drag=null,timer=null;
- const removeDragStyle=()=>{
-  if(!drag)return;
-  drag.el.classList.remove('pot7-icon-swap-dragging');
-  drag.el.style.removeProperty('translate');
-  drag.el.style.removeProperty('pointer-events');
-  if(drag.target)drag.target.classList.remove('pot7-icon-swap-target');
- };
- const clear=()=>{if(timer)clearTimeout(timer);timer=null;removeDragStyle();drag=null;};
- const findTarget=(x,y)=>{
-  if(!drag)return null;
-  // Ignore the lifted icon while hit-testing so the icon underneath the finger is found.
-  drag.el.style.setProperty('pointer-events','none','important');
-  let found=null;
-  const stack=document.elementsFromPoint?document.elementsFromPoint(x,y):[document.elementFromPoint(x,y)];
-  for(const node of stack){
-   if(!(node instanceof Element))continue;
-   const candidate=node.closest(SELECTOR);
-   if(candidate&&candidate!==drag.el){found=candidate;break;}
-  }
-  drag.el.style.removeProperty('pointer-events');
-  return found;
- };
- window.addEventListener('pointerdown',e=>{
-  if(e.button!==undefined&&e.button!==0)return;
-  const el=e.target instanceof Element?e.target.closest(SELECTOR):null;
-  const t=tile(el);
-  if(!el||!t||!t.classList.contains('pot-module-tools-open'))return;
-  clear();
-  drag={el,tile:t,id:e.pointerId,startX:e.clientX,startY:e.clientY,x:e.clientX,y:e.clientY,held:false,target:null,oldTranslate:el.style.translate||''};
-  // Prevent the existing dashboard gesture handlers from turning this hold into a click.
-  e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
-  timer=setTimeout(()=>{
-   if(!drag)return;
-   drag.held=true;
-   drag.el.classList.add('pot7-icon-swap-dragging');
-   if(navigator.vibrate)try{navigator.vibrate(30);}catch(_){}
-  },500);
- },{capture:true,passive:false});
- window.addEventListener('pointermove',e=>{
-  if(!drag||e.pointerId!==drag.id)return;
-  drag.x=e.clientX;drag.y=e.clientY;
-  if(!drag.held)return;
-  e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
-  const dx=e.clientX-drag.startX,dy=e.clientY-drag.startY;
-  drag.el.style.setProperty('translate',dx+'px '+dy+'px','important');
-  const next=findTarget(e.clientX,e.clientY);
-  if(drag.target&&drag.target!==next)drag.target.classList.remove('pot7-icon-swap-target');
-  drag.target=next;
-  if(next)next.classList.add('pot7-icon-swap-target');
- },{capture:true,passive:false});
- const finish=e=>{
-  if(!drag||e.pointerId!==drag.id)return;
-  const wasHeld=drag.held,from=drag.el,to=drag.target;
-  if(timer)clearTimeout(timer);timer=null;
-  e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
-  if(wasHeld){
-   if(to&&to!==from){
-    removeDragStyle();
-    swap(from,to);
-    if(navigator.vibrate)try{navigator.vibrate([20,35,20]);}catch(_){}
-   }
-  }else{
-   // Under 500ms, retain the original icon tap behaviour.
-   clear();
-   from.click();
-   return;
-  }
-  clear();
- };
- window.addEventListener('pointerup',finish,{capture:true,passive:false});
- window.addEventListener('pointercancel',e=>{if(drag&&e.pointerId===drag.id)clear();},{capture:true});
- applyAll(document);
- const mo=new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{
-  if(n.nodeType===1){if(n.matches?.(SELECTOR)){const k=key(n);if(positions[k])apply(n,positions[k]);}applyAll(n);}
- })));
- if(document.documentElement)mo.observe(document.documentElement,{childList:true,subtree:true});
- window.potResetDashboardActionIconPositions=()=>{
-  positions={};try{localStorage.removeItem(STORE);}catch(_){}
-  document.querySelectorAll(SELECTOR).forEach(el=>['top','right','bottom','left'].forEach(k=>el.style.removeProperty(k)));
- };
+ if(window.__pot7DashboardIconSwapV9)return;
+ window.__pot7DashboardIconSwapV9=true;
+ // One shared icon-slot layout for every Module and Content card.
+ const STORE='POT7_DASHBOARD_ICON_SLOTS_GLOBAL_V5';
+ const SELECTOR=['.module-icon-option','.module-rename-option','.module-update-option','.builtin-restore-option','.builtin-delete-option','.user-module-delete-option','.module-photo-option','.module-photo-clear','.module-lock-option','.module-download-option','.module-move-option'].join(',');
+ const CARD_SELECTOR='.grid > .tile:not(.add)';
+ const CLASS_RE=/^(module-icon-option|module-rename-option|module-update-option|builtin-restore-option|builtin-delete-option|user-module-delete-option|module-photo-option|module-photo-clear|module-lock-option|module-download-option|module-move-option)$/;
+ let saved={};try{saved=JSON.parse(localStorage.getItem(STORE)||'{}')||{};}catch(_){}
+ const cardOf=el=>el&&el.closest?el.closest(CARD_SELECTOR):null;
+ const classOf=el=>[...el.classList].find(c=>CLASS_RE.test(c))||'';
+ const key=el=>classOf(el);
+ const rect=el=>{const c=cardOf(el);if(!c)return null;const a=el.getBoundingClientRect(),b=c.getBoundingClientRect();return{x:Math.round(a.left-b.left),y:Math.round(a.top-b.top),w:Math.round(a.width),h:Math.round(a.height)};};
+ const apply=(el,p)=>{if(!p)return;el.style.setProperty('position','absolute','important');el.style.setProperty('top',p.y+'px','important');el.style.setProperty('left',p.x+'px','important');el.style.setProperty('right','auto','important');el.style.setProperty('bottom','auto','important');if(p.w)el.style.setProperty('width',p.w+'px','important');if(p.h)el.style.setProperty('height',p.h+'px','important');};
+ const applyCard=c=>{if(c)c.querySelectorAll(SELECTOR).forEach(el=>{const p=saved[key(el)];if(p)apply(el,p);});};
+ const applyAll=()=>document.querySelectorAll(CARD_SELECTOR).forEach(applyCard);
+ const persist=()=>{try{localStorage.setItem(STORE,JSON.stringify(saved));}catch(err){console.warn('POT7 icon swap save failed',err);}};
+ const swap=(a,b)=>{const ca=cardOf(a),cb=cardOf(b);if(!ca||!cb||a===b)return false;const ka=key(a),kb=key(b);if(!ka||!kb||ka===kb)return false;const pa=saved[ka]||rect(a),pb=saved[kb]||rect(b);if(!pa||!pb)return false;saved[ka]=pb;saved[kb]=pa;persist();applyAll();return true;};
+ const isOpen=c=>!!c&&(c.classList.contains('pot-module-tools-open')||c.classList.contains('pot7-asset-tools-open'));
+ let drag=null,timer=null,armedCard=null;
+ const setArmed=c=>{if(armedCard&&armedCard!==c)armedCard.classList.remove('pot7-icon-swap-mode');armedCard=c||null;if(armedCard)armedCard.classList.add('pot7-icon-swap-mode');};
+ const cleanup=()=>{if(timer)clearTimeout(timer);timer=null;if(drag){drag.el.classList.remove('pot7-icon-swap-dragging');drag.el.style.removeProperty('translate');drag.el.style.removeProperty('pointer-events');if(drag.target)drag.target.classList.remove('pot7-icon-swap-target');try{if(drag.el.hasPointerCapture?.(drag.pointerId))drag.el.releasePointerCapture(drag.pointerId);}catch(_){}}drag=null;};
+ const targetAt=(x,y)=>{if(!drag)return null;const visible=el=>{if(!el||el===drag.el)return false;const cs=getComputedStyle(el),r=el.getBoundingClientRect();return cs.display!=='none'&&cs.visibility!=='hidden'&&Number(cs.opacity||1)>.05&&r.width>3&&r.height>3;};drag.el.style.setProperty('pointer-events','none','important');const stack=document.elementsFromPoint?document.elementsFromPoint(x,y):[document.elementFromPoint(x,y)];let found=null;for(const node of stack){if(!(node instanceof Element))continue;const candidate=node.closest(SELECTOR);if(visible(candidate)){found=candidate;break;}}drag.el.style.removeProperty('pointer-events');if(found)return found;let best=null,score=Infinity;document.querySelectorAll(SELECTOR).forEach(candidate=>{if(!visible(candidate))return;const r=candidate.getBoundingClientRect(),dx=Math.max(r.left-x,0,x-r.right),dy=Math.max(r.top-y,0,y-r.bottom),outside=Math.hypot(dx,dy);if(outside>26)return;const s=outside*100+Math.hypot((r.left+r.right)/2-x,(r.top+r.bottom)/2-y);if(s<score){score=s;best=candidate;}});return best;};
+ window.addEventListener('pointerdown',e=>{if(e.button!==undefined&&e.button!==0)return;const el=e.target instanceof Element?e.target.closest(SELECTOR):null,c=cardOf(el);if(!el||!c||!isOpen(c))return;if(armedCard&&!isOpen(armedCard))setArmed(null);const alreadyArmed=armedCard===c;if(armedCard&&armedCard!==c)setArmed(null);cleanup();drag={el,card:c,pointerId:e.pointerId,startX:e.clientX,startY:e.clientY,held:alreadyArmed,target:null};e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();try{el.setPointerCapture(e.pointerId);}catch(_){}if(alreadyArmed){el.classList.add('pot7-icon-swap-dragging');return;}timer=setTimeout(()=>{if(!drag)return;drag.held=true;el.classList.add('pot7-icon-swap-dragging');setArmed(c);if(navigator.vibrate)try{navigator.vibrate(35);}catch(_){}},500);},{capture:true,passive:false});
+ window.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.pointerId||!drag.held)return;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();drag.el.style.setProperty('translate',(e.clientX-drag.startX)+'px '+(e.clientY-drag.startY)+'px','important');const next=targetAt(e.clientX,e.clientY);if(drag.target&&drag.target!==next)drag.target.classList.remove('pot7-icon-swap-target');drag.target=next;if(next)next.classList.add('pot7-icon-swap-target');},{capture:true,passive:false});
+ const finish=e=>{if(!drag||e.pointerId!==drag.pointerId)return;const held=drag.held,from=drag.el,to=drag.target,card=drag.card;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();cleanup();if(held){setArmed(card);if(to&&to!==from){swap(from,to);if(navigator.vibrate)try{navigator.vibrate([20,35,20]);}catch(_){}}}else{try{from.click();}catch(_){}}};
+ window.addEventListener('pointerup',finish,{capture:true,passive:false});window.addEventListener('pointercancel',e=>{if(drag&&e.pointerId===drag.pointerId){const c=drag.card,wasHeld=drag.held;cleanup();if(wasHeld)setArmed(c);}},{capture:true});
+ const panelObserver=new MutationObserver(()=>{if(armedCard&&!isOpen(armedCard))setArmed(null);});if(document.documentElement)panelObserver.observe(document.documentElement,{attributes:true,subtree:true,attributeFilter:['class']});
+ applyAll();const mo=new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===1){if(n.matches?.(CARD_SELECTOR))applyCard(n);n.querySelectorAll?.(CARD_SELECTOR).forEach(applyCard);}})));if(document.documentElement)mo.observe(document.documentElement,{childList:true,subtree:true});
+ window.potResetDashboardActionIconPositions=()=>{saved={};setArmed(null);try{localStorage.removeItem(STORE);localStorage.removeItem('POT7_DASHBOARD_ICON_SLOTS_V4');localStorage.removeItem('POT7_DASHBOARD_ICON_SLOTS_V3');localStorage.removeItem('POT7_DASHBOARD_ACTION_ICON_POSITIONS_V1');localStorage.removeItem('POT7_DASHBOARD_ACTION_ICON_POSITIONS_V2');}catch(_){}document.querySelectorAll(SELECTOR).forEach(el=>['top','left','right','bottom','width','height'].forEach(k=>el.style.removeProperty(k)));};
 })();
 </script>
 
@@ -13050,3 +13123,150 @@ function potJSONBackupClose(){const m=document.getElementById('potJSONBackupModa
  opacity:1!important;visibility:visible!important;pointer-events:auto!important;
 }
 </style>
+
+<style id="pot7-restore-original-inverted-l-action-layout">
+/* Restore the original inverted-L action layout on every module card.
+   Top row: Sparkle / Edit / Restore / Replace / +.
+   Right column below +: Delete / Photo / Lock / Download. */
+.grid > .tile:not(.add){position:relative!important;}
+.grid > .tile:not(.add) > .module-rename-option,
+.grid > .tile:not(.add) > .builtin-restore-option,
+.grid > .tile:not(.add) > .module-update-option,
+.grid > .tile:not(.add) > .module-actions-plus,
+.grid > .tile:not(.add) > .module-icon-option,
+.grid > .tile:not(.add) > .builtin-delete-option,
+.grid > .tile:not(.add) > .user-module-delete-option,
+.grid > .tile:not(.add) > .module-photo-option,
+.grid > .tile:not(.add) > .module-photo-clear,
+.grid > .tile:not(.add) > .module-lock-option,
+.grid > .tile:not(.add) > .module-download-option{
+ position:absolute!important; width:25px!important;height:25px!important;
+ min-width:25px!important;min-height:25px!important;
+ max-width:25px!important;max-height:25px!important;
+ box-sizing:border-box!important;margin:0!important;
+ transform:none!important;z-index:120!important;
+}
+.grid > .tile:not(.add) > .module-icon-option{top:8px!important;right:152px!important;left:auto!important;bottom:auto!important;}
+.grid > .tile:not(.add) > .module-rename-option{top:8px!important;right:116px!important;left:auto!important;bottom:auto!important;}
+.grid > .tile:not(.add) > .builtin-restore-option{top:8px!important;right:80px!important;left:auto!important;bottom:auto!important;}
+.grid > .tile:not(.add) > .module-update-option{top:8px!important;right:44px!important;left:auto!important;bottom:auto!important;}
+.grid > .tile:not(.add) > .module-actions-plus{top:8px!important;right:8px!important;left:auto!important;bottom:auto!important;}
+.grid > .tile:not(.add) > .builtin-delete-option,
+.grid > .tile:not(.add) > .user-module-delete-option{top:44px!important;right:8px!important;left:auto!important;bottom:auto!important;}
+.grid > .tile:not(.add) > .module-photo-option{top:80px!important;right:8px!important;left:auto!important;bottom:auto!important;}
+.grid > .tile:not(.add) > .module-photo-clear{top:80px!important;right:44px!important;left:auto!important;bottom:auto!important;}
+.grid > .tile:not(.add) > .module-lock-option{top:116px!important;right:8px!important;left:auto!important;bottom:auto!important;}
+.grid > .tile:not(.add) > .module-download-option{top:152px!important;right:8px!important;left:auto!important;bottom:auto!important;}
+</style>
+
+
+<style id="pot7-module-card-copy-content-card-icon-layout-v1">
+/* Match module-card controls to the proven content-card layout:
+   Restore / Edit / Replace / Toggle across the top;
+   Delete / Photo / Lock / Download down the right;
+   Sparkle stays at the lower-right corner. */
+.grid > .tile:not(.add):not(.pot-section-data-tile) {
+  position:relative!important;
+  overflow:visible!important;
+}
+.grid > .tile:not(.add):not(.pot-section-data-tile) > .builtin-restore-option,
+.grid > .tile:not(.add):not(.pot-section-data-tile) > .module-rename-option,
+.grid > .tile:not(.add):not(.pot-section-data-tile) > .module-update-option,
+.grid > .tile:not(.add):not(.pot-section-data-tile) > .module-actions-plus,
+.grid > .tile:not(.add):not(.pot-section-data-tile) > .builtin-delete-option,
+.grid > .tile:not(.add):not(.pot-section-data-tile) > .user-module-delete-option,
+.grid > .tile:not(.add):not(.pot-section-data-tile) > .module-photo-option,
+.grid > .tile:not(.add):not(.pot-section-data-tile) > .module-lock-option,
+.grid > .tile:not(.add):not(.pot-section-data-tile) > .module-download-option,
+.grid > .tile:not(.add):not(.pot-section-data-tile) > .module-icon-option {
+  position:absolute!important;
+  width:25px!important;height:25px!important;
+  min-width:25px!important;min-height:25px!important;
+  max-width:25px!important;max-height:25px!important;
+  box-sizing:border-box!important;
+  margin:0!important;transform:none!important;
+  left:auto!important;bottom:auto!important;
+  z-index:120!important;
+}
+/* Top row: Restore, Edit, Replace, Toggle. */
+.grid > .tile:not(.add):not(.pot-section-data-tile) > .builtin-restore-option {top:8px!important;right:116px!important;}
+.grid > .tile:not(.add):not(.pot-section-data-tile) > .module-rename-option {top:8px!important;right:80px!important;}
+.grid > .tile:not(.add):not(.pot-section-data-tile) > .module-update-option {top:8px!important;right:44px!important;}
+.grid > .tile:not(.add):not(.pot-section-data-tile) > .module-actions-plus {top:8px!important;right:8px!important;}
+/* Right-side vertical stack. */
+.grid > .tile:not(.add):not(.pot-section-data-tile) > .builtin-delete-option,
+.grid > .tile:not(.add):not(.pot-section-data-tile) > .user-module-delete-option {top:44px!important;right:8px!important;}
+.grid > .tile:not(.add):not(.pot-section-data-tile) > .module-photo-option {top:80px!important;right:8px!important;}
+.grid > .tile:not(.add):not(.pot-section-data-tile) > .module-lock-option {top:116px!important;right:8px!important;}
+.grid > .tile:not(.add):not(.pot-section-data-tile) > .module-download-option {top:152px!important;right:8px!important;}
+/* Sparkle/icon picker sits at the lower-right, like the content card. */
+.grid > .tile:not(.add):not(.pot-section-data-tile) > .module-icon-option {
+  top:auto!important;right:8px!important;bottom:8px!important;left:auto!important;
+}
+/* Keep the same toggle visibility behaviour as content cards. */
+.grid > .tile:not(.add):not(.pot-section-data-tile):not(.pot-module-tools-open) > .builtin-restore-option,
+.grid > .tile:not(.add):not(.pot-section-data-tile):not(.pot-module-tools-open) > .module-rename-option,
+.grid > .tile:not(.add):not(.pot-section-data-tile):not(.pot-module-tools-open) > .module-update-option,
+.grid > .tile:not(.add):not(.pot-section-data-tile):not(.pot-module-tools-open) > .builtin-delete-option,
+.grid > .tile:not(.add):not(.pot-section-data-tile):not(.pot-module-tools-open) > .user-module-delete-option,
+.grid > .tile:not(.add):not(.pot-section-data-tile):not(.pot-module-tools-open) > .module-photo-option,
+.grid > .tile:not(.add):not(.pot-section-data-tile):not(.pot-module-tools-open) > .module-lock-option,
+.grid > .tile:not(.add):not(.pot-section-data-tile):not(.pot-module-tools-open) > .module-download-option,
+.grid > .tile:not(.add):not(.pot-section-data-tile):not(.pot-module-tools-open) > .module-icon-option {
+  opacity:0!important;visibility:hidden!important;pointer-events:none!important;
+}
+.grid > .tile:not(.add):not(.pot-section-data-tile).pot-module-tools-open > .builtin-restore-option,
+.grid > .tile:not(.add):not(.pot-section-data-tile).pot-module-tools-open > .module-rename-option,
+.grid > .tile:not(.add):not(.pot-section-data-tile).pot-module-tools-open > .module-update-option,
+.grid > .tile:not(.add):not(.pot-section-data-tile).pot-module-tools-open > .builtin-delete-option,
+.grid > .tile:not(.add):not(.pot-section-data-tile).pot-module-tools-open > .user-module-delete-option,
+.grid > .tile:not(.add):not(.pot-section-data-tile).pot-module-tools-open > .module-photo-option,
+.grid > .tile:not(.add):not(.pot-section-data-tile).pot-module-tools-open > .module-lock-option,
+.grid > .tile:not(.add):not(.pot-section-data-tile).pot-module-tools-open > .module-download-option,
+.grid > .tile:not(.add):not(.pot-section-data-tile).pot-module-tools-open > .module-icon-option {
+  opacity:1!important;visibility:visible!important;pointer-events:auto!important;
+}
+.grid > .tile:not(.add):not(.pot-section-data-tile).pot-actions-visible > .module-actions-plus {
+  opacity:1!important;visibility:visible!important;pointer-events:auto!important;
+}
+</style>
+
+<style id="pot7-icon-swap-mode-indicator-v8">.grid > .tile.pot7-icon-swap-mode .pot7-icon-swap-dragging{filter:brightness(1.15)!important}.grid > .tile.pot7-icon-swap-mode .module-icon-option,.grid > .tile.pot7-icon-swap-mode .module-rename-option,.grid > .tile.pot7-icon-swap-mode .module-update-option,.grid > .tile.pot7-icon-swap-mode .builtin-restore-option,.grid > .tile.pot7-icon-swap-mode .builtin-delete-option,.grid > .tile.pot7-icon-swap-mode .user-module-delete-option,.grid > .tile.pot7-icon-swap-mode .module-photo-option,.grid > .tile.pot7-icon-swap-mode .module-lock-option,.grid > .tile.pot7-icon-swap-mode .module-download-option{touch-action:none!important}</style>
+
+
+<style id="pot7-plus-tap-collapse-all-icons-v1">
+/* Tapping the card's + launcher while its tools are open hides every action icon on that card. */
+.grid > .tile:not(.add):not(.pot-module-tools-open) > .module-rename-option,
+.grid > .tile:not(.add):not(.pot-module-tools-open) > .module-update-option,
+.grid > .tile:not(.add):not(.pot-module-tools-open) > .builtin-restore-option,
+.grid > .tile:not(.add):not(.pot-module-tools-open) > .builtin-delete-option,
+.grid > .tile:not(.add):not(.pot-module-tools-open) > .user-module-delete-option,
+.grid > .tile:not(.add):not(.pot-module-tools-open) > .module-photo-option,
+.grid > .tile:not(.add):not(.pot-module-tools-open) > .module-photo-clear,
+.grid > .tile:not(.add):not(.pot-module-tools-open) > .module-lock-option,
+.grid > .tile:not(.add):not(.pot-module-tools-open) > .module-download-option,
+.grid > .tile:not(.add):not(.pot-module-tools-open) > .module-move-option,
+.grid > .tile:not(.add):not(.pot-module-tools-open) > .module-icon-option {
+  opacity:0!important;visibility:hidden!important;pointer-events:none!important;
+}
+</style>
+<script id="pot7-plus-tap-collapse-all-icons-v1">
+(function(){
+ 'use strict';
+ if(window.__pot7PlusTapCollapseAllV1)return;
+ window.__pot7PlusTapCollapseAllV1=true;
+ document.addEventListener('click',function(ev){
+   const plus=ev.target&&ev.target.closest?ev.target.closest('.module-actions-plus'):null;
+   if(!plus)return;
+   const card=plus.closest('.grid > .tile:not(.add)');
+   if(!card)return;
+   // Let the existing launcher handler run first, then collapse the whole tray
+   // only when this tap was made on an already-open tray.
+   const wasOpen=card.classList.contains('pot-module-tools-open');
+   if(wasOpen) setTimeout(function(){
+     card.classList.remove('pot-module-tools-open','pot-actions-visible');
+     card.querySelectorAll('.module-actions-plus').forEach(function(el){el.setAttribute('aria-expanded','false');});
+   },0);
+ },true);
+})();
+</script>
