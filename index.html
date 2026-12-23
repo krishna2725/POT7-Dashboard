@@ -8214,12 +8214,15 @@ window.potSettingsAuthCreate=async()=>{
      apply();drawTabs();
     });
    }else if(pointerActive&&!longPressed&&!movedBeforeHold){
-    // Open the picker directly on the first completed tap. Do not depend on
-    // Android's synthesized click, which can be delayed or dropped in WebView.
+    // First tap only opens the Add Content popup. Defer opening until the
+    // pointer sequence has fully finished so Android/WebView cannot route the
+    // same physical tap into a control inside the newly displayed popup.
     tapHandledOnPointerUp=true;
     e.preventDefault();e.stopPropagation();
-    if(typeof window.openSectionContentPicker==='function')window.openSectionContentPicker();
-    else if(typeof openSectionContentPicker==='function')openSectionContentPicker();
+    setTimeout(()=>{
+     if(typeof window.openSectionContentPicker==='function')window.openSectionContentPicker();
+     else if(typeof openSectionContentPicker==='function')openSectionContentPicker();
+    },80);
    }
    finishHold();
   });
@@ -8228,7 +8231,7 @@ window.potSettingsAuthCreate=async()=>{
   });
   emptySectionPlusButton.addEventListener('pointerleave',()=>{if(pointerActive)finishHold();});
   emptySectionPlusButton.addEventListener('click',e=>{
-   e.preventDefault();e.stopPropagation();
+   e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
    if(tapHandledOnPointerUp){tapHandledOnPointerUp=false;return;}
    if(lockedPointerHandled){lockedPointerHandled=false;return;}
    if(longPressed||movedBeforeHold){longPressed=false;movedBeforeHold=false;return;}
