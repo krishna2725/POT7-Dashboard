@@ -579,7 +579,7 @@ class MainActivity : FragmentActivity() {
             }
 
             override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): android.webkit.WebResourceResponse? {
-                if (offlineMode && request != null) assetLoader.shouldInterceptRequest(request.url)?.let { return it }
+                if (request != null) assetLoader.shouldInterceptRequest(request.url)?.let { return it }
                 return super.shouldInterceptRequest(view, request)
             }
             override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: android.webkit.WebResourceError?) {
