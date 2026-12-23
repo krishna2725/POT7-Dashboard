@@ -63,6 +63,17 @@ class MainActivity : FragmentActivity() {
     private var pendingDownloadName: String = "POT7-Backup.json"
     private var pendingDownloadMime: String = "application/json"
 
+    // APK-wide native gesture state. Edge zones keep ordinary taps, scrolling and
+    // player controls usable while providing gestures on every POT 7 screen.
+    private var apkGestureDownX = 0f
+    private var apkGestureDownY = 0f
+    private var apkGestureMode: String? = null
+    private var apkGestureActive = false
+    private var apkGestureBase = 0
+    private var apkGestureLastValue = -1
+    private var apkGestureIndicator: TextView? = null
+    private var apkGestureIndicatorHide: Runnable? = null
+
     private val prefs by lazy { getSharedPreferences(PREFS, MODE_PRIVATE) }
     private val photoPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -102,6 +113,96 @@ class MainActivity : FragmentActivity() {
         })
         showGate(!prefs.contains(PIN_HASH))
     }
+
+    /**
+     * APK-wide native volume/brightness swipes. A gesture starts in the outer
+     * 22% edge strip, then must travel vertically before native handling begins.
+     * This avoids stealing normal taps and most in-page/player controls.
+     */
+    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
+        if (!unlocked || webView == null || isFinishing || isDestroyed) {
+            return super.dispatchTouchEvent(event)
+        }
+        val width = resources.displayMetrics.widthPixels.toFloat().coerceAtLeast(1f)
+        when (event.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> {
+                apkGestureDownX = event.x
+                apkGestureDownY = event.y
+                apkGestureActive = false
+                apkGestureLastValue = -1
+                apkGestureMode = when {
+                    event.x <= width * 0.22f -> "volume"
+                    event.x >= width * 0.78f -> "brightness"
+                    else -> null
+                }
+            }
+            android.view.MotionEvent.ACTION_MOVE -> {
+                val mode = apkGestureMode
+                if (mode != null) {
+                    val dx = event.x - apkGestureDownX
+                    val dy = event.y - apkGestureDownY
+                    if (!apkGestureActive && kotlin.math.abs(dy) >= dp(28) && kotlin.math.abs(dy) > kotlin.math.abs(dx) * 1.25f) {
+                        apkGestureActive = true
+                        apkGestureBase = if (mode == "volume") nativeGestureBridge.getVolumePercent()
+                            else nativeGestureBridge.getBrightnessPercent()
+                    }
+                    if (apkGestureActive) {
+                        val range = (resources.displayMetrics.heightPixels * 0.72f).coerceAtLeast(1f)
+                        val delta = ((apkGestureDownY - event.y) / range * 100f).toInt()
+                        val value = (apkGestureBase + delta).coerceIn(if (mode == "volume") 0 else 1, 100)
+                        if (value != apkGestureLastValue) {
+                            apkGestureLastValue = value
+                            if (mode == "volume") nativeGestureBridge.setVolumePercent(value)
+                            else nativeGestureBridge.setBrightnessPercent(value)
+                            showApkGestureIndicator(if (mode == "volume") "Volume" else "Brightness", value)
+                        }
+                        return true
+                    }
+                }
+            }
+            android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                val consumed = apkGestureActive
+                apkGestureMode = null
+                apkGestureActive = false
+                if (consumed) return true
+            }
+        }
+        return super.dispatchTouchEvent(event)
+    }
+
+    private fun showApkGestureIndicator(label: String, value: Int) {
+        val decor = window.decorView as? android.view.ViewGroup ?: return
+        var chip = apkGestureIndicator
+        if (chip == null) {
+            chip = TextView(this).apply {
+                setTextColor(android.graphics.Color.WHITE)
+                textSize = 15f
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                setPadding(dp(18), dp(12), dp(18), dp(12))
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = dp(18).toFloat()
+                    setColor(0xDD101820.toInt())
+                    setStroke(dp(1), 0x66FFFFFF)
+                }
+                elevation = dp(12).toFloat()
+                isClickable = false
+            }
+            apkGestureIndicator = chip
+            decor.addView(chip, android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+                topMargin = dp(72)
+            })
+        }
+        val target = chip ?: return
+        target.text = "$label  $value%"
+        target.visibility = View.VISIBLE
+        apkGestureIndicatorHide?.let { target.removeCallbacks(it) }
+        val hide = Runnable { target.visibility = View.GONE }
+        apkGestureIndicatorHide = hide
+        target.postDelayed(hide, 700)
+    }
+
+    private val nativeGestureBridge by lazy { Pot7NativeGestureBridge() }
 
     private fun derivePin(pin: CharArray, salt: ByteArray): ByteArray {
         val spec = PBEKeySpec(pin, salt, ITERATIONS, 256)
@@ -620,7 +721,7 @@ class MainActivity : FragmentActivity() {
         // The hosted dashboard and bundled offline dashboard both use this bridge for Blob downloads.
         wv.addJavascriptInterface(Pot7DownloadBridge(), "POT7NativeDownload")
         // Native controls are exposed only to the trusted POT 7 dashboard WebView.
-        wv.addJavascriptInterface(Pot7NativeGestureBridge(), "POT7NativeGesture")
+        wv.addJavascriptInterface(nativeGestureBridge, "POT7NativeGesture")
         wv.setDownloadListener(DownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
             try {
                 val uri = Uri.parse(url)
@@ -746,6 +847,11 @@ class MainActivity : FragmentActivity() {
         if (offlineMode) return
         offlineMode = true; webView?.stopLoading(); webView?.loadUrl(DASHBOARD_URL)
         Toast.makeText(this, "Offline mode: using the bundled POT 7 copy.", Toast.LENGTH_SHORT).show()
+    }
+
+    override fun onPause() {
+        nativeGestureBridge.restoreBrightness()
+        super.onPause()
     }
 
     override fun onStop() {

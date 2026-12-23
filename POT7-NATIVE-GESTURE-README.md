@@ -1,15 +1,16 @@
-# POT 7 Full Native Gesture Integration
+# POT 7 — APK-wide Native Volume & Brightness Gestures
 
-This source package retains the existing POT 7 dashboard and Android native features, and adds a persistent WebView integration injected after every page load.
+## Added in this build
+- Native Activity-level gesture handling runs across Dashboard, Settings, and all modules while POT 7 is unlocked.
+- Swipe vertically in the **left outer 22%** of the screen to adjust Android media volume.
+- Swipe vertically in the **right outer 22%** of the screen to adjust POT 7 window brightness.
+- A native on-screen value indicator appears during adjustment.
+- A gesture is recognized only after a vertical movement threshold; ordinary taps and most in-page controls remain available.
+- Brightness is scoped to the POT 7 Activity window and is restored when the Activity pauses/stops. It does not change the device's global brightness setting.
+- The existing Player JavaScript bridge remains installed and its player-specific gestures are retained.
 
-## Included
-- Native player volume and window-brightness swipe bridge integration (left half = volume, right half = brightness).
-- Compatibility styling for the dashboard's existing Module/Section hold-and-drag implementation (500 ms hold/blue ring/order logic remain owned by the dashboard HTML, avoiding a second conflicting reorder engine).
-- Existing native file picker and download bridge are preserved.
-- Current updated dashboard HTML is included at repository root and in Android offline assets.
+## Build
+Open `android-app` in Android Studio or use the repository's Gradle build workflow. The project requires Android SDK 35 and Java 17.
 
-## Future HTML updates
-Replace the repository-root `index.html` and commit it. The Android `MainActivity.kt` injection runs after every dashboard page load, so native player swipe integration and WebView compatibility styling are applied on each load. Module/Section drag behavior must remain present in the updated HTML; this Android patch does not recreate the dashboard's application-specific reorder/persistence logic.
-
-## Important
-Build with the repository's existing GitHub Actions workflow. This source was not compiled or device-tested in this environment.
+## Important validation note
+This source archive contains the native implementation, but it has not been built or tested on a physical Android device in this environment. Test the left/right edge swipes on the target phone and confirm player controls, scrolling, and touch targets remain usable before distributing the APK.
