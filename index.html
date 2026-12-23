@@ -10120,7 +10120,7 @@ main .grid > .tile.pot-section-data-tile > strong,
 #pot7ClockModal .pot7-clock-photo-manage svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #pot7ClockModal .pcard{position:relative}
 #pot7ClockModal .pcard.pot7-clock-has-bg{background-size:cover;background-position:center;background-repeat:no-repeat}
-#pot7ClockModal .pcard.pot7-clock-has-bg:before{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(155deg,rgba(20,15,34,.82),rgba(10,9,18,.88));pointer-events:none}
+#pot7ClockModal .pcard.pot7-clock-has-bg:before{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(155deg,rgba(20,15,34,.22),rgba(10,9,18,.28));pointer-events:none}
 #pot7ClockModal .pcard>*{position:relative;z-index:1}
 #pot7ClockModal .phead{display:flex;align-items:center;gap:10px;margin-bottom:12px}
 #pot7ClockModal .phead strong{font-size:16px;letter-spacing:.5px;flex:1}
@@ -10191,7 +10191,7 @@ main .grid > .tile.pot-section-data-tile > strong,
  window.pot7ClockBackgroundMenu=()=>{menu.style.display=menu.style.display==='block'?'none':'block';};
  window.pot7ClockChooseBackground=()=>{menu.style.display='none';input.click();};
  window.pot7ClockRemoveBackground=()=>{menu.style.display='none';try{localStorage.removeItem(key);}catch(e){}apply('');};
- input.addEventListener('change',()=>{const file=input.files&&input.files[0];if(!file)return;if(!file.type.startsWith('image/'))return;const reader=new FileReader();reader.onload=()=>{const data=String(reader.result||'');apply(data);try{localStorage.setItem(key,data);}catch(e){alert('Photo is too large to save. Please choose a smaller image.');}};reader.readAsDataURL(file);input.value='';});
+ input.addEventListener('change',async()=>{const file=input.files&&input.files[0];if(!file)return;try{if(!file.type.startsWith('image/'))throw new Error('Please choose an image file.');if(typeof potCompressThemeImage!=='function')throw new Error('Photo compression is unavailable.');const data=await potCompressThemeImage(file);localStorage.setItem(key,data);apply(data);}catch(e){console.error('Could not save Time & Date popup photo:',e);alert(e&&e.name==='QuotaExceededError'?'Device storage is full. Remove some stored data and try again.':'Could not save this photo. Please try another image.');}finally{input.value='';}});
  modal.addEventListener('click',e=>{if(menu.style.display==='block'&&!e.target.closest('#pot7ClockBackgroundMenu,.pot7-clock-photo-manage'))menu.style.display='none';});
 })();
 </script>
