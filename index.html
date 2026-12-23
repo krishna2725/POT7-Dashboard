@@ -7609,8 +7609,7 @@ window.potSettingsAuthCreate=async()=>{
      if(Math.hypot(e.clientX-startX,e.clientY-startY)>10){clearHold();suppressClick=true;}
      lastX=e.clientX;lastY=e.clientY;return;
     }
-    // Section-name hold is reserved for Rename; do not start a reorder drag from it.
-    e.preventDefault();return;
+    // After the 500ms hold, allow the existing drag-to-reorder behavior.
     if(!moving){moving=true;clearHold();const r=b.getBoundingClientRect();offsetX=startX-r.left;offsetY=startY-r.top;originalStyle=b.getAttribute('style')||'';
      placeholder=document.createElement('span');placeholder.className='pot-section-placeholder';placeholder.style.cssText=`display:inline-block;flex:0 0 ${r.width}px;width:${r.width}px;height:${r.height}px;border:2px dashed #72d9ff;border-radius:10px;background:transparent;box-sizing:border-box;vertical-align:middle`;
      bar.insertBefore(placeholder,b.nextSibling);b.classList.add('pot-section-dragging');b.style.position='fixed';b.style.left=r.left+'px';b.style.top=r.top+'px';b.style.width=r.width+'px';b.style.height=r.height+'px';b.style.zIndex='10070';b.style.pointerEvents='none';b.style.margin='0';b.style.boxSizing='border-box';if(navigator.vibrate)navigator.vibrate(35);
@@ -7620,7 +7619,7 @@ window.potSettingsAuthCreate=async()=>{
    };
    const onUp=e=>{if(e.pointerId===pointerId)finish();};const onCancel=e=>{if(e.pointerId===pointerId)finish();};
    b.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;clearHold();holdReady=false;moving=false;renameHoldTriggered=false;pointerId=e.pointerId;startX=lastX=e.clientX;startY=lastY=e.clientY;
-    holdTimer=setTimeout(()=>{holdTimer=null;holdReady=true;renameHoldTriggered=true;suppressClick=true;b.classList.add('pot-section-hold-ready');if(navigator.vibrate)navigator.vibrate(25);showRenameOptions();},500);
+    holdTimer=setTimeout(()=>{holdTimer=null;holdReady=true;suppressClick=true;b.classList.add('pot-section-hold-ready');if(navigator.vibrate)navigator.vibrate(25);},500);
     document.addEventListener('pointermove',onMove,{passive:false,capture:true});document.addEventListener('pointerup',onUp,true);document.addEventListener('pointercancel',onCancel,true);
    },{passive:true});
    b.addEventListener('contextmenu',e=>e.preventDefault());
@@ -7710,8 +7709,9 @@ window.potSettingsAuthCreate=async()=>{
      if(sectionNameTapTimer)clearTimeout(sectionNameTapTimer);
      sectionNameTapTimer=setTimeout(()=>{
       sectionNameTapTimer=null;sectionNameTapCount=0;
-      if(isSectionLockedForView(name))requestSectionAccess(name,openSectionData);
-      else openSectionData();
+      // Double-tapping a section name is reserved for renaming it.
+      // The SAVE DATA picker remains available from the section's + button.
+      showRenameOptions();
      },360);
      return;
     }
