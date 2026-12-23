@@ -368,31 +368,6 @@ class MainActivity : FragmentActivity() {
             (normalized.coerceIn(0.01f, 1f) * 100f).toInt().coerceIn(1, 100)
         }
 
-        /** Stable capability/version contract for every POT 7 HTML release. */
-        @JavascriptInterface
-        fun getBridgeVersion(): String = "POT7-GESTURE-BRIDGE-2"
-
-        /** Haptic feedback fallback for WebView builds where navigator.vibrate is unavailable. */
-        @JavascriptInterface
-        fun vibrate(durationMs: Int) {
-            val duration = durationMs.coerceIn(1, 120)
-            try {
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                    val manager = getSystemService(android.content.Context.VIBRATOR_MANAGER_SERVICE) as android.os.VibratorManager
-                    manager.defaultVibrator.vibrate(android.os.VibrationEffect.createOneShot(duration.toLong(), android.os.VibrationEffect.DEFAULT_AMPLITUDE))
-                } else {
-                    @Suppress("DEPRECATION")
-                    val vibrator = getSystemService(android.content.Context.VIBRATOR_SERVICE) as android.os.Vibrator
-                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                        vibrator.vibrate(android.os.VibrationEffect.createOneShot(duration.toLong(), android.os.VibrationEffect.DEFAULT_AMPLITUDE))
-                    } else {
-                        @Suppress("DEPRECATION")
-                        vibrator.vibrate(duration.toLong())
-                    }
-                }
-            } catch (_: Exception) { /* Haptics are optional; gestures must still work. */ }
-        }
-
         @JavascriptInterface
         fun getVolumePercent(): Int {
             val maximum = audioManager.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)
@@ -528,6 +503,75 @@ class MainActivity : FragmentActivity() {
         wv.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
+                // Persistent POT 7 native gesture integration. This is injected after every
+                // dashboard navigation/reload, so future hosted HTML revisions receive it too.
+                view?.evaluateJavascript("""(function(){
+                    if (window.__POT7_FULL_NATIVE_GESTURE_PATCH__) return;
+                    window.__POT7_FULL_NATIVE_GESTURE_PATCH__ = true;
+                    var bridge = window.POT7NativeGesture;
+                    if (!bridge) return;
+                    var viewer = document.getElementById('potAssetViewer');
+                    if (!viewer) {
+                        var tries = 0;
+                        var wait = setInterval(function(){
+                            viewer = document.getElementById('potAssetViewer');
+                            if (viewer || ++tries > 40) { clearInterval(wait); if (viewer) install(viewer); }
+                        }, 250);
+                    } else install(viewer);
+                    function install(root) {
+                        if (!root || root.__pot7NativeSwipeBound) return;
+                        root.__pot7NativeSwipeBound = true;
+                        var start = null, lastSent = 0, mode = null, base = 0;
+                        var indicator = document.createElement('div');
+                        indicator.id = 'pot7NativeGestureIndicator';
+                        indicator.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2147483646;display:none;min-width:112px;padding:13px 18px;border-radius:16px;background:rgba(12,15,24,.82);border:1px solid rgba(255,255,255,.22);color:#fff;font:600 16px system-ui;text-align:center;pointer-events:none;backdrop-filter:blur(8px);';
+                        root.appendChild(indicator);
+                        function show(label, value) {
+                            indicator.textContent = label + '  ' + value + '%';
+                            indicator.style.display = 'block';
+                            clearTimeout(indicator.__hide);
+                            indicator.__hide = setTimeout(function(){ indicator.style.display='none'; }, 650);
+                        }
+                        function isControl(el) {
+                            return !!(el && el.closest && el.closest('button,a,input,textarea,select,[role=button],#potAssetBar,[data-a=close],.pot-player-controls,.video-controls,.audio-controls'));
+                        }
+                        root.addEventListener('pointerdown', function(e){
+                            if (e.pointerType === 'mouse' || isControl(e.target)) { start=null; return; }
+                            var r=root.getBoundingClientRect();
+                            if (e.clientX < r.left || e.clientX > r.right) return;
+                            mode = e.clientX < r.left + r.width/2 ? 'volume' : 'brightness';
+                            base = mode === 'volume' ? Number(bridge.getVolumePercent()) : Number(bridge.getBrightnessPercent());
+                            start = {x:e.clientX,y:e.clientY,lastY:e.clientY,base:base,mode:mode,at:Date.now()};
+                            lastSent = 0;
+                        }, {passive:true,capture:true});
+                        root.addEventListener('pointermove', function(e){
+                            if (!start || !start.mode) return;
+                            var dx=e.clientX-start.x, dy=e.clientY-start.y;
+                            if (Math.abs(dy)<12 || Math.abs(dy)<Math.abs(dx)*1.15) return;
+                            var delta=Math.round((start.y-e.clientY)/Math.max(1,root.clientHeight)*150);
+                            var value=Math.max(start.mode==='volume'?0:1,Math.min(100,start.base+delta));
+                            var now=Date.now();
+                            if (now-lastSent<18) return;
+                            lastSent=now;
+                            if (start.mode==='volume') bridge.setVolumePercent(value);
+                            else bridge.setBrightnessPercent(value);
+                            show(start.mode==='volume'?'Volume':'Brightness',value);
+                        }, {passive:true,capture:true});
+                        ['pointerup','pointercancel','lostpointercapture'].forEach(function(name){
+                            root.addEventListener(name,function(){ start=null; mode=null; },{passive:true,capture:true});
+                        });
+                    }
+                    // Keep the existing dashboard's own 500 ms hold/drag handlers in control.
+                    // Native WebView defaults that interfere with them are suppressed only on
+                    // draggable module cards and section tabs; no app-level gestures are replaced.
+                    var css=document.getElementById('pot7NativeGestureCompatStyle');
+                    if(!css){ css=document.createElement('style'); css.id='pot7NativeGestureCompatStyle';
+                        css.textContent='.grid > .tile:not(.add),#potSectionBar .pot-section-tab[data-section-name]{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important;touch-action:pan-y!important;} .grid > .tile:not(.add).pot-dragging,#potSectionBar .pot-section-tab.pot-section-dragging{touch-action:none!important;}';
+                        (document.head||document.documentElement).appendChild(css);
+                    }
+                    var mo=new MutationObserver(function(){ var v=document.getElementById('potAssetViewer'); if(v)install(v); });
+                    mo.observe(document.documentElement,{childList:true,subtree:true});
+                })();""", null)
                 // Android WebView cannot reliably hand Blob/object URLs to DownloadManager.
                 // Route the offline JSON backup through the native MediaStore bridge instead.
                 view?.evaluateJavascript("""(function(){
@@ -554,32 +598,10 @@ class MainActivity : FragmentActivity() {
                         }
                     };
                 })();""", null)
-                // Stable native gesture adapter: injected after EVERY page load, so future
-                // POT 7 HTML updates get the same WebView compatibility layer automatically.
-                view?.evaluateJavascript("""(function(){
-                    if (!window.POT7NativeGesture) return;
-                    var nativeBridge = window.POT7NativeGesture;
-                    window.POT7GestureAdapter = window.POT7GestureAdapter || {};
-                    window.POT7GestureAdapter.version = function(){ return nativeBridge.getBridgeVersion(); };
-                    window.POT7GestureAdapter.isNative = true;
-                    window.POT7GestureAdapter.vibrate = function(ms){ try { nativeBridge.vibrate(Math.max(1, Math.min(120, Number(ms)||18))); } catch(e) {} };
-                    // Preserve the HTML's own 500ms hold/drag implementation. This layer
-                    // only supplies Android WebView-safe touch defaults and native haptics.
-                    if (!navigator.vibrate || !navigator.vibrate(0)) {
-                        try { Object.defineProperty(navigator, 'vibrate', { configurable:true, value:function(ms){ window.POT7GestureAdapter.vibrate(Array.isArray(ms)?ms[0]:ms); return true; } }); } catch(e) {}
-                    }
-                    if (!document.getElementById('pot7-native-gesture-style')) {
-                        var style=document.createElement('style'); style.id='pot7-native-gesture-style';
-                        style.textContent='.grid > .tile:not(.add), .pot-section-tab { -webkit-touch-callout:none; } .grid > .tile:not(.add) { -webkit-user-select:none; user-select:none; } .grid > .tile:not(.add) img { -webkit-user-drag:none; user-select:none; }';
-                        (document.head||document.documentElement).appendChild(style);
-                    }
-                    document.addEventListener('contextmenu', function(e){ if(e.target && e.target.closest && e.target.closest('.grid > .tile:not(.add), .pot-section-tab')) e.preventDefault(); }, true);
-                    document.documentElement.dataset.pot7NativeGestureBridge=nativeBridge.getBridgeVersion();
-                })();""", null)
             }
 
             override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): android.webkit.WebResourceResponse? {
-                if (request != null) assetLoader.shouldInterceptRequest(request.url)?.let { return it }
+                if (offlineMode && request != null) assetLoader.shouldInterceptRequest(request.url)?.let { return it }
                 return super.shouldInterceptRequest(view, request)
             }
             override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: android.webkit.WebResourceError?) {

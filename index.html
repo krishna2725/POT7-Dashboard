@@ -8523,6 +8523,7 @@ function showAsset(a){if(active&&active._ownedObjectUrl&&active._ownedObjectUrl!
  // A single tap after zoom brings the controls back; pinch completion leaves them hidden.
  const toggleViewerControls=()=>{const show=bar.style.visibility==='hidden';if(show){barShow();['#potVideoCenterControls','#potVideoSeekPanel','#potAudioCenterControls','#potAudioSeekPanel'].forEach(sel=>{const node=stage.querySelector(sel);if(node){node.style.opacity='1';node.style.pointerEvents='auto';}});}else barHide();};
  stage.addEventListener('click',e=>{if(ignoreNextClick){ignoreNextClick=false;return;}if(pinching||e.target.closest('[data-a]')||e.target.closest('[data-video-control]')||mediaEl?.tagName==='VIDEO')return;toggleViewerControls();});
+ stage.dataset.pot7NativeGesturesBound='1';
  if(!isImage&&!isPdf)barShow();
  }function card(a){
  const g=gallery(),b=document.createElement('div');
