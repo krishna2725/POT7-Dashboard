@@ -4,6 +4,9 @@ name: Build POT 7 Android APK
 on:
   workflow_dispatch:
   push:
+    branches:
+      - main
+      - master
     paths:
       - "pot7-android-source-MYPOT-corrected.zip"
       - "index.html"
@@ -21,41 +24,108 @@ permissions:
 
 jobs:
   build:
+    name: Build Android APK with Updated POT 7 HTML
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Unpack Android project
-        run: unzip -o pot7-android-source-MYPOT-corrected.zip -d .
+      - name: Verify Android Source ZIP
+        run: |
+          set -e
+          if [ ! -f "pot7-android-source-MYPOT-corrected.zip" ]; then
+            echo "ERROR: Android source ZIP not found in repository root."
+            exit 1
+          fi
 
-      - name: Set up JDK 17
+      - name: Extract Android Source
+        run: |
+          set -e
+          unzip -o pot7-android-source-MYPOT-corrected.zip -d .
+          echo "Android source extracted."
+
+      - name: Set Up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Gradle
+      - name: Set Up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
 
-      - name: Bundle current POT 7 HTML files
+      - name: Locate and Bundle Latest POT 7 HTML
+        shell: bash
         run: |
-          mkdir -p android-app/app/src/main/assets
-          cp index.html android-app/app/src/main/assets/index.html
+          set -euo pipefail
+
+          ASSET_DIR="android-app/app/src/main/assets/POT7-Dashboard"
+          mkdir -p "$ASSET_DIR"
+
+          if [ ! -s "index.html" ]; then
+            echo "ERROR: Updated index.html not found in repository root."
+            exit 1
+          fi
+
+          cp index.html "$ASSET_DIR/index.html"
+
           for file in V1.html V2.html V3.html V4.html V5.html V6.html V7.html; do
-            if [ -f "$file" ]; then
-              cp "$file" android-app/app/src/main/assets/
+            if [ -s "$file" ]; then
+              cp "$file" "$ASSET_DIR/$file"
             fi
           done
 
-      - name: Build installable debug APK
-        working-directory: android-app
-        run: gradle --no-daemon assembleDebug
+          echo "Bundled HTML files:"
+          ls -lh "$ASSET_DIR"
 
-      - name: Upload APK artifact
+          echo "Checking index.html integrity:"
+          sha256sum index.html "$ASSET_DIR/index.html"
+          cmp -s index.html "$ASSET_DIR/index.html"
+
+      - name: Verify Native Gesture Bridge and File Picker
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          MAIN="android-app/app/src/main/java/com/pot7/dashboard/MainActivity.kt"
+
+          if [ ! -s "$MAIN" ]; then
+            echo "ERROR: MainActivity.kt not found."
+            exit 1
+          fi
+
+          grep -q 'POT7NativeGesture' "$MAIN" || {
+            echo "ERROR: Native Gesture Bridge not found."
+            exit 1
+          }
+
+          grep -q 'onShowFileChooser' "$MAIN" || {
+            echo "ERROR: Native File Picker not found."
+            exit 1
+          }
+
+          echo "Native Bridge and File Picker checks passed."
+
+      - name: Build POT 7 Debug APK
+        working-directory: android-app
+        run: |
+          gradle --no-daemon assembleDebug
+
+      - name: Verify APK Output
+        run: |
+          set -e
+          APK="android-app/app/build/outputs/apk/debug/app-debug.apk"
+
+          if [ ! -s "$APK" ]; then
+            echo "ERROR: APK was not generated."
+            exit 1
+          fi
+
+          ls -lh "$APK"
+
+      - name: Upload POT 7 APK
         uses: actions/upload-artifact@v4
         with:
           name: POT7-Android-APK
