@@ -2534,7 +2534,8 @@ window.potLibraryAdd=()=>{const input=document.createElement('input');input.type
 <label for="potCloudEmail">GMAIL / EMAIL</label><input autocomplete="username" id="potCloudEmail" placeholder="Enter your Gmail address" type="email">
 <label for="potCloudPassword">PASSWORD</label><input autocomplete="current-password" id="potCloudPassword" placeholder="Enter password" type="password">
 <div class="cloud-actions">
-<button id="potCloudLogin" onclick="potCloudLogin()" type="button">Login &amp; Restore</button>
+<button id="potCloudLogin" onclick="potCloudLogin(false)" type="button">Login Only</button>
+<button id="potCloudLoginRestore" onclick="potCloudLogin(true)" type="button">Login &amp; Restore</button>
 <button id="potCloudSignup" onclick="potCloudSignup()" type="button">Create Account</button>
 </div>
 <div class="cloud-actions cloud-logged" hidden="" id="potCloudLogged">
@@ -2607,7 +2608,7 @@ function potCloudOpen(){document.getElementById("potCloudModal").hidden=false;po
 function potCloudClose(){document.getElementById("potCloudModal").hidden=true;}
 function pot7DriveModalOpen(){const m=document.getElementById("pot7DriveModal");if(m)m.hidden=false;}
 function pot7DriveModalClose(){const m=document.getElementById("pot7DriveModal");if(m)m.hidden=true;}
-function potCloudButtons(logged){document.getElementById("potCloudLogin").hidden=logged;document.getElementById("potCloudSignup").hidden=logged;document.getElementById("potCloudLogged").hidden=!logged;}
+function potCloudButtons(logged){document.getElementById("potCloudLogin").hidden=logged;document.getElementById("potCloudLoginRestore").hidden=logged;document.getElementById("potCloudSignup").hidden=logged;document.getElementById("potCloudLogged").hidden=!logged;}
 async function potCloudEncodeValue(value){
  if(value instanceof Blob){
   const buffer=await value.arrayBuffer();
@@ -2765,7 +2766,7 @@ async function potCloudApplySnapshot(snapshot){
   }finally{db.close();}
  }
 }
-async function potCloudLogin(){
+async function potCloudLogin(restoreAfterLogin=false){
  if(!pot7CloudClient){potCloudStatus("Supabase library could not load. Check your internet connection.");return;}
  const email=document.getElementById("potCloudEmail").value.trim(),password=document.getElementById("potCloudPassword").value;
  if(!email||!password){potCloudStatus("Enter your email and password.");return;}
@@ -2773,7 +2774,8 @@ async function potCloudLogin(){
  const {error}=await pot7CloudClient.auth.signInWithPassword({email,password});
  if(error){potCloudStatus("Login failed: "+error.message);return;}
  potCloudButtons(true);document.getElementById("potCloudEmail").value=email;
- await potCloudRestore(false);
+ if(restoreAfterLogin){await potCloudRestore(false);}
+ else{potCloudStatus("Login successful · "+email+". Device data was not changed. Use Sync Now / Backup or Restore Backup when you choose.");}
 }
 async function potCloudSignup(){
  if(!pot7CloudClient){potCloudStatus("Supabase library could not load.");return;}
@@ -2783,7 +2785,7 @@ async function potCloudSignup(){
  potCloudStatus("Creating account…");
  const {data,error}=await pot7CloudClient.auth.signUp({email,password});
  if(error){potCloudStatus("Account creation failed: "+error.message);return;}
- if(data.session){potCloudButtons(true);potCloudStatus("Account created. Uploading first backup…");await potCloudSync();}
+ if(data.session){potCloudButtons(true);potCloudStatus("Account created and connected. No backup was uploaded or restored. Use Sync Now / Backup when ready.");}
  else potCloudStatus("Account created. Check your email for the confirmation link, then login.");
 }
 async function potCloudSync(){
