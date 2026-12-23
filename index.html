@@ -1555,6 +1555,151 @@ html:not(.pot7-nested-dashboard) .pot-switch-main-dashboard{display:none!importa
  to{filter:brightness(1.35);box-shadow:0 0 12px 4px #39f56a,0 0 24px 7px #20df5899,inset 0 0 15px #39f56a66;}
 }
 </style>
+<style id="pot7-remove-module-header-toolbar-all">
+#moduleScreen > div:first-child,
+#creditScreen > div:first-child{
+ display:none!important;
+ visibility:hidden!important;
+ pointer-events:none!important;
+ height:0!important;min-height:0!important;flex:0 0 0!important;
+}
+</style>
+
+<style id="pot7-full-dashboard-wallpaper-glass">
+/* Full dashboard glass: reveal the selected wallpaper through every dashboard surface. */
+body > main,
+main,
+main > .head,
+main > header.head,
+main > .intro,
+main > #potSectionBar,
+main > .grid,
+#potSectionBar,
+#potSectionBar .pot-section-tab,
+#potSectionBar .pot-section-manage,
+.grid,
+.grid > .tile,
+.grid > .tile:not(.add),
+.grid > .tile.add,
+.grid > .tile:active,
+.grid > .tile:focus,
+.grid > .tile:focus-within {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+main, main > .head, main > .intro, main > #potSectionBar, main > .grid {
+  box-shadow: none !important;
+}
+.grid > .tile:not(.add) {
+  border: 1px solid rgba(235,235,255,.30) !important;
+  box-shadow: 0 4px 16px rgba(0,0,0,.07), inset 0 1px 0 rgba(255,255,255,.10) !important;
+}
+.grid > .tile:not(.add) .icon {
+  background: rgba(190,170,255,.10) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+#potSectionBar .pot-section-manage {
+  border-color: rgba(210,195,255,.25) !important;
+}
+</style>
+<script id="pot7-brightness-controls-v1">
+(function(){
+ const KEY="POT7_DISPLAY_BRIGHTNESS_V1";let prefs={app:100,system:50};
+ try{prefs=Object.assign(prefs,JSON.parse(localStorage.getItem(KEY)||"{}")||{});}catch(_){}
+ function save(){try{localStorage.setItem(KEY,JSON.stringify(prefs));}catch(_){}}
+ function sync(){
+  const app=Math.max(30,Math.min(100,Number(prefs.app)||100));
+  document.documentElement.style.filter="brightness("+app/100+")";
+  ["potTapAppBrightness","potDisplayAppBrightness"].forEach(id=>{const e=document.getElementById(id);if(e)e.value=app;});
+  ["potTapAppBrightnessValue","potDisplayAppBrightnessValue"].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent=app+"%";});
+  ["potTapSystemBrightness","potDisplaySystemBrightness"].forEach(id=>{const e=document.getElementById(id);if(e)e.value=prefs.system;});
+  ["potTapSystemBrightnessValue","potDisplaySystemBrightnessValue"].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent=prefs.system+"%";});
+ }
+ window.potSetAppBrightness=function(value){prefs.app=Math.max(30,Math.min(100,Number(value)||100));save();sync();};
+ window.potSetSystemBrightness=function(value){
+  prefs.system=Math.max(1,Math.min(100,Number(value)||50));save();sync();
+  let bridge=null;try{bridge=window.POT7NativeBridge||window.POT7Native||window.Android||null;}catch(_){}
+  if(bridge&&typeof bridge.setSystemBrightness==="function"){
+   try{bridge.setSystemBrightness(prefs.system);["potTapSystemBrightnessStatus","potDisplaySystemBrightnessStatus"].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent="Android system brightness updated.";});return;}catch(err){console.warn("Native brightness bridge failed",err);}
+  }
+  ["potTapSystemBrightnessStatus","potDisplaySystemBrightnessStatus"].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent="Native Android bridge not detected. App brightness works; system brightness needs the APK native patch and WRITE_SETTINGS permission.";});
+ };
+ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",sync,{once:true});else sync();
+})();
+</script>
+
+<script id="pot7-dashboard-two-finger-system-brightness-volume">
+(function(){
+ const BRIGHTNESS_KEY="POT7_DISPLAY_BRIGHTNESS_V1";
+ const VOLUME_KEY="POT7_MEDIA_VOLUME_V1";
+ let startX=null,startY=null,handled=false;
+ function readLevel(key,field,fallback){
+  try{
+   const saved=JSON.parse(localStorage.getItem(key)||"{}");
+   if(Number.isFinite(Number(saved[field])))return Math.max(0,Math.min(100,Number(saved[field])));
+  }catch(_){}
+  return fallback;
+ }
+ function writeLevel(key,field,level){
+  let saved={};try{saved=JSON.parse(localStorage.getItem(key)||"{}")||{};}catch(_){}
+  saved[field]=level;try{localStorage.setItem(key,JSON.stringify(saved));}catch(_){}
+ }
+ function bridge(){
+  return window.POT7NativeBridge||window.POT7Native||window.Android||null;
+ }
+ function setBrightness(level){
+  level=Math.max(1,Math.min(100,level));
+  writeLevel(BRIGHTNESS_KEY,"system",level);
+  const b=bridge();
+  if(b&&typeof b.setSystemBrightness==="function"){
+   try{b.setSystemBrightness(level);}catch(err){console.warn("POT7 system brightness failed",err);}
+  }else console.warn("POT7 Native setSystemBrightness bridge is not installed; APK native patch required.");
+  ["potTapSystemBrightness","potDisplaySystemBrightness"].forEach(id=>{const e=document.getElementById(id);if(e)e.value=level;});
+  ["potTapSystemBrightnessValue","potDisplaySystemBrightnessValue"].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent=level+"%";});
+ }
+ function setVolume(level){
+  level=Math.max(0,Math.min(100,level));
+  writeLevel(VOLUME_KEY,"media",level);
+  const b=bridge();
+  if(b&&typeof b.setSystemVolume==="function"){
+   try{b.setSystemVolume(level);}catch(err){console.warn("POT7 system volume failed",err);}
+  }else console.warn("POT7 Native setSystemVolume bridge is not installed; APK native patch required.");
+  ["potTapSystemVolume","potDisplaySystemVolume"].forEach(id=>{const e=document.getElementById(id);if(e)e.value=level;});
+  ["potTapSystemVolumeValue","potDisplaySystemVolumeValue"].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent=level+"%";});
+ }
+ function dashboardOnly(target){
+  if(!target||!target.closest)return false;
+  if(target.closest("#moduleScreen,#creditScreen,#settingsPlaceholder,[role=dialog],.modal,.popup"))return false;
+  return !!target.closest("main,body");
+ }
+ document.addEventListener("touchstart",function(e){
+  if(e.touches.length!==2||!dashboardOnly(e.target)){startX=startY=null;handled=false;return;}
+  startX=(e.touches[0].clientX+e.touches[1].clientX)/2;
+  startY=(e.touches[0].clientY+e.touches[1].clientY)/2;
+  handled=false;
+ },{capture:true,passive:true});
+ document.addEventListener("touchmove",function(e){
+  if(startX===null||startY===null||handled||e.touches.length!==2)return;
+  const x=(e.touches[0].clientX+e.touches[1].clientX)/2;
+  const y=(e.touches[0].clientY+e.touches[1].clientY)/2;
+  const dx=x-startX,dy=startY-y;
+  if(Math.max(Math.abs(dx),Math.abs(dy))<55)return;
+  handled=true;
+  if(Math.abs(dy)>=Math.abs(dx)){
+   setBrightness(readLevel(BRIGHTNESS_KEY,"system",50)+(dy>0?5:-5));
+  }else{
+   setVolume(readLevel(VOLUME_KEY,"media",50)+(dx>0?5:-5));
+  }
+  startX=x;startY=y;
+ },{capture:true,passive:true});
+ document.addEventListener("touchend",function(e){if(e.touches.length<2){startX=startY=null;handled=false;}},{capture:true,passive:true});
+ document.addEventListener("touchcancel",function(){startX=startY=null;handled=false;},{capture:true,passive:true});
+})();
+</script>
 </head>
 <body>
 <main>
@@ -2089,7 +2234,29 @@ n-height:16px;margin-top:7px;color:#bdb5d1;font-size:11px"></div>
 <div id="potTripleTapActionList" style="display:grid;gap:8px"></div>
 </div>
 </section>
+<section style="margin:10px 0;border:1px solid #ffffff24;border-radius:10px;background:#ffffff06;padding:10px">
+<strong style="display:block;color:#eee;font-size:12px;margin-bottom:8px">BRIGHTNESS CONTROLS</strong>
+<label style="display:flex;justify-content:space-between;gap:8px;color:#eee;font-size:12px;margin:8px 0">App Brightness <output id="potTapAppBrightnessValue">100%</output></label>
+<input id="potTapAppBrightness" type="range" min="30" max="100" value="100" oninput="potSetAppBrightness(this.value)" style="width:100%;accent-color:#a78bfa">
+<label style="display:flex;justify-content:space-between;gap:8px;color:#eee;font-size:12px;margin:12px 0 8px">System Brightness <output id="potTapSystemBrightnessValue">50%</output></label>
+<input id="potTapSystemBrightness" type="range" min="1" max="100" value="50" oninput="potSetSystemBrightness(this.value)" style="width:100%;accent-color:#a78bfa">
+<div id="potTapSystemBrightnessStatus" role="status" style="color:#bdb5d1;font-size:10px;line-height:1.4;margin-top:6px">System control requires the POT 7 Android native brightness bridge.</div>
+</section>
 <div id="potTapActionsStatus" role="status" style="min-height:16px;margin-top:7px;color:#bdb5d1;font-size:11px"></div>
+</div>
+</section>
+<section id="potDisplaySettings" style="margin-top:8px;border:1px solid #ffffff24;border-radius:13px;background:#ffffff08;overflow:hidden">
+<button onclick="potToggleSettingRow('potDisplaySettingsDetails','potDisplaySettingsChevron')" style="width:100%;min-height:54px;display:flex;align-items:center;gap:12px;padding:0 13px;border:0;background:transparent;color:#f7f5ff;text-align:left" type="button">
+<svg aria-hidden="true" style="width:21px;height:21px;flex:0 0 21px;fill:none;stroke:#d5c6ff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M4.93 4.93l2.12 2.12m9.9 9.9 2.12 2.12M2 12h3m14 0h3M4.93 19.07l2.12-2.12m9.9-9.9 2.12-2.12"/></svg>
+<strong style="font-size:15px;flex:1">DISPLAY SETTINGS</strong><span id="potDisplaySettingsChevron" style="color:#cfc4e8;font-size:19px">›</span>
+</button>
+<div id="potDisplaySettingsDetails" style="display:none;padding:0 13px 13px 46px">
+<p style="margin:0 0 12px;color:#bdb5d1;font-size:12px;line-height:1.45">Adjust POT 7 brightness or Android device system brightness.</p>
+<label style="display:flex;justify-content:space-between;gap:8px;color:#eee;font-size:12px;margin:8px 0">App Brightness <output id="potDisplayAppBrightnessValue">100%</output></label>
+<input id="potDisplayAppBrightness" type="range" min="30" max="100" value="100" oninput="potSetAppBrightness(this.value)" style="width:100%;accent-color:#a78bfa">
+<label style="display:flex;justify-content:space-between;gap:8px;color:#eee;font-size:12px;margin:16px 0 8px">System Brightness <output id="potDisplaySystemBrightnessValue">50%</output></label>
+<input id="potDisplaySystemBrightness" type="range" min="1" max="100" value="50" oninput="potSetSystemBrightness(this.value)" style="width:100%;accent-color:#a78bfa">
+<div id="potDisplaySystemBrightnessStatus" role="status" style="color:#bdb5d1;font-size:10px;line-height:1.4;margin-top:7px">System control requires the POT 7 Android native brightness bridge.</div>
 </div>
 </section>
 <section style="margin-top:8px;border:1px solid #ffffff24;border-radius:13px;background:#ffffff08;overflow:hidden">
@@ -3101,8 +3268,7 @@ function potShowModuleScreen(screen){
  screen._potBackCount=0;
  screen._potBackEntryActive=true;
  try{
-  const token=Date.now();
-  for(let step=1;step<=4;step++)history.pushState({pot7ModuleScreen:screen.id,stage:"module-back-"+step,token},"");
+  history.pushState({pot7ModuleScreen:screen.id,stage:"module-back-close",token:Date.now()},"");
  }catch(backHistoryError){console.warn("System back history entry unavailable",backHistoryError);screen._potBackEntryActive=false;}
  clearTimeout(screen._potCloseTimer);
  const p=potGetAnimationPrefs(),id=Math.max(1,Math.min(50,Number(p.animation||p.open||p.close)||1)),duration=potAnimationDuration();
@@ -3135,13 +3301,26 @@ function openEmbeddedModule(title, encoded){
   const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
   frame.onload=async()=>{
     frame.onload=null;
+    // Make Android/system Back from an embedded HTML module close it on the first press.
+    try{
+      const innerWin=frame.contentWindow;
+      if(innerWin&&!innerWin.__pot7SingleBackCloseInstalled){
+        innerWin.__pot7SingleBackCloseInstalled=true;
+        innerWin.history.pushState({pot7InnerModuleBackGuard:true,token:Date.now()},"");
+        innerWin.addEventListener("popstate",ev=>{
+          ev.stopImmediatePropagation();
+          try{parent.closeEmbeddedModule?.();}catch(_){parent.postMessage({type:"POT7_CLOSE_EMBEDDED_MODULE"},"*");}
+          try{innerWin.history.pushState({pot7InnerModuleBackGuard:true,token:Date.now()},"");}catch(_){}
+        },true);
+      }
+    }catch(innerBackError){console.warn("Inside module single-Back guard unavailable",innerBackError);}
     await potInstallModuleBackgroundControl(frame,window.__potActiveModuleBgKey);
     await potRestoreModuleBackground(frame,window.__potActiveModuleBgKey);
     // Give the opened Inside Module the same X-button habit as the Main Module.
     // The button is attached to the embedded module's own top header, not the dashboard.
     try{
       const doc=frame.contentDocument,win=frame.contentWindow;
-      if(doc&&!doc.getElementById("potInsideModuleHeaderClose")){
+      if(false && doc&&!doc.getElementById("potInsideModuleHeaderClose")){
         const innerHeader=doc.querySelector("header.head, body > header, header");
         if(innerHeader){
           const x=doc.createElement("button");
@@ -3287,12 +3466,10 @@ function potBindCloseDoubleTap(buttonId,screenId,closeFn){
     event.stopImmediatePropagation();
     return;
    }
-   let stage=Number(el._potBackCount||0)+1;
-   el._potBackCount=stage;
-   if(stage===1){el.classList.remove("pot-header-tools-visible","pot-header-hidden");el.classList.add("pot-header-x-only");}
-   else if(stage===2){el.classList.remove("pot-header-tools-visible");el.classList.add("pot-header-x-only");}
-   else if(stage===3){el.classList.remove("pot-header-x-only","pot-header-tools-visible");el.classList.add("pot-header-hidden");}
-   else if(stage===4){el._potBackEntryActive=false;allowDashboardExitOnNextBack=true;if(active.id==="creditScreen")closeCreditTracker();else closeEmbeddedModule();}
+   el._potBackCount=1;
+   el._potBackEntryActive=false;
+   allowDashboardExitOnNextBack=true;
+   if(active.id==="creditScreen")closeCreditTracker();else closeEmbeddedModule();
    event.stopImmediatePropagation();return;
   }
   if(!dashboardVisible())return;
@@ -3358,40 +3535,12 @@ async function potInstallModuleBackgroundControl(frame,key,options={}){
    header.append(b);
    let tapTimer=null;
    showRemoveBackgroundDialog=()=>{
-    const overlay=parentDoc.createElement("div");
-    overlay.setAttribute("role","presentation");
-    overlay.style.cssText="position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:22px;box-sizing:border-box;background:rgba(0,0,0,.68);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)";
-    const dialog=parentDoc.createElement("div");
-    dialog.setAttribute("role","dialog");dialog.setAttribute("aria-modal","true");dialog.setAttribute("aria-labelledby","potRemoveModuleBgTitle");
-    dialog.style.cssText="width:min(100%,620px);box-sizing:border-box;padding:28px 24px 24px;border:1px solid rgba(190,170,235,.42);border-radius:24px;background:linear-gradient(145deg,rgba(35,30,53,.98),rgba(19,17,31,.99));box-shadow:0 24px 70px rgba(0,0,0,.55);color:#f7f5ff;font-family:inherit";
-    const title=parentDoc.createElement("div");title.id="potRemoveModuleBgTitle";title.textContent="REMOVE CURRENT BACKGROUND";title.style.cssText="margin:0 0 12px;font-size:18px;font-weight:800;letter-spacing:.3px;color:#f7f5ff";
-    const message=parentDoc.createElement("div");message.textContent="Remove current background photo and restore the default background?";message.style.cssText="font-size:15px;line-height:1.55;color:#d5cfe1;margin:0 0 28px";
-    const actions=parentDoc.createElement("div");actions.style.cssText="display:grid;grid-template-columns:1fr 1fr;gap:12px";
-    const makeButton=(label,primary)=>{
-     const btn=parentDoc.createElement("button");btn.type="button";btn.textContent=label;
-     btn.style.cssText="min-height:48px;padding:10px 12px;border:1px solid "+(primary?"rgba(220,105,139,.8)":"rgba(210,200,235,.28)")+";border-radius:12px;background:"+(primary?"linear-gradient(135deg,#a9345c,#70233f)":"rgba(255,255,255,.08)")+";color:#fff;font:700 14px inherit;cursor:pointer";
-     return btn;
-    };
-    const cancel=makeButton("CANCEL",false),remove=makeButton("REMOVE BACKGROUND",true);
-    const close=()=>overlay.remove();
-    cancel.addEventListener("click",close);
-    remove.addEventListener("click",()=>{
-     // A triple tap must never delete immediately: require an explicit confirmation here too.
-     const confirmed=parentDoc.defaultView.confirm("Are you sure you want to remove the Inside Module background photo?");
-     if(!confirmed)return;
-     close();
-     const activeKey=b._potKey,activeFrame=b._potFrame;
-     potDeleteModuleBackground(activeKey).then(()=>potApplyModuleBackground(activeFrame,"")).catch(err=>{
-      console.error("Background reset failed",err);
-      const alertBox=parentDoc.createElement("div");alertBox.textContent="Could not reset the background photo.";alertBox.style.cssText="position:fixed;z-index:2147483647;left:50%;top:50%;transform:translate(-50%,-50%);padding:18px 22px;border-radius:12px;background:#241d30;color:#fff;border:1px solid #ffffff30";parentDoc.body.appendChild(alertBox);setTimeout(()=>alertBox.remove(),2600);
-     });
+    // User Module background removal: perform the existing reset directly without a confirmation popup.
+    const activeKey=b._potKey,activeFrame=b._potFrame;
+    potDeleteModuleBackground(activeKey).then(()=>potApplyModuleBackground(activeFrame,"")).catch(err=>{
+     console.error("Background reset failed",err);
+     const alertBox=parentDoc.createElement("div");alertBox.textContent="Could not reset the background photo.";alertBox.style.cssText="position:fixed;z-index:2147483647;left:50%;top:50%;transform:translate(-50%,-50%);padding:18px 22px;border-radius:12px;background:#241d30;color:#fff;border:1px solid #ffffff30";parentDoc.body.appendChild(alertBox);setTimeout(()=>alertBox.remove(),2600);
     });
-    actions.append(cancel,remove);dialog.append(title,message,actions);overlay.appendChild(dialog);
-    let openedAt=Date.now();
-    overlay.addEventListener("click",ev=>{if(Date.now()-openedAt<450){ev.preventDefault();ev.stopPropagation();return;}if(ev.target===overlay)close();});
-    const onKey=ev=>{if(ev.key==="Escape"){close();parentDoc.removeEventListener("keydown",onKey);}};
-    parentDoc.addEventListener("keydown",onKey);overlay.addEventListener("remove",()=>parentDoc.removeEventListener("keydown",onKey),{once:true});
-    parentDoc.body.appendChild(overlay);cancel.focus();
    };
    b._potShowRemoveBackgroundDialog=showRemoveBackgroundDialog;
    b.addEventListener("click",ev=>{
@@ -5754,7 +5903,58 @@ function potOpenSettingsPlaceholder(){
  if(lockType&&lock)lockType.value=lock.type;
  potLockApplyMode();
 }
-function potCloseSettingsPlaceholder(){const el=document.getElementById("settingsPlaceholder");if(el)el.style.display="none";}
+function potCloseSettingsPlaceholder(){
+ const el=document.getElementById("settingsPlaceholder");
+ const card=document.getElementById("potSettingsPageCard");
+ if(card){
+  // Generic reset: collapse every current and future Settings accordion controlled by an onclick toggle.
+  const resetPanels=new Map();
+  card.querySelectorAll('button[onclick], [role="button"][onclick]').forEach(button=>{
+   const code=button.getAttribute("onclick")||"";
+   if(!/toggle|expand|collapse|open|show/i.test(code))return;
+   const ids=[...code.matchAll(/['"]([^'"]+)['"]/g)].map(m=>m[1]);
+   for(const id of ids){
+    const node=document.getElementById(id);
+    if(node&&node!==button&&card.contains(node)){
+     // First matching element is usually the expandable panel; second is its chevron.
+     if(!resetPanels.has(node))resetPanels.set(node,{kind:"panel"});
+     const next=ids[ids.indexOf(id)+1];
+     const arrow=next?document.getElementById(next):null;
+     if(arrow&&card.contains(arrow))resetPanels.set(arrow,{kind:"arrow"});
+     break;
+    }
+   }
+  });
+  // Explicitly include Library's folder/items state and any known panels without toggle arguments.
+  ["potLibraryBody","potLibraryItems","potLibraryLocationPopup","potThemeFolderBody","potMainSettingsAppearancePicker","potMainSettingsThemeGrid"].forEach(id=>{
+   const node=document.getElementById(id);if(node&&card.contains(node))resetPanels.set(node,{kind:"panel"});
+  });
+  resetPanels.forEach((meta,node)=>{
+   if(meta.kind==="arrow")node.textContent="›";
+   else node.style.display="none";
+  });
+  // Reset chevrons for all expandable rows, including controls added in future.
+  card.querySelectorAll('button[onclick], [role="button"][onclick]').forEach(button=>{
+   const code=button.getAttribute("onclick")||"";
+   const ids=[...code.matchAll(/['"]([^'"]+)['"]/g)].map(m=>m[1]);
+   ids.forEach(id=>{
+    const arrow=document.getElementById(id);
+    if(arrow&&arrow!==button&&card.contains(arrow)&&/chevron|arrow/i.test(id))arrow.textContent="›";
+   });
+  });
+  // Reset current theme mode's transient selection UI without touching saved theme data.
+  ["potUiThemePhotoModeButton","potUiThemeThemeModeButton"].forEach(id=>{
+   const btn=document.getElementById(id);
+   if(btn){btn.setAttribute("aria-pressed","false");btn.style.background="transparent";btn.style.color="#cfc4e8";btn.textContent=btn.textContent.replace(/\s*✓$/,"");}
+  });
+  if(typeof window.potLibraryCloseFolder==="function")window.potLibraryCloseFolder();
+  const libraryChevron=document.getElementById("potLibraryChevron");
+  if(libraryChevron)libraryChevron.textContent="›";
+  card.scrollTop=0;
+ }
+ if(el)el.style.display="none";
+}
+
 function potResetUITheme(){
  localStorage.removeItem(POT_UI_THEME_KEY);
  potApplyUITheme("");
@@ -7575,28 +7775,32 @@ window.potSettingsAuthCreate=async()=>{
   sections.forEach(name=>{
    const b=document.createElement('button');b.type='button';b.className='pot-section-tab'+(active===name?' active':'');b.setAttribute('aria-pressed',String(active===name));
    const tabLabel=document.createElement('span');tabLabel.textContent=name;b.append(tabLabel);
-   const addData=document.createElement('span');addData.className='pot-section-data-plus';addData.textContent='+';addData.setAttribute('role','button');addData.setAttribute('aria-label','Save data in '+name);addData.setAttribute('title','Save photo, video, audio, document, theme, PDF or other file');addData.addEventListener('pointerdown',e=>e.stopPropagation());addData.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();active=name;apply();drawTabs();if(typeof window.potOpenSectionContentPicker==='function')window.potOpenSectionContentPicker(name);});b.append(addData);
+   const addData=document.createElement('span');addData.className='pot-section-data-plus';addData.textContent='+';addData.setAttribute('role','button');addData.setAttribute('aria-label','Save data in '+name);addData.setAttribute('title','Save photo, video, audio, document, theme, PDF or other file');addData.addEventListener('pointerdown',e=>e.stopPropagation());addData.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();active=name;apply();drawTabs();if(typeof window.potOpenSectionContentPicker==='function')window.potOpenSectionContentPicker(name);});addData.addEventListener('click',e=>{if(addData.dataset.deleteArmed!=='1')return;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();if(addData._deleteArmTimer)clearTimeout(addData._deleteArmTimer);if(addData._deleteOutsideTouch)document.removeEventListener('pointerdown',addData._deleteOutsideTouch,true);delete addData.dataset.deleteArmed;addData.textContent='+';addData.style.cssText='';addData.setAttribute('aria-label','Save data in '+name);addData.setAttribute('title','Save photo, video, audio, document, theme, PDF or other file');showDeleteOptions();},true);b.append(addData);
    let holdTimer=null,holdReady=false,moving=false,suppressClick=false,swipeScrolling=false,pointerId=null,startX=0,startY=0,lastX=0,lastY=0,offsetX=0,offsetY=0,placeholder=null,originalStyle='';
    b.dataset.sectionName=name;b.style.touchAction='none';b.style.userSelect='none';b.style.webkitUserSelect='none';b.draggable=false;
    const clearHold=()=>{if(holdTimer){clearTimeout(holdTimer);holdTimer=null;}};
    const cleanup=()=>{clearHold();document.removeEventListener('pointermove',onMove,true);document.removeEventListener('pointerup',onUp,true);document.removeEventListener('pointercancel',onCancel,true);};
-   const finish=()=>{
+   const finish=(endEvent)=>{
+    if(endEvent&&Number.isFinite(endEvent.clientX)&&Number.isFinite(endEvent.clientY)){lastX=endEvent.clientX;lastY=endEvent.clientY;}
     cleanup();
     if(moving){
      const hit=document.elementFromPoint(lastX,lastY);
      const target=hit?.closest?.('#potSectionBar .pot-section-tab[data-section-name]')||null;
-     if(target&&target!==b&&target.parentNode===bar&&placeholder&&placeholder.parentNode===bar){
-      // Swap only with the section tab directly underneath the finger.
-      bar.insertBefore(b,target);
-      bar.insertBefore(target,placeholder);
-     }else if(placeholder&&placeholder.parentNode===bar){
-      placeholder.parentNode.insertBefore(b,placeholder);
+     if(target&&target!==b&&target.parentNode===bar){
+      // Swap the two section positions (do not insert or shift neighbouring tabs).
+      const fromIndex=sections.indexOf(name);
+      const targetName=target.dataset.sectionName;
+      const targetIndex=sections.indexOf(targetName);
+      if(fromIndex>=0&&targetIndex>=0){
+       const next=[...sections];[next[fromIndex],next[targetIndex]]=[next[targetIndex],next[fromIndex]];
+       sections=next;save();
+      }
      }
      if(placeholder)placeholder.remove();
      b.classList.remove('pot-section-dragging','pot-section-hold-ready');b.setAttribute('style',originalStyle);b.style.touchAction='none';b.style.userSelect='none';b.style.webkitUserSelect='none';
-     const from=sections.indexOf(name),ordered=[...bar.querySelectorAll('.pot-section-tab[data-section-name]')].map(x=>x.dataset.sectionName);
-     if(from>=0&&ordered.length===sections.length){sections=ordered;save();}
-     b.classList.add('pot-section-drop-flash');setTimeout(()=>b.classList.remove('pot-section-drop-flash'),380);
+     drawTabs();
+     const dropped=[...bar.querySelectorAll('.pot-section-tab[data-section-name]')].find(x=>x.dataset.sectionName===name);
+     if(dropped){dropped.classList.add('pot-section-drop-flash');setTimeout(()=>dropped.classList.remove('pot-section-drop-flash'),380);}
     }else if(holdReady){b.classList.remove('pot-section-hold-ready');}
     moving=false;holdReady=false;pointerId=null;placeholder=null;swipeScrolling=false;
    };
@@ -7614,10 +7818,11 @@ window.potSettingsAuthCreate=async()=>{
      placeholder=document.createElement('span');placeholder.className='pot-section-placeholder';placeholder.style.cssText=`display:inline-block;flex:0 0 ${r.width}px;width:${r.width}px;height:${r.height}px;border:2px dashed #72d9ff;border-radius:10px;background:transparent;box-sizing:border-box;vertical-align:middle`;
      bar.insertBefore(placeholder,b.nextSibling);b.classList.add('pot-section-dragging');b.style.position='fixed';b.style.left=r.left+'px';b.style.top=r.top+'px';b.style.width=r.width+'px';b.style.height=r.height+'px';b.style.zIndex='10070';b.style.pointerEvents='none';b.style.margin='0';b.style.boxSizing='border-box';if(navigator.vibrate)navigator.vibrate(35);
     }
+    lastX=e.clientX;lastY=e.clientY;
     b.style.left=(e.clientX-offsetX)+'px';b.style.top=(e.clientY-offsetY)+'px';
     const edge=42;if(e.clientX<edge)bar.scrollLeft-=16;else if(e.clientX>innerWidth-edge)bar.scrollLeft+=16;
    };
-   const onUp=e=>{if(e.pointerId===pointerId)finish();};const onCancel=e=>{if(e.pointerId===pointerId)finish();};
+   const onUp=e=>{if(e.pointerId===pointerId)finish(e);};const onCancel=e=>{if(e.pointerId===pointerId)finish(e);};
    b.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;clearHold();holdReady=false;moving=false;renameHoldTriggered=false;pointerId=e.pointerId;startX=lastX=e.clientX;startY=lastY=e.clientY;
     holdTimer=setTimeout(()=>{holdTimer=null;holdReady=true;suppressClick=true;b.classList.add('pot-section-hold-ready');if(navigator.vibrate)navigator.vibrate(25);},500);
     document.addEventListener('pointermove',onMove,{passive:false,capture:true});document.addEventListener('pointerup',onUp,true);document.addEventListener('pointercancel',onCancel,true);
@@ -7718,7 +7923,37 @@ window.potSettingsAuthCreate=async()=>{
     if(sectionNameTapCount>=3){
      if(sectionNameTapTimer)clearTimeout(sectionNameTapTimer);
      sectionNameTapTimer=null;sectionNameTapCount=0;
-     showDeleteOptions();
+     // Temporarily turn this section's + into a same-sized delete control.
+     addData.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg>';
+     addData.setAttribute('aria-label','Delete '+name);
+     addData.setAttribute('title','Tap bin icon to continue deleting this section');
+     addData.style.cssText='display:inline-grid;place-items:center;vertical-align:middle;width:20px;height:20px;margin-left:7px;border-radius:50%;border:1px solid #ff647f;background:#d92f5038;color:#fff;cursor:pointer;touch-action:manipulation';
+     addData.dataset.deleteArmed='1';
+     if(addData._deleteArmTimer)clearTimeout(addData._deleteArmTimer);
+     if(addData._deleteOutsideTouch)document.removeEventListener('pointerdown',addData._deleteOutsideTouch,true);
+     addData._deleteOutsideTouch=(ev)=>{
+      if(ev.target===addData||addData.contains(ev.target))return;
+      if(addData._deleteArmTimer)clearTimeout(addData._deleteArmTimer);
+      delete addData.dataset.deleteArmed;
+      addData.textContent='+';
+      addData.setAttribute('aria-label','Save data in '+name);
+      addData.setAttribute('title','Save photo, video, audio, document, theme, PDF or other file');
+      addData.style.cssText='';
+      addData._deleteArmTimer=null;
+      document.removeEventListener('pointerdown',addData._deleteOutsideTouch,true);
+      addData._deleteOutsideTouch=null;
+     };
+     document.addEventListener('pointerdown',addData._deleteOutsideTouch,true);
+     addData._deleteArmTimer=setTimeout(()=>{
+      delete addData.dataset.deleteArmed;
+      addData.textContent='+';
+      addData.setAttribute('aria-label','Save data in '+name);
+      addData.setAttribute('title','Save photo, video, audio, document, theme, PDF or other file');
+      addData.style.cssText='';
+      addData._deleteArmTimer=null;
+      document.removeEventListener('pointerdown',addData._deleteOutsideTouch,true);
+      addData._deleteOutsideTouch=null;
+     },5000);
     }
    });
    bar.append(b);
@@ -7943,7 +8178,7 @@ window.potSettingsAuthCreate=async()=>{
    : '+';
   emptySectionPlusButton.setAttribute('aria-label',lockedNow?'Unlock this section':'Tap to create module; hold 0.5 seconds to create section');
   emptySectionPlusButton.title=lockedNow?'Tap to enter section password':'Tap: Create Module · Hold 0.5 seconds: Create Section';
-  let holdTimer=null,longPressed=false,pointerActive=false,movedBeforeHold=false,holdStartX=0,holdStartY=0;
+  let holdTimer=null,longPressed=false,pointerActive=false,movedBeforeHold=false,holdStartX=0,holdStartY=0,tapHandledOnPointerUp=false;
   const clearHold=()=>{if(holdTimer!==null){clearTimeout(holdTimer);holdTimer=null;}};
   let lockedPointerSection=null,lockedPointerHandled=false;
   emptySectionPlusButton.addEventListener('pointerdown',e=>{
@@ -7978,6 +8213,13 @@ window.potSettingsAuthCreate=async()=>{
      active=sectionToUnlock;
      apply();drawTabs();
     });
+   }else if(pointerActive&&!longPressed&&!movedBeforeHold){
+    // Open the picker directly on the first completed tap. Do not depend on
+    // Android's synthesized click, which can be delayed or dropped in WebView.
+    tapHandledOnPointerUp=true;
+    e.preventDefault();e.stopPropagation();
+    if(typeof window.openSectionContentPicker==='function')window.openSectionContentPicker();
+    else if(typeof openSectionContentPicker==='function')openSectionContentPicker();
    }
    finishHold();
   });
@@ -7987,6 +8229,7 @@ window.potSettingsAuthCreate=async()=>{
   emptySectionPlusButton.addEventListener('pointerleave',()=>{if(pointerActive)finishHold();});
   emptySectionPlusButton.addEventListener('click',e=>{
    e.preventDefault();e.stopPropagation();
+   if(tapHandledOnPointerUp){tapHandledOnPointerUp=false;return;}
    if(lockedPointerHandled){lockedPointerHandled=false;return;}
    if(longPressed||movedBeforeHold){longPressed=false;movedBeforeHold=false;return;}
    // Keyboard/accessibility and non-pointer fallback.
@@ -9868,6 +10111,12 @@ main .grid > .tile.pot-section-data-tile > strong,
 #pot7ClockModal{position:fixed;inset:0;z-index:100500;display:none;align-items:center;justify-content:center;padding:12px;background:rgba(4,4,12,.78);backdrop-filter:blur(9px);box-sizing:border-box}
 #pot7ClockModal .pcard{width:min(560px,100%);max-height:94dvh;overflow:auto;border:1px solid #a78bfa66;border-radius:20px;background:linear-gradient(155deg,#211a35,#0e0d18 72%);color:#f7f5ff;box-shadow:0 24px 80px #000b;padding:16px;box-sizing:border-box}
 #pot7ClockModal button,#pot7ClockModal input,#pot7ClockModal select{font:inherit}
+#pot7ClockModal .pot7-clock-photo-manage{width:34px;height:34px;display:grid;place-items:center;padding:0;border:0!important;background:transparent!important;color:#fff!important;box-shadow:none!important}
+#pot7ClockModal .pot7-clock-photo-manage svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#pot7ClockModal .pcard{position:relative}
+#pot7ClockModal .pcard.pot7-clock-has-bg{background-size:cover;background-position:center;background-repeat:no-repeat}
+#pot7ClockModal .pcard.pot7-clock-has-bg:before{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(155deg,rgba(20,15,34,.82),rgba(10,9,18,.88));pointer-events:none}
+#pot7ClockModal .pcard>*{position:relative;z-index:1}
 #pot7ClockModal .phead{display:flex;align-items:center;gap:10px;margin-bottom:12px}
 #pot7ClockModal .phead strong{font-size:16px;letter-spacing:.5px;flex:1}
 #pot7ClockModal .pclose{width:34px;height:34px;border:1px solid #ffffff35;border-radius:50%;background:#ffffff12;color:white;font-size:20px}
@@ -9895,53 +10144,193 @@ main .grid > .tile.pot-section-data-tile > strong,
 #pot7ClockModal .pclockinputs{display:flex;gap:6px}
 #pot7ClockModal .pclockinputs input{min-width:0;flex:1}
 #pot7ClockModal .pstatus{font-size:11px;color:#cfc4e8;min-height:16px;margin-top:7px}
+#pot7ClockModal .pot7-clock-accordion{margin:8px 0;border:1px solid #ffffff24;border-radius:12px;background:#ffffff08;overflow:hidden}
+#pot7ClockModal .pot7-clock-accordion>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:43px;padding:0 12px;cursor:pointer;color:#eee;font-size:12px;font-weight:800;letter-spacing:.35px}
+#pot7ClockModal .pot7-clock-accordion>summary::-webkit-details-marker{display:none}
+#pot7ClockModal .pot7-clock-accordion>summary:after{content:"＋";color:#cbb8ff;font-size:17px;font-weight:500}
+#pot7ClockModal .pot7-clock-accordion[open]>summary:after{content:"−"}
+#pot7ClockModal .pot7-clock-accordion{position:relative;touch-action:pan-y}
+#pot7ClockModal .pot7-clock-accordion>summary{user-select:none;-webkit-user-select:none}
+#pot7ClockModal .pot7-clock-accordion>summary{position:relative;isolation:isolate;overflow:visible}
+#pot7ClockModal .pot7-clock-accordion>summary:before{content:"";position:absolute;inset:-3px;border-radius:13px;padding:2px;background:conic-gradient(from 0deg,transparent 0deg,transparent 300deg,#4263ff 330deg,#65d7ff 360deg);opacity:0;pointer-events:none;z-index:-1;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+#pot7ClockModal .pot7-clock-accordion.pot7-hold-ready>summary{color:#fff;transform:translateY(-2px);filter:drop-shadow(0 0 7px #4263ff88)}
+#pot7ClockModal .pot7-clock-accordion.pot7-hold-ready>summary:before{opacity:1;animation:pot7ClockRingSweep .7s linear infinite}
+#pot7ClockModal .pot7-clock-accordion.pot7-moving{opacity:.58;border-color:#8bbcff}
+#pot7ClockModal .pot7-clock-accordion.pot7-swap-target{outline:2px dashed #65d7ff;outline-offset:2px}
+@keyframes pot7ClockRingSweep{to{transform:rotate(360deg)}}
+
+#pot7ClockModal .pot7-clock-accordion-body{padding:0 10px 11px}
+#pot7ClockModal .pot7-clock-accordion-body>.psection{margin:0!important}
+
 @media(max-width:390px){#pot7ClockModal .pgrid{grid-template-columns:1fr}#pot7ClockModal .pcard{padding:12px}}
 </style>
 <div aria-label="Time, date, timezone, calendar and alarm" aria-modal="true" id="pot7ClockModal" role="dialog">
 <div class="pcard">
-<div class="phead"><strong>TIME &amp; DATE</strong><button aria-label="Close" class="pclose" onclick="pot7ClockClose()" type="button">×</button></div>
+<div class="phead"><strong>TIME &amp; DATE</strong><button aria-label="Manage popup background" class="pot7-clock-photo-manage" onclick="pot7ClockBackgroundMenu()" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H9l1.4-1.7h3.2L15 5h2.5A2.5 2.5 0 0 1 20 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12" r="3.4"/></svg></button><button aria-label="Close" class="pclose" onclick="pot7ClockClose()" type="button">×</button></div>
+<input id="pot7ClockBackgroundFile" type="file" accept="image/*" hidden>
+<div id="pot7ClockBackgroundMenu" role="menu" style="display:none;position:absolute;z-index:5;right:54px;top:49px;padding:6px;border:1px solid #ffffff35;border-radius:11px;background:#171426;box-shadow:0 8px 25px #0009">
+ <button type="button" onclick="pot7ClockChooseBackground()" style="display:block;border:0;background:transparent;color:#fff;padding:9px 12px;text-align:left;font-size:12px">Choose photo</button>
+ <button type="button" onclick="pot7ClockRemoveBackground()" style="display:block;border:0;background:transparent;color:#fff;padding:9px 12px;text-align:left;font-size:12px">Remove photo</button>
+</div>
+<script id="pot7-clock-popup-background-manager">
+(()=>{
+ const modal=document.getElementById('pot7ClockModal');
+ if(!modal || modal.dataset.bgManagerReady)return;
+ modal.dataset.bgManagerReady='1';
+ const card=modal.querySelector('.pcard');
+ const input=document.getElementById('pot7ClockBackgroundFile');
+ const menu=document.getElementById('pot7ClockBackgroundMenu');
+ const key='pot7ClockPopupBackground';
+ const apply=data=>{if(data){card.style.backgroundImage='linear-gradient(155deg,rgba(20,15,34,.82),rgba(10,9,18,.88)),url("'+data+'")';card.classList.add('pot7-clock-has-bg');}else{card.style.backgroundImage='';card.classList.remove('pot7-clock-has-bg');}};
+ try{apply(localStorage.getItem(key));}catch(e){}
+ window.pot7ClockBackgroundMenu=()=>{menu.style.display=menu.style.display==='block'?'none':'block';};
+ window.pot7ClockChooseBackground=()=>{menu.style.display='none';input.click();};
+ window.pot7ClockRemoveBackground=()=>{menu.style.display='none';try{localStorage.removeItem(key);}catch(e){}apply('');};
+ input.addEventListener('change',()=>{const file=input.files&&input.files[0];if(!file)return;if(!file.type.startsWith('image/'))return;const reader=new FileReader();reader.onload=()=>{const data=String(reader.result||'');apply(data);try{localStorage.setItem(key,data);}catch(e){alert('Photo is too large to save. Please choose a smaller image.');}};reader.readAsDataURL(file);input.value='';});
+ modal.addEventListener('click',e=>{if(menu.style.display==='block'&&!e.target.closest('#pot7ClockBackgroundMenu,.pot7-clock-photo-manage'))menu.style.display='none';});
+})();
+</script>
+
 <div class="pnow"><div class="pnowtime" id="pot7ClockNowTime">--:--:--</div><div class="pnowdate" id="pot7ClockNowDate">-- -- ----</div></div>
-<div class="psection" style="margin-bottom:10px">
-<div class="plabel">TIME ZONE · COUNTRY · LOCATION</div>
-<select class="pfield" id="pot7ClockZone">
-<option value="Asia/Kolkata">India · Pune / Mumbai / New Delhi (IST)</option><option value="UTC">UTC · Coordinated Universal Time</option><option value="Asia/Dubai">UAE · Dubai (GST)</option><option value="Asia/Singapore">Singapore · Singapore Time</option><option value="Asia/Tokyo">Japan · Tokyo (JST)</option><option value="Europe/London">United Kingdom · London</option><option value="Europe/Paris">France · Paris</option><option value="America/New_York">USA · New York</option><option value="America/Los_Angeles">USA · Los Angeles</option><option value="Australia/Sydney">Australia · Sydney</option>
-</select>
-<div class="pstatus" id="pot7ClockZoneInfo"></div>
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:9px">
-<label style="font-size:11px;color:#cfc4e8">TIME FORMAT
-     <select class="pfield" id="pot7ClockTimeFormat" style="margin-top:4px"><option value="24">24-hour · 14:35:08</option><option value="12">12-hour · 02:35:08 PM</option></select>
-</label>
-<label style="font-size:11px;color:#cfc4e8">DATE FORMAT
-     <select class="pfield" id="pot7ClockDateFormat" style="margin-top:4px"><option value="DD/MM/YYYY">DD-MM-YYYY</option><option value="MM/DD/YYYY">MM-DD-YYYY</option><option value="YYYY-MM-DD">YYYY-MM-DD</option><option value="DD MMM YYYY">DD MMM YYYY</option><option value="ddd, DD MMM YYYY">Day, DD MMM YYYY</option></select>
-</label>
-</div>
-</div>
-<div class="pgrid">
-<section class="psection">
-<div class="pcalhead"><button onclick="pot7ClockMonth(-1)" type="button">‹</button><strong id="pot7ClockMonthLabel" style="font-size:13px"></strong><button onclick="pot7ClockMonth(1)" type="button">›</button></div>
-<div class="pcalgrid" id="pot7ClockCalendar"></div>
-<div class="pstatus" id="pot7ClockSelectedDate"></div>
-<div id="pot7ClockHolidayRegister" style="margin-top:10px;padding-top:9px;border-top:1px solid #ffffff24">
-<div style="font-size:11px;font-weight:800;letter-spacing:.6px;color:#d9caff;margin-bottom:7px">SUNDAYS &amp; HOLIDAYS</div>
-<div id="pot7ClockHolidayList" style="display:grid;gap:5px"></div>
-<div class="pstatus" id="pot7ClockHolidayFootnote" style="margin-top:6px">Maharashtra public holidays · 2026</div>
-</div>
-</section>
-<section class="psection">
-<div class="plabel">DIAL CLOCK · SET TIME</div>
-<div aria-label="Tap dial to set hour and minute" class="pdial" id="pot7ClockDial">
-<div class="phand phour" id="pot7ClockHourHand"></div><div class="phand pminute" id="pot7ClockMinuteHand"></div><div class="pcenter"></div>
-</div>
-<div class="pclockinputs"><input aria-label="Hour" class="pfield" id="pot7ClockHour" max="23" min="0" type="number"/><input aria-label="Minute" class="pfield" id="pot7ClockMinute" max="59" min="0" type="number"/></div>
-<button class="pbtn" onclick="pot7ClockApplyTime()" style="width:100%;margin-top:7px" type="button">Apply Time</button>
-</section>
-</div>
-<section class="psection" style="margin-top:10px">
-<div class="plabel">SET ALARM</div>
-<input class="pfield" id="pot7ClockAlarm" step="1" type="datetime-local"/>
-<div style="display:flex;gap:7px;margin-top:8px"><button class="pbtn" onclick="pot7ClockSetAlarm()" type="button">Set Alarm</button><button class="pbtn" onclick="pot7ClockClearAlarm()" style="background:#ffffff12" type="button">Clear Alarm</button></div>
-<div class="pstatus" id="pot7ClockAlarmStatus">No alarm set.</div>
-</section>
+
+<details class="pot7-clock-accordion" open>
+ <summary>TIME ZONE &amp; LOCATION</summary>
+ <div class="pot7-clock-accordion-body">
+  <section class="psection">
+   <div class="plabel">TIME ZONE · COUNTRY · LOCATION</div>
+   <select class="pfield" id="pot7ClockZone">
+    <option value="Asia/Kolkata">India · Pune / Mumbai / New Delhi (IST)</option><option value="UTC">UTC · Coordinated Universal Time</option><option value="Asia/Dubai">UAE · Dubai (GST)</option><option value="Asia/Singapore">Singapore · Singapore Time</option><option value="Asia/Tokyo">Japan · Tokyo (JST)</option><option value="Europe/London">United Kingdom · London</option><option value="Europe/Paris">France · Paris</option><option value="America/New_York">USA · New York</option><option value="America/Los_Angeles">USA · Los Angeles</option><option value="Australia/Sydney">Australia · Sydney</option>
+   </select>
+   <div class="pstatus" id="pot7ClockZoneInfo"></div>
+  </section>
+ </div>
+</details>
+
+<details class="pot7-clock-accordion">
+ <summary>TIME FORMAT</summary>
+ <div class="pot7-clock-accordion-body">
+  <section class="psection">
+   <label style="font-size:11px;color:#cfc4e8">TIME FORMAT
+    <select class="pfield" id="pot7ClockTimeFormat" style="margin-top:4px"><option value="24">24-hour · 14:35:08</option><option value="12">12-hour · 02:35:08 PM</option></select>
+   </label>
+  </section>
+ </div>
+</details>
+
+<details class="pot7-clock-accordion">
+ <summary>DATE FORMAT</summary>
+ <div class="pot7-clock-accordion-body">
+  <section class="psection">
+   <label style="font-size:11px;color:#cfc4e8">DATE FORMAT
+    <select class="pfield" id="pot7ClockDateFormat" style="margin-top:4px"><option value="DD/MM/YYYY">DD-MM-YYYY</option><option value="MM/DD/YYYY">MM-DD-YYYY</option><option value="YYYY-MM-DD">YYYY-MM-DD</option><option value="DD MMM YYYY">DD MMM YYYY</option><option value="ddd, DD MMM YYYY">Day, DD MMM YYYY</option></select>
+   </label>
+  </section>
+ </div>
+</details>
+
+<details class="pot7-clock-accordion">
+ <summary>CALENDAR</summary>
+ <div class="pot7-clock-accordion-body">
+  <section class="psection">
+   <div class="pcalhead"><button onclick="pot7ClockMonth(-1)" type="button">‹</button><strong id="pot7ClockMonthLabel" style="font-size:13px"></strong><button onclick="pot7ClockMonth(1)" type="button">›</button></div>
+   <div class="pcalgrid" id="pot7ClockCalendar"></div>
+   <div class="pstatus" id="pot7ClockSelectedDate"></div>
+  </section>
+ </div>
+</details>
+
+<details class="pot7-clock-accordion">
+ <summary>HOLIDAYS</summary>
+ <div class="pot7-clock-accordion-body">
+  <section class="psection">
+   <div style="font-size:11px;font-weight:800;letter-spacing:.6px;color:#d9caff;margin-bottom:7px">SUNDAYS &amp; HOLIDAYS</div>
+   <div id="pot7ClockHolidayList" style="display:grid;gap:5px"></div>
+   <div class="pstatus" id="pot7ClockHolidayFootnote" style="margin-top:6px">Maharashtra public holidays · 2026</div>
+  </section>
+ </div>
+</details>
+
+<details class="pot7-clock-accordion">
+ <summary>MANUAL TIME</summary>
+ <div class="pot7-clock-accordion-body">
+  <section class="psection">
+   <div class="plabel">DIAL CLOCK · SET TIME</div>
+   <div aria-label="Tap dial to set hour and minute" class="pdial" id="pot7ClockDial">
+    <div class="phand phour" id="pot7ClockHourHand"></div><div class="phand pminute" id="pot7ClockMinuteHand"></div><div class="pcenter"></div>
+   </div>
+   <div class="pclockinputs"><input aria-label="Hour" class="pfield" id="pot7ClockHour" max="23" min="0" type="number"/><input aria-label="Minute" class="pfield" id="pot7ClockMinute" max="59" min="0" type="number"/></div>
+   <button class="pbtn" onclick="pot7ClockApplyTime()" style="width:100%;margin-top:7px" type="button">Apply Time</button>
+  </section>
+ </div>
+</details>
+
+<details class="pot7-clock-accordion">
+ <summary>MANUAL DATE</summary>
+ <div class="pot7-clock-accordion-body">
+  <section class="psection">
+   <div class="plabel">SELECT DATE FROM CALENDAR</div>
+   <div class="pstatus">Open Calendar above and select a date. The selected date will be used when you apply the settings.</div>
+   <div class="pstatus" id="pot7ClockManualDateStatus">No manual date selected separately.</div>
+  </section>
+ </div>
+</details>
+
+<details class="pot7-clock-accordion">
+ <summary>ALARM</summary>
+ <div class="pot7-clock-accordion-body">
+  <section class="psection">
+   <div class="plabel">SET ALARM</div>
+   <input class="pfield" id="pot7ClockAlarm" step="1" type="datetime-local"/>
+   <div style="display:flex;gap:7px;margin-top:8px"><button class="pbtn" onclick="pot7ClockSetAlarm()" type="button">Set Alarm</button><button class="pbtn" onclick="pot7ClockClearAlarm()" style="background:#ffffff12" type="button">Clear Alarm</button></div>
+   <div class="pstatus" id="pot7ClockAlarmStatus">No alarm set.</div>
+  </section>
+ </div>
+</details>
+
+
+<details class="pot7-clock-accordion" draggable="true" data-pot7-movable="stopwatch">
+ <summary><span>STOPWATCH</span></summary>
+ <div class="pot7-clock-accordion-body"><section class="psection">
+  <div id="pot7StopwatchDisplay" class="pnowtime" style="text-align:center;font-size:28px">00:00:00.00</div>
+  <div style="display:flex;gap:7px;margin-top:9px;flex-wrap:wrap">
+   <button class="pbtn" type="button" onclick="pot7StopwatchStart()">Start</button>
+   <button class="pbtn" type="button" onclick="pot7StopwatchPause()">Pause</button>
+   <button class="pbtn" type="button" onclick="pot7StopwatchLap()">Lap</button>
+   <button class="pbtn" type="button" onclick="pot7StopwatchReset()">Reset</button>
+  </div><div id="pot7StopwatchLaps" class="pstatus"></div>
+ </section></div>
+</details>
+
+<details class="pot7-clock-accordion" draggable="true" data-pot7-movable="timer">
+ <summary><span>TIMER / COUNTDOWN</span></summary>
+ <div class="pot7-clock-accordion-body"><section class="psection">
+  <div id="pot7CountdownDisplay" class="pnowtime" style="text-align:center;font-size:28px">00:00</div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:9px">
+   <label class="plabel">MINUTES<input class="pfield" id="pot7CountdownMinutes" type="number" min="0" max="999" value="5"/></label>
+   <label class="plabel">SECONDS<input class="pfield" id="pot7CountdownSeconds" type="number" min="0" max="59" value="0"/></label>
+  </div>
+  <div style="display:flex;gap:7px;margin-top:9px;flex-wrap:wrap">
+   <button class="pbtn" type="button" onclick="pot7CountdownStart()">Start</button>
+   <button class="pbtn" type="button" onclick="pot7CountdownPause()">Pause</button>
+   <button class="pbtn" type="button" onclick="pot7CountdownReset()">Reset</button>
+  </div><div id="pot7CountdownStatus" class="pstatus">Set a duration and press Start.</div>
+ </section></div>
+</details>
+
+<details class="pot7-clock-accordion" draggable="true" data-pot7-movable="calculator">
+ <summary><span>CALCULATOR</span></summary>
+ <div class="pot7-clock-accordion-body"><section class="psection">
+  <input id="pot7CalcDisplay" class="pfield" type="text" inputmode="decimal" placeholder="Enter calculation (e.g. 125*4)" style="height:46px;font-size:18px;text-align:right"/>
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px">
+   <button class="pbtn" type="button" onclick="pot7CalcKey('7')">7</button><button class="pbtn" type="button" onclick="pot7CalcKey('8')">8</button><button class="pbtn" type="button" onclick="pot7CalcKey('9')">9</button><button class="pbtn" type="button" onclick="pot7CalcKey('/')">÷</button>
+   <button class="pbtn" type="button" onclick="pot7CalcKey('4')">4</button><button class="pbtn" type="button" onclick="pot7CalcKey('5')">5</button><button class="pbtn" type="button" onclick="pot7CalcKey('6')">6</button><button class="pbtn" type="button" onclick="pot7CalcKey('*')">×</button>
+   <button class="pbtn" type="button" onclick="pot7CalcKey('1')">1</button><button class="pbtn" type="button" onclick="pot7CalcKey('2')">2</button><button class="pbtn" type="button" onclick="pot7CalcKey('3')">3</button><button class="pbtn" type="button" onclick="pot7CalcKey('-')">−</button>
+   <button class="pbtn" type="button" onclick="pot7CalcKey('0')">0</button><button class="pbtn" type="button" onclick="pot7CalcKey('.')">.</button><button class="pbtn" type="button" onclick="pot7CalcKey('(')">(</button><button class="pbtn" type="button" onclick="pot7CalcKey(')')">)</button>
+   <button class="pbtn" type="button" onclick="pot7CalcClear()">C</button><button class="pbtn" type="button" onclick="pot7CalcBack()">⌫</button><button class="pbtn" type="button" onclick="pot7CalcKey('+')">+</button><button class="pbtn" type="button" onclick="pot7CalcEquals()">=</button>
+  </div><div id="pot7CalcStatus" class="pstatus">Calculator</div>
+ </section></div>
+</details>
+
 <button class="pbtn" onclick="pot7ClockApplySettings()" style="width:100%;min-height:42px;margin-top:11px;font-weight:750" type="button">APPLY TO MAIN DASHBOARD</button>
 <div class="pstatus" id="pot7ClockApplyStatus" style="text-align:center;margin-top:6px">Changes apply to the main dashboard when you tap Apply.</div>
 <div class="pstatus" style="text-align:center;margin-top:6px">Displayed time updates every second · Alarm works while POT 7 remains open.</div>
@@ -10097,6 +10486,100 @@ main .grid > .tile.pot-section-data-tile > strong,
  };
  $('pot7ClockModal').addEventListener('click',e=>{if(e.target===$('pot7ClockModal'))window.pot7ClockClose();});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('pot7ClockModal').style.display==='flex')window.pot7ClockClose();});
+ // Stopwatch
+ let swElapsed=0,swStarted=0,swInterval=null,swLaps=[];
+ function swValue(){return swElapsed+(swStarted?Date.now()-swStarted:0);}
+ function swRender(){
+  const ms=swValue(),cs=Math.floor(ms/10)%100,sec=Math.floor(ms/1000)%60,min=Math.floor(ms/60000)%60,hr=Math.floor(ms/3600000);
+  $('pot7StopwatchDisplay').textContent=pad(hr)+':'+pad(min)+':'+pad(sec)+'.'+pad(cs);
+ }
+ window.pot7StopwatchStart=()=>{if(swStarted)return;swStarted=Date.now();swInterval=setInterval(swRender,50);};
+ window.pot7StopwatchPause=()=>{if(!swStarted)return;swElapsed=swValue();swStarted=0;clearInterval(swInterval);swRender();};
+ window.pot7StopwatchReset=()=>{swElapsed=0;swStarted=0;clearInterval(swInterval);swLaps=[];$('pot7StopwatchLaps').textContent='';swRender();};
+ window.pot7StopwatchLap=()=>{if(!swStarted)return;swLaps.push(swValue());$('pot7StopwatchLaps').textContent=swLaps.map((v,i)=>'Lap '+(i+1)+': '+Math.floor(v/60000)+':'+pad(Math.floor(v/1000)%60)+'.'+pad(Math.floor(v/10)%100)).join(' · ');};
+ // Countdown timer
+ let cdRemaining=0,cdEnd=0,cdInterval=null,cdRunning=false;
+ function cdRender(){
+  const left=cdRunning?Math.max(0,cdEnd-Date.now()):cdRemaining;
+  const total=Math.ceil(left/1000);$('pot7CountdownDisplay').textContent=pad(Math.floor(total/60))+':'+pad(total%60);
+  if(cdRunning&&left<=0){cdRunning=false;cdRemaining=0;clearInterval(cdInterval);$('pot7CountdownStatus').textContent='Timer finished!';try{if('vibrate'in navigator)navigator.vibrate([250,120,250]);}catch(_){}}
+ }
+ window.pot7CountdownStart=()=>{
+  if(cdRunning)return;
+  if(cdRemaining<=0){const m=Math.max(0,Math.min(999,Number($('pot7CountdownMinutes').value)||0)),s=Math.max(0,Math.min(59,Number($('pot7CountdownSeconds').value)||0));cdRemaining=(m*60+s)*1000;}
+  if(cdRemaining<=0){$('pot7CountdownStatus').textContent='Enter a duration greater than zero.';return;}
+  cdEnd=Date.now()+cdRemaining;cdRunning=true;$('pot7CountdownStatus').textContent='Countdown running.';clearInterval(cdInterval);cdInterval=setInterval(cdRender,200);cdRender();
+ };
+ window.pot7CountdownPause=()=>{if(!cdRunning)return;cdRemaining=Math.max(0,cdEnd-Date.now());cdRunning=false;clearInterval(cdInterval);cdRender();$('pot7CountdownStatus').textContent='Paused.';};
+ window.pot7CountdownReset=()=>{cdRunning=false;clearInterval(cdInterval);cdRemaining=0;$('pot7CountdownDisplay').textContent='00:00';$('pot7CountdownStatus').textContent='Reset.';};
+ // Calculator: evaluate only arithmetic characters, never arbitrary input.
+ window.pot7CalcKey=k=>{$('pot7CalcDisplay').value+=k;};
+ window.pot7CalcClear=()=>{$('pot7CalcDisplay').value='';$('pot7CalcStatus').textContent='Cleared.';};
+ window.pot7CalcBack=()=>{$('pot7CalcDisplay').value=$('pot7CalcDisplay').value.slice(0,-1);};
+ window.pot7CalcEquals=()=>{
+  const field=$('pot7CalcDisplay'),expr=field.value.trim();
+  if(!expr||!/^[0-9+\-*/().\s]+$/.test(expr)){$('pot7CalcStatus').textContent='Invalid expression.';return;}
+  try{const result=Function('"use strict";return ('+expr+')')();if(!Number.isFinite(result))throw new Error();field.value=String(Number(result.toFixed(10)));$('pot7CalcStatus').textContent='Result';}
+  catch(_){$('pot7CalcStatus').textContent='Calculation error.';}
+ };
+ // Match POT 7 Section/Module movement: hold 0.5s, blue ring, then drag and swap.
+ const accordionHost=$('pot7ClockModal').querySelector('.pcard');
+ let moveSource=null,moveTimer=null,moveReady=false,movePointer=null,moveX=0,moveY=0,moveTarget=null;
+ function resetMove(){
+  clearTimeout(moveTimer);
+  if(moveSource){moveSource.classList.remove('pot7-hold-ready','pot7-moving');}
+  if(moveTarget)moveTarget.classList.remove('pot7-swap-target');
+  moveSource=null;moveTarget=null;moveReady=false;movePointer=null;
+ }
+ function findAccordionAt(x,y){
+  const el=document.elementFromPoint(x,y)?.closest('.pot7-clock-accordion');
+  return el&&accordionHost.contains(el)?el:null;
+ }
+ function swapAccordionPositions(a,b){
+  if(!a||!b||a===b)return;
+  const parent=a.parentNode;
+  const aNext=a.nextSibling,bNext=b.nextSibling;
+  const marker=document.createComment('pot7-accordion-swap');
+  parent.insertBefore(marker,a);
+  if(aNext===b){parent.insertBefore(a,bNext);parent.insertBefore(b,marker);}
+  else if(bNext===a){parent.insertBefore(b,aNext);parent.insertBefore(a,marker);}
+  else{parent.insertBefore(a,bNext);parent.insertBefore(b,marker);}
+  marker.remove();
+ }
+ accordionHost.querySelectorAll('.pot7-clock-accordion').forEach(item=>{
+  item.draggable=false;
+  const head=item.querySelector(':scope > summary');
+  if(!head)return;
+  head.addEventListener('pointerdown',e=>{
+   if(e.button!==undefined&&e.button!==0)return;
+   if(e.target.closest('button,input,select,textarea,a'))return;
+   resetMove();moveSource=item;movePointer=e.pointerId;moveX=e.clientX;moveY=e.clientY;
+   moveTimer=setTimeout(()=>{
+    moveReady=true;item.classList.add('pot7-hold-ready');
+    try{navigator.vibrate?.(25);}catch(_){}
+   },500);
+  });
+  head.addEventListener('pointermove',e=>{
+   if(moveSource!==item||e.pointerId!==movePointer)return;
+   if(!moveReady){
+    if(Math.hypot(e.clientX-moveX,e.clientY-moveY)>12)resetMove();
+    return;
+   }
+   e.preventDefault();
+   item.classList.add('pot7-moving');
+   const target=findAccordionAt(e.clientX,e.clientY);
+   if(moveTarget&&moveTarget!==target)moveTarget.classList.remove('pot7-swap-target');
+   moveTarget=target&&target!==item?target:null;
+   if(moveTarget)moveTarget.classList.add('pot7-swap-target');
+  });
+  const finish=e=>{
+   if(moveSource!==item||e.pointerId!==movePointer)return;
+   if(moveReady&&moveTarget)swapAccordionPositions(item,moveTarget);
+   resetMove();
+  };
+  head.addEventListener('pointerup',finish);
+  head.addEventListener('pointercancel',resetMove);
+ });
  drawDial();scheduleAlarm();
 })();
 </script>
