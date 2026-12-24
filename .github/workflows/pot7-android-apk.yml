@@ -108,27 +108,57 @@ jobs:
 
           echo "Native Bridge and File Picker checks passed."
 
-      - name: Build POT 7 Debug APK
+      - name: Set Up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android Build Tools
+        run: sdkmanager "build-tools;35.0.0"
+
+      - name: Build POT 7 Release APK (unsigned)
         working-directory: android-app
         run: |
-          gradle --no-daemon assembleDebug
+          set -euo pipefail
+          gradle --no-daemon assembleRelease
 
-      - name: Verify APK Output
+      - name: Sign POT 7 APK with Permanent Keystore
+        env:
+          POT7_KEYSTORE_BASE64: ${{ secrets.POT7_KEYSTORE_BASE64 }}
+          POT7_KEYSTORE_PASSWORD: ${{ secrets.POT7_KEYSTORE_PASSWORD }}
         run: |
-          set -e
-          APK="android-app/app/build/outputs/apk/debug/app-debug.apk"
+          set -euo pipefail
 
-          if [ ! -s "$APK" ]; then
-            echo "ERROR: APK was not generated."
+          if [ -z "${POT7_KEYSTORE_BASE64:-}" ] || [ -z "${POT7_KEYSTORE_PASSWORD:-}" ]; then
+            echo "ERROR: Required GitHub Actions signing secrets are missing."
             exit 1
           fi
 
-          ls -lh "$APK"
+          KEYSTORE="$RUNNER_TEMP/pot7-release.jks"
+          UNSIGNED_APK="android-app/app/build/outputs/apk/release/app-release-unsigned.apk"
+          ALIGNED_APK="$RUNNER_TEMP/POT7-aligned.apk"
+          SIGNED_APK="$RUNNER_TEMP/POT7-Android.apk"
+
+          printf '%s' "$POT7_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          test -s "$KEYSTORE"
+          test -s "$UNSIGNED_APK"
+
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          "$BUILD_TOOLS/zipalign" -f -p 4 "$UNSIGNED_APK" "$ALIGNED_APK"
+
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks "$KEYSTORE" \
+            --ks-key-alias pot7 \
+            --ks-pass env:POT7_KEYSTORE_PASSWORD \
+            --key-pass env:POT7_KEYSTORE_PASSWORD \
+            --out "$SIGNED_APK" \
+            "$ALIGNED_APK"
+
+          "$BUILD_TOOLS/apksigner" verify --verbose "$SIGNED_APK"
+          ls -lh "$SIGNED_APK"
 
       - name: Upload POT 7 APK
         uses: actions/upload-artifact@v4
         with:
           name: POT7-Android-APK
-          path: android-app/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ runner.temp }}/POT7-Android.apk
           if-no-files-found: error
           retention-days: 30
