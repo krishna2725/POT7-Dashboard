@@ -55,6 +55,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
           ASSET_DIR="android-app/app/src/main/assets/POT7-Dashboard"
           mkdir -p "$ASSET_DIR"
 
@@ -72,20 +73,28 @@ jobs:
       - name: Verify Native Bridge
         run: |
           set -euo pipefail
+
           MAIN="android-app/app/src/main/java/com/pot7/dashboard/MainActivity.kt"
+
           test -s "$MAIN"
           grep -q 'POT7NativeGesture' "$MAIN"
           grep -q 'onShowFileChooser' "$MAIN"
 
       - name: Set Up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          accept-android-sdk-licenses: true
+          packages: platform-tools
 
       - name: Install Android Build Tools
-        run: sdkmanager "build-tools;35.0.0"
+        run: |
+          sdkmanager --install "build-tools;35.0.0"
+          yes | sdkmanager --licenses >/dev/null || true
 
       - name: Build Release APK
         working-directory: android-app
-        run: gradle --no-daemon assembleRelease
+        run: |
+          gradle --no-daemon assembleRelease
 
       - name: Sign APK with Permanent Keystore
         env:
@@ -105,6 +114,7 @@ jobs:
           SIGNED_APK="$RUNNER_TEMP/POT7-Android.apk"
 
           printf '%s' "$POT7_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+
           test -s "$KEYSTORE"
           test -s "$UNSIGNED_APK"
 
@@ -121,6 +131,7 @@ jobs:
             "$ALIGNED_APK"
 
           "$BUILD_TOOLS/apksigner" verify --verbose "$SIGNED_APK"
+
           ls -lh "$SIGNED_APK"
 
       - name: Upload Signed POT 7 APK
