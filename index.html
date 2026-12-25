@@ -4955,6 +4955,21 @@ function attachRenameButton(tile,originalName,userModule){
     const builtinKey=String(tile.dataset.builtinModule||originalName).trim();
     names[builtinKey]=clean;
     localStorage.setItem(POT_BUILTIN_RENAME_KEY,JSON.stringify(names));
+    // Also persist the display name alongside the built-in replacement record.
+    // This keeps the Main/Built-in Module rename attached to its immutable key
+    // even when the replacement file is restored from IndexedDB on reload.
+    const replacement=await getBuiltinOverride(builtinKey);
+    if(replacement){
+     replacement.displayName=clean;
+     const db=await openModuleDB();
+     await new Promise((resolve,reject)=>{
+      const tx=db.transaction('builtinOverrides','readwrite');
+      tx.objectStore('builtinOverrides').put(replacement);
+      tx.oncomplete=()=>{db.close();resolve();};
+      tx.onerror=()=>{const err=tx.error||new Error('Could not save built-in module name');db.close();reject(err);};
+      tx.onabort=()=>{const err=tx.error||new Error('Built-in module name save aborted');db.close();reject(err);};
+     });
+    }
    }
    if(strong)strong.textContent=clean;
    if(userModule)edit.setAttribute("aria-label","Edit "+clean+" module name");
@@ -6421,7 +6436,13 @@ function addBuiltinDeleteOptions(){
  tiles.forEach(tile=>{
    const label=(tile.dataset.builtinModule||(tile.querySelector("strong")?.textContent||"Module")).replace(/^\d+\.\s*/,"").trim();
    tile.dataset.builtinModule=label;
-   getBuiltinOverride(label).then(saved=>{if(saved&&saved.filename)potUpdateBuiltinCard(label,saved.filename,saved.kind||'html',saved.thumbnail||'');}).catch(console.error);
+   getBuiltinOverride(label).then(saved=>{
+    if(saved&&saved.filename){
+     potUpdateBuiltinCard(label,saved.filename,saved.kind||'html',saved.thumbnail||'');
+     const persistedName=saved.displayName||getBuiltinModuleNames()[label];
+     if(persistedName){const title=tile.querySelector('strong');if(title){title.textContent=persistedName;title.title=persistedName;}}
+    }
+   }).catch(console.error);
    const savedName=getBuiltinModuleNames()[label];
    if(savedName){const title=tile.querySelector("strong");if(title)title.textContent=savedName;}
    if(hidden.includes(label)){tile.style.display="none";return;}
