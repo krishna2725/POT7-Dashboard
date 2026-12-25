@@ -493,6 +493,53 @@ class MainActivity : FragmentActivity() {
         @JavascriptInterface
         fun getBrightnessPercent(): Int = currentBrightnessPercent
 
+        // Dashboard controls use the device-wide Android brightness setting.
+        @JavascriptInterface
+        fun hasWriteSettingsPermission(): Boolean = android.provider.Settings.System.canWrite(this@MainActivity)
+
+        @JavascriptInterface
+        fun getSystemBrightnessPercent(): Int {
+            val raw = android.provider.Settings.System.getInt(
+                contentResolver, android.provider.Settings.System.SCREEN_BRIGHTNESS, 128
+            )
+            return ((raw.coerceIn(0, 255) / 255f) * 100f).toInt().coerceIn(1, 100)
+        }
+
+        @JavascriptInterface
+        fun setSystemBrightness(percent: Int) {
+            val safePercent = percent.coerceIn(1, 100)
+            runOnUiThread {
+                if (!android.provider.Settings.System.canWrite(this@MainActivity)) {
+                    try {
+                        val intent = Intent(
+                            android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS,
+                            Uri.parse("package:$packageName")
+                        )
+                        startActivity(intent)
+                        Toast.makeText(this@MainActivity, "Allow modify system settings for POT 7, then return to the app.", Toast.LENGTH_LONG).show()
+                    } catch (_: Exception) {
+                        Toast.makeText(this@MainActivity, "Unable to open system brightness permission settings.", Toast.LENGTH_LONG).show()
+                    }
+                    return@runOnUiThread
+                }
+                try {
+                    android.provider.Settings.System.putInt(
+                        contentResolver,
+                        android.provider.Settings.System.SCREEN_BRIGHTNESS,
+                        (safePercent * 255 / 100).coerceIn(1, 255)
+                    )
+                    val params = window.attributes
+                    params.screenBrightness = -1f
+                    window.attributes = params
+                } catch (_: SecurityException) {
+                    Toast.makeText(this@MainActivity, "System brightness permission is not granted.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun setSystemVolume(percent: Int) = setVolumePercent(percent)
+
         @JavascriptInterface
         fun setBrightnessPercent(percent: Int) {
             val safePercent = percent.coerceIn(1, 100)

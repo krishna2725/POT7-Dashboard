@@ -14,3 +14,9 @@ Open `android-app` in Android Studio or use the repository's Gradle build workfl
 
 ## Important validation note
 This source archive contains the native implementation, but it has not been built or tested on a physical Android device in this environment. Test the left/right edge swipes on the target phone and confirm player controls, scrolling, and touch targets remain usable before distributing the APK.
+
+System brightness controls now use the registered `POT7NativeGesture` WebView bridge.
+The app declares `WRITE_SETTINGS`; on first system-brightness change Android opens
+its special Modify system settings screen. Grant POT 7 permission and return to
+POT 7, then move the system brightness slider again. App-window brightness and
+existing Player / APK-wide native gesture controls remain available.
