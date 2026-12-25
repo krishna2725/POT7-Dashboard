@@ -3700,6 +3700,13 @@ function potApplyFormatCard(tile,kind,thumbnail,filename){
   title.textContent=String(filename);
   title.title=String(filename);
  }
+ // A saved rename takes precedence over the replacement file's filename.
+ // The replacement remains the card content; only its displayed module name
+ // follows the user's saved built-in-module rename.
+ if(title && tile.dataset.builtinModule){
+  const savedBuiltinName=getBuiltinModuleNames()[String(tile.dataset.builtinModule)];
+  if(savedBuiltinName){title.textContent=savedBuiltinName;title.title=savedBuiltinName;}
+ }
  if(moduleLabel){
   moduleLabel.textContent='';
   moduleLabel.style.display='none';
@@ -4942,7 +4949,11 @@ function attachRenameButton(tile,originalName,userModule){
     if(mod)mod.name=clean;
    }else{
     const names=getBuiltinModuleNames();
-    names[originalName]=clean;
+    // Use the immutable built-in module identity, not the replacement filename
+    // currently displayed on the card. This keeps the rename attached to the
+    // original built-in module across replacement and reload.
+    const builtinKey=String(tile.dataset.builtinModule||originalName).trim();
+    names[builtinKey]=clean;
     localStorage.setItem(POT_BUILTIN_RENAME_KEY,JSON.stringify(names));
    }
    if(strong)strong.textContent=clean;
