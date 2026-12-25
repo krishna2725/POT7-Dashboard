@@ -4907,9 +4907,16 @@ function attachRenameButton(tile,originalName,userModule){
  edit.addEventListener("pointerdown",e=>{e.stopPropagation();e.stopImmediatePropagation();},true);
  edit.addEventListener("click",async e=>{
   e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+  // One rename dialog globally: replaced User Modules can have both the
+  // original-module and replacement-card rename handlers in the same tap path.
+  if(window.__potRenameDialogActive)return;
+  window.__potRenameDialogActive=true;
   const strong=tile.querySelector("strong");
   const current=(strong?.textContent||originalName).trim();
-  const next=await window.pot7ActionInput("RENAME MODULE","Enter a new name for “"+current+"”.",current,"#7654c8");
+  let next;
+  try{next=await window.pot7ActionInput("RENAME MODULE","Enter a new name for “"+current+"”.",current,"#7654c8");}
+  catch(err){window.__potRenameDialogActive=false;throw err;}
+  window.__potRenameDialogActive=false;
   if(next===null)return;
   const clean=next.trim();
   if(!clean){alert("Module name cannot be empty.");return;}
