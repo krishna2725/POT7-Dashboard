@@ -41,6 +41,7 @@ class MainActivity : FragmentActivity() {
         private const val FILE_PICKER_REQUEST = 7107
         private const val JSON_SAVE_REQUEST = 7108
         private const val PREFS = "mypot_native_security"
+        private const val BUILTIN_RENAME_PREFS = "pot7_builtin_module_renames_v1"
         private const val PIN_SALT = "pin_salt"
         private const val PIN_HASH = "pin_hash"
         private const val BG_URI = "background_uri"
@@ -90,22 +91,26 @@ class MainActivity : FragmentActivity() {
         requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         assetLoader = WebViewAssetLoader.Builder().setDomain("krishna2725.github.io")
-            .addPathHandler("/POT7-Dashboard/", WebViewAssetLoader.AssetsPathHandler(this)).build()
+            .addPathHandler("/", WebViewAssetLoader.AssetsPathHandler(this)).build()
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 val wv = webView
                 if (!unlocked || wv == null) return
                 if (backCheckInProgress) return
                 backCheckInProgress = true
-                wv.evaluateJavascript("(function(){const s=document.getElementById('moduleScreen');if(!s)return false;const c=getComputedStyle(s),r=s.getBoundingClientRect();return c.display!=='none'&&r.width>0&&r.height>0;})();") { result ->
+                // Ask POT 7 to close the currently active viewer/module directly. Do not
+                // consume a generic WebView history entry: module screens maintain their own
+                // history guards, and mixing both back stacks can skip the module close step.
+                wv.evaluateJavascript("(function(){try{return window.pot7HandleNativeBack?window.pot7HandleNativeBack():false}catch(e){return false}})();") { result ->
                     backCheckInProgress = false
                     if (isFinishing || isDestroyed) return@evaluateJavascript
-                    if (result == "true") {
-                        // The Android system edge-back gesture reaches this native callback.
-                        // Forward it into the dashboard's shared module history lifecycle so
-                        // created and built-in modules both reveal the header / close identically.
-                        wv.evaluateJavascript("history.back();", null)
-                    } else {
+                    // WebView returns a JSON-encoded JavaScript result. Accept both
+                    // boolean and quoted boolean forms across WebView versions.
+                    val handled = result?.trim()?.trim('"') == "true"
+                    if (!handled) {
+                        // Only fall back to WebView history when POT 7 reports that
+                        // no viewer/module is open. Never consume a second edge-swipe
+                        // while the first JavaScript close request is still pending.
                         if (wv.canGoBack()) wv.goBack() else finish()
                     }
                 }
@@ -577,6 +582,26 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    /** Durable Built-in Module names stored by Android, independent of WebView storage. */
+    inner class Pot7BuiltinRenameBridge {
+        private val renamePrefs by lazy { getSharedPreferences(BUILTIN_RENAME_PREFS, MODE_PRIVATE) }
+
+        @JavascriptInterface
+        fun getBuiltinModuleName(moduleKey: String?): String {
+            val key = moduleKey?.trim().orEmpty()
+            if (key.isEmpty()) return ""
+            return renamePrefs.getString(key, "") ?: ""
+        }
+
+        @JavascriptInterface
+        fun setBuiltinModuleName(moduleKey: String?, moduleName: String?): Boolean {
+            val key = moduleKey?.trim().orEmpty()
+            val name = moduleName?.trim().orEmpty()
+            if (key.isEmpty() || name.isEmpty()) return false
+            return renamePrefs.edit().putString(key, name).commit()
+        }
+    }
+
     /** Receives generated Blob downloads from the trusted POT 7 page and saves them natively. */
     inner class Pot7DownloadBridge {
         @JavascriptInterface
@@ -749,7 +774,9 @@ class MainActivity : FragmentActivity() {
             }
 
             override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): android.webkit.WebResourceResponse? {
-                if (offlineMode && request != null) assetLoader.shouldInterceptRequest(request.url)?.let { return it }
+                // Always serve POT 7 dashboard files from the APK bundle, online or offline.
+                // Keep the HTTPS GitHub origin so WebView localStorage retains the same origin.
+                if (request != null) assetLoader.shouldInterceptRequest(request.url)?.let { return it }
                 return super.shouldInterceptRequest(view, request)
             }
             override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: android.webkit.WebResourceError?) {
@@ -767,6 +794,7 @@ class MainActivity : FragmentActivity() {
         wv.webChromeClient = createDashboardChromeClient()
         // The hosted dashboard and bundled offline dashboard both use this bridge for Blob downloads.
         wv.addJavascriptInterface(Pot7DownloadBridge(), "POT7NativeDownload")
+        wv.addJavascriptInterface(Pot7BuiltinRenameBridge(), "POT7NativeBuiltinRename")
         // Native controls are exposed only to the trusted POT 7 dashboard WebView.
         wv.addJavascriptInterface(nativeGestureBridge, "POT7NativeGesture")
         wv.setDownloadListener(DownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
@@ -794,7 +822,12 @@ class MainActivity : FragmentActivity() {
             }
         })
         setContentView(wv)
-        if (hasValidatedInternet()) { offlineMode = false; wv.loadUrl(DASHBOARD_URL) } else loadOfflineCopy()
+        // Always load the APK-bundled dashboard through WebViewAssetLoader.
+        // The custom HTTPS origin is intentionally preserved so existing WebView
+        // localStorage (including Built-in Module Rename) remains on the same origin.
+        // Online services called by the dashboard can still use the network normally.
+        offlineMode = true
+        wv.loadUrl(DASHBOARD_URL)
     }
 
     /** Supports the window.open() popup used by Google Identity Services. */
