@@ -9945,8 +9945,8 @@ try{window.potInstallSectionSharedPlayer();}catch(err){console.error('Section pl
     await putItem(restored);
     Object.assign(item,restored);
     const oldTile=grid.querySelector('.pot-section-data-tile[data-section-data-id="'+String(item.id)+'"]');
-    if(oldTile)oldTile.remove();
-    render(restored);
+    // Restore the original content without moving its card to the end.
+    render(restored,oldTile||undefined);
     if(typeof window.potRefreshModuleSections==='function')window.potRefreshModuleSections();
     alert('Original content restored successfully.');
    });
@@ -10171,8 +10171,10 @@ function pickReplacement(item,choice='other',replacementName,preselectedFile){
     const assignmentMap=JSON.parse(localStorage.getItem('POT7_ModuleSectionAssignments_v1')||'{}');
     assignmentMap['data:'+updated.id]=owningSection;localStorage.setItem('POT7_ModuleSectionAssignments_v1',JSON.stringify(assignmentMap));
     Object.assign(item,updated);
-    const oldTile=grid.querySelector('.pot-section-data-tile[data-section-data-id="'+String(item.id)+'"]');if(oldTile)oldTile.remove();
-    render(item);if(typeof window.potRefreshModuleSections==='function')window.potRefreshModuleSections();
+    const oldTile=grid.querySelector('.pot-section-data-tile[data-section-data-id="'+String(item.id)+'"]');
+    // Replace the card in-place: render() inserts the new tile before oldTile,
+    // then removes oldTile, preserving the exact visual position in the Section.
+    render(item,oldTile||undefined);if(typeof window.potRefreshModuleSections==='function')window.potRefreshModuleSections();
     alert('Replace successful: '+file.name+' ('+(labels[kind]||kind)+')');
    }catch(err){console.error('Section file replacement failed',err);alert('Replace failed: '+(err&&err.message?err.message:'Could not save the selected file.'));}
    finally{cleanup();}
@@ -10219,8 +10221,8 @@ function pickReplacement(item,choice='other',replacementName,preselectedFile){
    assignmentMap['data:'+updated.id]=owningSection;
    localStorage.setItem('POT7_ModuleSectionAssignments_v1',JSON.stringify(assignmentMap));
    const oldTile=grid.querySelector('.pot-section-data-tile[data-section-data-id="'+String(id)+'"]');
-   if(oldTile)oldTile.remove();
-   render(updated);
+   // Keep the replaced content card at its original position in the Section.
+   render(updated,oldTile||undefined);
    if(typeof window.potRefreshModuleSections==='function')window.potRefreshModuleSections();
    /* Re-open the replaced item through the same format-aware card handler.
       This keeps the existing Section item and dispatches HTML/PDF/photo/video/
