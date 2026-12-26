@@ -2629,34 +2629,63 @@ function potCloudValidateSectionSnapshot(local,sectionStores,mode){
    : 'काही Section कार्डांची assignment आहे पण फाइल डेटा उपलब्ध नाही. आधी APK मधील मूळ फाइल डेटा तपासणे आवश्यक आहे.');
  }
 }
+async function pot7ListExistingDatabases(){
+ // Chromium/WebView exposes the complete database catalogue. Do not open a
+ // guessed database name here: opening it would silently create an empty DB.
+ if(typeof indexedDB.databases==='function'){
+  const list=await indexedDB.databases();
+  return (list||[]).filter(x=>x&&x.name).map(x=>({name:x.name,version:Number(x.version)||1}));
+ }
+ // Older engines cannot enumerate. Keep the known POT 7 stores as a safe fallback.
+ return [{name:'POT7_UserModules',version:6},{name:'POT7_SectionDirectData',version:1}];
+}
+function pot7OpenExistingDatabase(meta){
+ return new Promise((resolve,reject)=>{
+  let req;
+  try{req=indexedDB.open(meta.name);}catch(e){reject(e);return;}
+  req.onupgradeneeded=()=>{try{req.transaction.abort();}catch(_){}};
+  req.onsuccess=()=>resolve(req.result);
+  req.onerror=()=>reject(req.error||new Error('Could not open IndexedDB: '+meta.name));
+  req.onblocked=()=>reject(new Error('Database is busy: '+meta.name));
+ });
+}
+async function pot7ReadDatabase(db){
+ const stores={};
+ for(const name of Array.from(db.objectStoreNames)){
+  const tx=db.transaction(name,'readonly'),store=tx.objectStore(name);
+  const schema={keyPath:store.keyPath,autoIncrement:!!store.autoIncrement,indexes:[]};
+  for(const indexName of Array.from(store.indexNames)){
+   const ix=store.index(indexName);
+   schema.indexes.push({name:indexName,keyPath:ix.keyPath,unique:!!ix.unique,multiEntry:!!ix.multiEntry});
+  }
+  const rows=await new Promise((resolve,reject)=>{
+   const values=store.getAll(),keys=store.getAllKeys();
+   let v,k,done=0;
+   const finish=()=>{if(++done===2)resolve((v||[]).map((value,i)=>({key:k[i],value})));};
+   values.onsuccess=()=>{v=values.result||[];finish();}; values.onerror=()=>reject(values.error);
+   keys.onsuccess=()=>{k=keys.result||[];finish();}; keys.onerror=()=>reject(keys.error);
+   tx.onerror=()=>reject(tx.error);
+  });
+  stores[name]={schema,records:await potCloudEncodeValue(rows)};
+ }
+ return {version:db.version,stores};
+}
 async function potCloudSnapshot(){
  const local={};
- for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&!k.startsWith("sb-")&&!k.includes("supabase"))local[k]=localStorage.getItem(k);}
- const moduleDb=await openModuleDB();
- let moduleStores={};
- try{
-  for(const name of Array.from(moduleDb.objectStoreNames)){
-   const rows=await potCloudReadStore(moduleDb,name);
-   if(rows!==null)moduleStores[name]=rows;
-  }
- }finally{moduleDb.close();}
- const sectionDb=await new Promise((resolve,reject)=>{
-  const req=indexedDB.open("POT7_SectionDirectData",1);
-  req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains("items"))req.result.createObjectStore("items",{keyPath:"id",autoIncrement:true});};
-  req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
- });
- let sectionStores={};
- try{
-  for(const name of Array.from(sectionDb.objectStoreNames)){
-   const rows=await potCloudReadStore(sectionDb,name);
-   if(rows!==null)sectionStores[name]=rows;
-  }
- }finally{sectionDb.close();}
- potCloudValidateSectionSnapshot(local,sectionStores,'backup');
- return {version:4,created_at:new Date().toISOString(),localStorage:local,indexedDB:{databases:{
-  POT7_UserModules:moduleStores,
-  POT7_SectionDirectData:sectionStores
- }}};
+ for(let i=0;i<localStorage.length;i++){
+  const k=localStorage.key(i);
+  if(k&&!k.startsWith('sb-')&&!k.toLowerCase().includes('supabase'))local[k]=localStorage.getItem(k);
+ }
+ const databases={};
+ const catalogue=await pot7ListExistingDatabases();
+ for(const meta of catalogue){
+  let db=null;
+  try{db=await pot7OpenExistingDatabase(meta);databases[meta.name]=await pot7ReadDatabase(db);}
+  finally{if(db)db.close();}
+ }
+ const totalStores=Object.values(databases).reduce((n,d)=>n+Object.keys(d.stores||{}).length,0);
+ if(!totalStores)throw new Error('या device वर POT 7 चा IndexedDB डेटा सापडला नाही. Backup तयार केलेला नाही.');
+ return {version:5,created_at:new Date().toISOString(),localStorage:local,indexedDB:{databases},backupInfo:{databaseCount:Object.keys(databases).length,storeCount:totalStores,format:'POT7 IndexedDB full snapshot v5'}};
 }
 async function potDownloadJSONBackup(){
  const status=document.getElementById("potJSONBackupStatus");
@@ -2702,41 +2731,73 @@ async function potCloudWriteStore(db,name,rows){
   tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("IndexedDB restore aborted"));
  });
 }
-async function potCloudApplySnapshot(snapshot){
- if(!snapshot||!snapshot.localStorage||!snapshot.indexedDB)throw new Error("Backup format is not supported.");
- // Validate Section payload before changing ANY localStorage or IndexedDB data.
- // Older/incomplete backups can otherwise restore assignments without their actual files.
- const incomingDbs=snapshot.indexedDB.databases||null;
- if(incomingDbs)potCloudValidateSectionSnapshot(snapshot.localStorage,incomingDbs.POT7_SectionDirectData||{},'restore');
- else if(potCloudSectionAssignmentIds(snapshot.localStorage).length){
-  throw new Error('हा जुना JSON Backup Section फाइल्स समाविष्ट करत नाही. Restore थांबवला आहे; सध्याचा डेटा सुरक्षित आहे.');
+async function pot7EnsureDatabaseSchema(name,dbSnapshot){
+ const desired=Object.entries(dbSnapshot?.stores||{});
+ let current=await new Promise((resolve,reject)=>{
+  const r=indexedDB.open(name);r.onsuccess=()=>{const d=r.result;const info={version:d.version,stores:Array.from(d.objectStoreNames)};d.close();resolve(info);};r.onerror=()=>reject(r.error);
+ });
+ const missing=desired.filter(([storeName])=>!current.stores.includes(storeName));
+ if(missing.length){
+  await new Promise((resolve,reject)=>{
+   const req=indexedDB.open(name,current.version+1);
+   req.onupgradeneeded=()=>{
+    const db=req.result;
+    for(const [storeName,def] of missing){
+     const sc=def.schema||{};
+     const opts={autoIncrement:!!sc.autoIncrement};
+     if(sc.keyPath!==null&&sc.keyPath!==undefined)opts.keyPath=sc.keyPath;
+     const store=db.createObjectStore(storeName,opts);
+     for(const ix of sc.indexes||[])try{store.createIndex(ix.name,ix.keyPath,{unique:!!ix.unique,multiEntry:!!ix.multiEntry});}catch(_){}
+    }
+   };
+   req.onsuccess=()=>{req.result.close();resolve();};req.onerror=()=>reject(req.error);req.onblocked=()=>reject(new Error('Database schema is locked: '+name));
+  });
  }
- // Restore only keys present in the backup; preserve auth/session keys and unrelated local data.
- Object.entries(snapshot.localStorage).forEach(([k,v])=>localStorage.setItem(k,v));
- const dbMap=snapshot.indexedDB.databases||null;
- if(dbMap){
-  if(dbMap.POT7_UserModules){
-   const db=await openModuleDB();
-   try{for(const [name,rows] of Object.entries(dbMap.POT7_UserModules))await potCloudWriteStore(db,name,rows);}
-   finally{db.close();}
-  }
-  if(dbMap.POT7_SectionDirectData){
-   const sectionDb=await new Promise((resolve,reject)=>{
-    const req=indexedDB.open("POT7_SectionDirectData",1);
-    req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains("items"))req.result.createObjectStore("items",{keyPath:"id",autoIncrement:true});};
-    req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+}
+async function pot7RestoreDatabase(name,dbSnapshot){
+ await pot7EnsureDatabaseSchema(name,dbSnapshot);
+ const db=await new Promise((resolve,reject)=>{const r=indexedDB.open(name);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+ try{
+  for(const [storeName,def] of Object.entries(dbSnapshot?.stores||{})){
+   if(!db.objectStoreNames.contains(storeName))continue;
+   const decoded=potCloudDecodeValue(def.records||[]);
+   await new Promise((resolve,reject)=>{
+    const tx=db.transaction(storeName,'readwrite'),store=tx.objectStore(storeName);
+    store.clear();
+    for(const item of decoded||[]){
+     try{if(store.keyPath===null)store.put(item.value,item.key);else store.put(item.value);}
+     catch(e){try{tx.abort();}catch(_){}reject(e);return;}
+    }
+    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('Restore failed: '+name+'/'+storeName));tx.onabort=()=>reject(tx.error||new Error('Restore aborted: '+name+'/'+storeName));
    });
-   try{for(const [name,rows] of Object.entries(dbMap.POT7_SectionDirectData))await potCloudWriteStore(sectionDb,name,rows);}
-   finally{sectionDb.close();}
   }
- }else{
-  // Legacy V2 backup: restore its known stores, but do not clear unrecorded stores
-  // such as moduleAssets or SectionDirectData because they were never backed up.
-  const db=await openModuleDB();
-  try{
-   for(const name of ["modules","builtinOverrides","modulePhotos","moduleIcons"])
-    if(Array.isArray(snapshot.indexedDB[name]))await potCloudWriteStore(db,name,snapshot.indexedDB[name]);
-  }finally{db.close();}
+ }finally{db.close();}
+}
+async function potCloudApplySnapshot(snapshot){
+ if(!snapshot||!snapshot.localStorage||!snapshot.indexedDB)throw new Error('Backup format is not supported.');
+ const incoming=snapshot.indexedDB.databases||{};
+ // Validate the entire payload before touching the current data.
+ if(!Object.keys(incoming).length&&!snapshot.indexedDB.modules)throw new Error('या JSON मध्ये IndexedDB database नाही. Restore थांबवला आहे.');
+ // Preserve the current localStorage and database contents if any DB restore fails.
+ const previousLocal={};
+ for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k)previousLocal[k]=localStorage.getItem(k);}
+ const completed=[];
+ try{
+  if(Object.values(incoming).some(x=>x&&x.stores)){
+   for(const [name,dbSnapshot] of Object.entries(incoming)){
+    if(dbSnapshot&&dbSnapshot.stores){await pot7RestoreDatabase(name,dbSnapshot);completed.push(name);}
+   }
+  }else{
+   // Legacy V3/V4 backup support: the old fixed database format.
+   const dbMap=incoming;
+   if(dbMap.POT7_UserModules){const db=await openModuleDB();try{for(const [name,rows] of Object.entries(dbMap.POT7_UserModules))await potCloudWriteStore(db,name,rows);}finally{db.close();}}
+   if(dbMap.POT7_SectionDirectData){const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('POT7_SectionDirectData',1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('items'))r.result.createObjectStore('items',{keyPath:'id',autoIncrement:true});};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});try{for(const [name,rows] of Object.entries(dbMap.POT7_SectionDirectData))await potCloudWriteStore(db,name,rows);}finally{db.close();}}
+  }
+  for(const [k,v] of Object.entries(snapshot.localStorage))localStorage.setItem(k,String(v));
+ }catch(err){
+  // Do not clear unrelated keys; restore the pre-restore localStorage values.
+  try{for(const k of Object.keys(snapshot.localStorage))if(!(k in previousLocal))localStorage.removeItem(k);for(const [k,v] of Object.entries(previousLocal))localStorage.setItem(k,v);}catch(_){}
+  throw new Error('Restore पूर्ण झाले नाही ('+completed.join(', ')+'). '+(err?.message||'डेटा जतन करताना त्रुटी.'));
  }
 }
 async function potCloudLogin(restoreAfterLogin=false){
