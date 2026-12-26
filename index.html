@@ -3700,13 +3700,6 @@ function potApplyFormatCard(tile,kind,thumbnail,filename){
   title.textContent=String(filename);
   title.title=String(filename);
  }
- // A saved rename takes precedence over the replacement file's filename.
- // The replacement remains the card content; only its displayed module name
- // follows the user's saved built-in-module rename.
- if(title && tile.dataset.builtinModule){
-  const savedBuiltinName=getBuiltinModuleNames()[String(tile.dataset.builtinModule)];
-  if(savedBuiltinName){title.textContent=savedBuiltinName;title.title=savedBuiltinName;}
- }
  if(moduleLabel){
   moduleLabel.textContent='';
   moduleLabel.style.display='none';
@@ -4949,27 +4942,8 @@ function attachRenameButton(tile,originalName,userModule){
     if(mod)mod.name=clean;
    }else{
     const names=getBuiltinModuleNames();
-    // Use the immutable built-in module identity, not the replacement filename
-    // currently displayed on the card. This keeps the rename attached to the
-    // original built-in module across replacement and reload.
-    const builtinKey=String(tile.dataset.builtinModule||originalName).trim();
-    names[builtinKey]=clean;
+    names[originalName]=clean;
     localStorage.setItem(POT_BUILTIN_RENAME_KEY,JSON.stringify(names));
-    // Also persist the display name alongside the built-in replacement record.
-    // This keeps the Main/Built-in Module rename attached to its immutable key
-    // even when the replacement file is restored from IndexedDB on reload.
-    const replacement=await getBuiltinOverride(builtinKey);
-    if(replacement){
-     replacement.displayName=clean;
-     const db=await openModuleDB();
-     await new Promise((resolve,reject)=>{
-      const tx=db.transaction('builtinOverrides','readwrite');
-      tx.objectStore('builtinOverrides').put(replacement);
-      tx.oncomplete=()=>{db.close();resolve();};
-      tx.onerror=()=>{const err=tx.error||new Error('Could not save built-in module name');db.close();reject(err);};
-      tx.onabort=()=>{const err=tx.error||new Error('Built-in module name save aborted');db.close();reject(err);};
-     });
-    }
    }
    if(strong)strong.textContent=clean;
    if(userModule)edit.setAttribute("aria-label","Edit "+clean+" module name");
@@ -6436,13 +6410,7 @@ function addBuiltinDeleteOptions(){
  tiles.forEach(tile=>{
    const label=(tile.dataset.builtinModule||(tile.querySelector("strong")?.textContent||"Module")).replace(/^\d+\.\s*/,"").trim();
    tile.dataset.builtinModule=label;
-   getBuiltinOverride(label).then(saved=>{
-    if(saved&&saved.filename){
-     potUpdateBuiltinCard(label,saved.filename,saved.kind||'html',saved.thumbnail||'');
-     const persistedName=saved.displayName||getBuiltinModuleNames()[label];
-     if(persistedName){const title=tile.querySelector('strong');if(title){title.textContent=persistedName;title.title=persistedName;}}
-    }
-   }).catch(console.error);
+   getBuiltinOverride(label).then(saved=>{if(saved&&saved.filename)potUpdateBuiltinCard(label,saved.filename,saved.kind||'html',saved.thumbnail||'');}).catch(console.error);
    const savedName=getBuiltinModuleNames()[label];
    if(savedName){const title=tile.querySelector("strong");if(title)title.textContent=savedName;}
    if(hidden.includes(label)){tile.style.display="none";return;}
@@ -8641,7 +8609,7 @@ function showAsset(a){if(active&&active._ownedObjectUrl&&active._ownedObjectUrl!
  stage.addEventListener('dblclick',e=>{if(Date.now()-lastVideoTouchDoubleAt<550){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();return;}if(e.target.closest('[data-video-control]')||e.target.closest('[data-a]')||e.target.closest('[data-video-seek]'))return;e.preventDefault();e.stopPropagation();handleVideoDoubleTap(e.clientX,e.clientY);});
  stage.addEventListener('click',ev=>{if(ignoreNextClick){ignoreNextClick=false;return;}if(suppressNextVideoTap){suppressNextVideoTap=false;return;}if(ev.target.closest('[data-video-control]')||ev.target.closest('[data-a]'))return;setVideoControlsVisible(!videoControlsVisible);});}else if(mime==='text/html'||mime==='application/xhtml+xml'||fileName.endsWith('.html')||fileName.endsWith('.htm')||String(src).startsWith('data:text/html')){
   el=document.createElement('iframe');el.id='potActiveMedia';el.title=a.name||'HTML file';
-  el.setAttribute('sandbox','allow-scripts allow-forms allow-modals allow-popups allow-downloads');
+  el.setAttribute('sandbox','allow-scripts allow-forms allow-modals allow-popups allow-downloads allow-same-origin');
   el.style.cssText='position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;background:#05040c!important;z-index:1!important;box-sizing:border-box!important;transform-origin:center center!important';
   el.src=src;el.style.transform='none';el.style.transformOrigin='center center';mediaEl=el;
   /* HTML runs inside an iframe, so forward its two-finger touch coordinates to the outer viewer. */
@@ -8662,7 +8630,7 @@ function showAsset(a){if(active&&active._ownedObjectUrl&&active._ownedObjectUrl!
   }).catch(()=>{ /* If the browser cannot fetch the local URL, keep its native HTML view. */ });
  }else if(mime==='text/html'||mime==='application/xhtml+xml'||fileName.endsWith('.html')||fileName.endsWith('.htm')||String(src).startsWith('data:text/html')){
   el=document.createElement('iframe');el.id='potActiveMedia';el.title=a.name||'HTML file';
-  el.setAttribute('sandbox','allow-scripts allow-forms allow-modals allow-popups allow-downloads');
+  el.setAttribute('sandbox','allow-scripts allow-forms allow-modals allow-popups allow-downloads allow-same-origin');
   el.style.cssText='position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;background:#05040c!important;z-index:1!important;box-sizing:border-box!important;transform-origin:center center!important';
   el.src=src;mediaEl=el;
  }else if(mime==='application/pdf'||/\\.pdf$/.test(fileName)||String(src).startsWith('data:application/pdf')){el=document.createElement('div');el.id='potActiveMedia';el.style.cssText='position:absolute;inset:0;overflow:auto;background:#333;padding:10px 8px 76px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:12px';const loading=document.createElement('div');loading.textContent='Loading PDF…';loading.style.cssText='color:white;padding:20px;font:16px sans-serif';el.append(loading);const loadPdf=async()=>{try{if(!window.pdfjsLib){await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';script.onload=resolve;script.onerror=()=>reject(new Error('PDF viewer library could not be loaded. Connect to the internet and reopen the PDF.'));document.head.append(script);});}window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';let bytes;if(String(src).startsWith('data:')){const raw=String(src).split(',')[1]||'';const binary=atob(raw);bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);}else{const response=await fetch(src);if(!response.ok)throw new Error('PDF file could not be read.');bytes=new Uint8Array(await response.arrayBuffer());}const pdf=await window.pdfjsLib.getDocument({data:bytes}).promise;loading.remove();for(let pageNo=1;pageNo<=pdf.numPages;pageNo++){const page=await pdf.getPage(pageNo);const viewport=page.getViewport({scale:Math.min(2,Math.max(1,window.devicePixelRatio||1))});const canvas=document.createElement('canvas');const ctx=canvas.getContext('2d');canvas.width=viewport.width;canvas.height=viewport.height;canvas.style.cssText='width:min(100%,900px);height:auto;background:white;box-shadow:0 2px 10px #0008';el.append(canvas);await page.render({canvasContext:ctx,viewport}).promise;}}catch(err){console.warn('PDF.js rendering unavailable; trying the device PDF viewer:',err);loading.remove();const fallback=document.createElement('iframe');fallback.title='PDF Viewer';fallback.src=String(src);fallback.setAttribute('type','application/pdf');fallback.style.cssText='display:block;width:100%;height:100%;min-height:75vh;flex:1;border:0;background:#fff';el.style.padding='0 0 76px';el.style.alignItems='stretch';el.append(fallback);const fallbackNote=document.createElement('div');fallbackNote.textContent='If the PDF does not appear, use Download to open it in your device PDF app.';fallbackNote.style.cssText='color:#fff;font:13px system-ui;padding:10px;text-align:center';el.append(fallbackNote);}};loadPdf();}else if(isAudio){el=document.createElement('audio');el.src=src;el.controls=false;el.style.cssText='position:absolute;width:1px;height:1px;opacity:0;pointer-events:none';mediaEl=el;const audioControls=document.createElement('div');audioControls.id='potAudioCenterControls';audioControls.style.cssText='position:absolute;z-index:6;touch-action:none;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;gap:clamp(18px,5vw,34px);width:max-content;max-width:calc(100vw - 24px);opacity:1;transition:opacity .18s ease;pointer-events:auto';audioControls.innerHTML='<button type="button" data-audio-control="rewind" aria-label="Rewind 10 seconds"><svg viewBox="0 0 24 24"><path d="M11 19 2 12l9-7v14ZM22 19l-9-7 9-7v14Z"/></svg></button><button type="button" data-audio-control="toggle" aria-label="Play"><svg viewBox="0 0 24 24"><path d="m8 5 12 7-12 7z"/></svg></button><button type="button" data-audio-control="forward" aria-label="Forward 10 seconds"><svg viewBox="0 0 24 24"><path d="m13 5 9 7-9 7V5ZM2 5l9 7-9 7V5Z"/></svg></button><button type="button" data-audio-control="repeat" aria-label="Repeat off" title="Repeat off"><svg viewBox="0 0 24 24"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4m14-1v2a3 3 0 0 1-3 3H3"/></svg></button>';audioControls.querySelectorAll('button').forEach(b=>{b.style.cssText='width:clamp(54px,16vw,72px);height:clamp(54px,16vw,72px);flex:0 0 auto;aspect-ratio:1/1;min-width:clamp(54px,16vw,72px);min-height:clamp(54px,16vw,72px);display:grid;place-items:center;border:1px solid rgba(255,255,255,.28);border-radius:50%;background:rgba(0,0,0,.42);color:#fff;padding:14px;box-shadow:0 0 10px rgba(0,0,0,.08);box-sizing:border-box';b.querySelector('svg').style.cssText='width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round';});const audioToggle=audioControls.querySelector('[data-audio-control="toggle"]');const audioRepeat=audioControls.querySelector('[data-audio-control="repeat"]');const syncAudioRepeat=()=>{const on=!!el.loop;audioRepeat.setAttribute('aria-label',on?'Repeat on':'Repeat off');audioRepeat.title=on?'Repeat on':'Repeat off';audioRepeat.style.background=on?'rgba(255,255,255,.25)':'rgba(0,0,0,.42)';audioRepeat.style.borderColor=on?'rgba(255,255,255,.9)':'rgba(255,255,255,.28)';};syncAudioRepeat();const syncAudioToggle=()=>{const playing=!el.paused;audioToggle.setAttribute('aria-label',playing?'Pause':'Play');audioToggle.querySelector('svg').innerHTML=playing?'<path d="M8 5h3v14H8zM15 5h3v14h-3z"/>':'<path d="m8 5 12 7-12 7z"/>';};let audioControlsVisible=true,audioInitialOpen=true;const setAudioControlsVisible=show=>{audioControlsVisible=!!show;audioControls.style.opacity=show?'1':'0';audioControls.style.pointerEvents=show?'auto':'none';audioSeekPanel.style.opacity=show?'1':'0';audioSeekPanel.style.pointerEvents=show?'auto':'none';if(show)barShow();else barHide();};el.addEventListener('play',()=>{syncAudioToggle();if(audioInitialOpen){audioInitialOpen=false;setAudioControlsVisible(true);}else if(Date.now()<viewerControlInteractionUntil)setAudioControlsVisible(true);else setAudioControlsVisible(false);});el.addEventListener('pause',()=>{syncAudioToggle();setAudioControlsVisible(true);});el.addEventListener('ended',()=>{syncAudioToggle();setAudioControlsVisible(true);});audioControls.addEventListener('click',e=>{const a=e.target.closest('[data-audio-control]')?.dataset.audioControl;if(a==='toggle'){if(el.paused)el.play();else el.pause();}else if(a==='rewind')el.currentTime=Math.max(0,el.currentTime-10);else if(a==='forward')el.currentTime=Math.min(Number.isFinite(el.duration)?el.duration:Infinity,el.currentTime+10);else if(a==='repeat'){el.loop=!el.loop;syncAudioRepeat();}e.stopPropagation();});const audioSeekPanel=document.createElement('div');audioSeekPanel.id='potAudioSeekPanel';audioSeekPanel.style.cssText='position:absolute;z-index:7;touch-action:none;left:12px;right:12px;bottom:76px;padding:0;border:0;background:transparent;color:#fff;font:12px system-ui;opacity:1;pointer-events:auto;transition:opacity .18s ease;box-sizing:border-box';audioSeekPanel.innerHTML='<input data-audio-seek type="range" min="0" max="1000" value="0" step="1" aria-label="Seek audio" style="display:block;width:100%;height:22px;margin:0 0 5px;padding:0;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.32);border-radius:999px;accent-color:rgba(255,255,255,.82);touch-action:pan-x"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;white-space:nowrap"><span data-audio-start>00:00</span><span><span data-audio-end>00:00</span> / <span data-audio-remaining>-00:00</span></span></div>';const audioSeek=audioSeekPanel.querySelector('[data-audio-seek]'),audioStart=audioSeekPanel.querySelector('[data-audio-start]'),audioEnd=audioSeekPanel.querySelector('[data-audio-end]'),audioRemaining=audioSeekPanel.querySelector('[data-audio-remaining]');const audioFmt=t=>{if(!Number.isFinite(t)||t<0)t=0;const h=Math.floor(t/3600),m=Math.floor((t%3600)/60),ss=Math.floor(t%60);return h?String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(ss).padStart(2,'0'):String(m).padStart(2,'0')+':'+String(ss).padStart(2,'0');};let audioSeeking=false;const updateAudioSeek=()=>{const d=Number.isFinite(el.duration)?el.duration:0,c=el.currentTime||0;audioSeek.value=d?String(Math.round(c/d*1000)):'0';audioStart.textContent=audioFmt(c);audioEnd.textContent=audioFmt(d);audioRemaining.textContent='-'+audioFmt(Math.max(0,d-c));};audioSeek.addEventListener('pointerdown',()=>audioSeeking=true);audioSeek.addEventListener('input',()=>{const d=Number.isFinite(el.duration)?el.duration:0;if(d)el.currentTime=d*(Number(audioSeek.value)/1000);updateAudioSeek();});['pointerup','change','pointercancel'].forEach(evt=>audioSeek.addEventListener(evt,()=>{audioSeeking=false;updateAudioSeek();}));el.addEventListener('loadedmetadata',updateAudioSeek);el.addEventListener('timeupdate',()=>{if(!audioSeeking)updateAudioSeek();});el.addEventListener('durationchange',updateAudioSeek);stage.append(audioSeekPanel,audioControls);
@@ -8682,7 +8650,40 @@ function showAsset(a){if(active&&active._ownedObjectUrl&&active._ownedObjectUrl!
  stage.addEventListener('click',e=>{if(window.potTapActionEnabled('triple_music_photo')&&e.detail>=3&&!e.target.closest('[data-audio-control],[data-a],[data-audio-seek]')){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();let hasPlayerPhoto=false;try{hasPlayerPhoto=!!localStorage.getItem(audioPlayerPhotoKey);}catch(_e){}const bgLayer=stage.querySelector('#potAudioRotatableBackground');if(!hasPlayerPhoto&&bgLayer&&bgLayer.style.backgroundImage&&bgLayer.style.backgroundImage!=='none')hasPlayerPhoto=true;if(hasPlayerPhoto){if(confirm('Do you want to remove the Music Player background image?')){try{localStorage.removeItem(audioPlayerPhotoKey);}catch(_e){}stage.style.backgroundImage='none';stage.style.backgroundSize='';stage.style.backgroundPosition='';stage.style.backgroundRepeat='';stage.style.backgroundColor='#080808';if(bgLayer){bgLayer.style.backgroundImage='none';bgLayer.style.backgroundColor='#080808';}stage.dataset.audioRotated='0';}}else{audioPlayerPhotoInput.click();}return;}if(e.target.closest('[data-audio-control]')||e.target.closest('[data-a]')||e.target.closest('[data-audio-seek]'))return;setAudioControlsVisible(!audioControlsVisible);},true);
  
 
- ['rewind','toggle-play','forward'].forEach(x=>{const b=bar.querySelector('[data-a="'+x+'"]');if(b)b.style.display='none';});}else if(isHtml){el=document.createElement('iframe');el.scrolling='yes';el.setAttribute('title',a.name||'HTML content');el.setAttribute('allow','fullscreen');el.style.cssText='position:absolute;inset:0;width:100%;height:100%;min-height:100%;border:0;background:white;display:block;touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch';const enableLongHtmlScroll=()=>{try{const d=el.contentDocument;if(!d)return;let style=d.getElementById('pot7-html-scroll-compat');if(!style){style=d.createElement('style');style.id='pot7-html-scroll-compat';style.textContent='html{height:auto!important;min-height:100%!important;max-height:none!important;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior-y:contain!important;touch-action:pan-y!important;-webkit-overflow-scrolling:touch!important}body{height:auto!important;min-height:100%!important;max-height:none!important;overflow-x:hidden!important;overflow-y:visible!important;overscroll-behavior-y:contain!important;touch-action:pan-y!important;-webkit-overflow-scrolling:touch!important}';(d.head||d.documentElement).appendChild(style);}d.documentElement.style.setProperty('height','auto','important');d.documentElement.style.setProperty('min-height','100%','important');d.documentElement.style.setProperty('overflow-y','auto','important');d.documentElement.style.setProperty('overflow-x','hidden','important');if(d.body){d.body.style.setProperty('height','auto','important');d.body.style.setProperty('min-height','100%','important');d.body.style.setProperty('overflow-y','visible','important');d.body.style.setProperty('overflow-x','hidden','important');} }catch(scrollCompatError){console.warn('HTML scroll compatibility:',scrollCompatError);}};el.addEventListener('load',enableLongHtmlScroll);try{if(a.blob instanceof Blob){const htmlBlob=new Blob([a.blob],{type:'text/html;charset=utf-8'});const htmlUrl=URL.createObjectURL(htmlBlob);a._ownedObjectUrl=htmlUrl;el.src=htmlUrl;}else if(/^data:/i.test(String(src))){const htmlSrc=String(src).replace(/^data:[^,]*,/i,match=>{const payload=match.slice(5,-1);return 'data:text/html;charset=utf-8'+(payload.includes(';base64')?';base64':'')+',';});el.src=htmlSrc;}else if(/^\s*</.test(String(src))){el.srcdoc=String(src);}else{el.src=src;}}catch(htmlOpenError){console.warn('HTML viewer fallback:',htmlOpenError);el.src=src;}}else{el=document.createElement('iframe');el.src=src;el.style.cssText='width:100%;height:100%;border:0;background:white';}el.id=el.id||'potActiveMedia';stage.append(el);if(isVideo||isAudio){el.autoplay=true;if(isVideo)el.playsInline=true;try{const playAttempt=el.play();if(playAttempt&&typeof playAttempt.catch==='function')playAttempt.catch(()=>{});}catch(_e){}}v.style.display='flex';
+ ['rewind','toggle-play','forward'].forEach(x=>{const b=bar.querySelector('[data-a="'+x+'"]');if(b)b.style.display='none';});}else if(isHtml){el=document.createElement('iframe');el.scrolling='yes';el.setAttribute('title',a.name||'HTML content');el.setAttribute('allow','fullscreen');el.style.cssText='position:absolute;inset:0;width:100%;height:100%;min-height:100%;border:0;background:white;display:block;touch-action:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch';const enableLongHtmlScroll=()=>{try{const d=el.contentDocument;if(!d)return;let style=d.getElementById('pot7-html-scroll-compat');if(!style){style=d.createElement('style');style.id='pot7-html-scroll-compat';style.textContent='html{height:auto!important;min-height:100%!important;max-height:none!important;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior-y:contain!important;touch-action:pan-y!important;-webkit-overflow-scrolling:touch!important}body{height:auto!important;min-height:100%!important;max-height:none!important;overflow-x:hidden!important;overflow-y:visible!important;overscroll-behavior-y:contain!important;touch-action:pan-y!important;-webkit-overflow-scrolling:touch!important}';(d.head||d.documentElement).appendChild(style);}d.documentElement.style.setProperty('height','auto','important');d.documentElement.style.setProperty('min-height','100%','important');d.documentElement.style.setProperty('overflow-y','auto','important');d.documentElement.style.setProperty('overflow-x','hidden','important');if(d.body){d.body.style.setProperty('height','auto','important');d.body.style.setProperty('min-height','100%','important');d.body.style.setProperty('overflow-y','visible','important');d.body.style.setProperty('overflow-x','hidden','important');} }catch(scrollCompatError){console.warn('HTML scroll compatibility:',scrollCompatError);}};el.addEventListener('load',enableLongHtmlScroll);try{if(a.blob instanceof Blob){const htmlBlob=new Blob([a.blob],{type:'text/html;charset=utf-8'});const htmlUrl=URL.createObjectURL(htmlBlob);a._ownedObjectUrl=htmlUrl;el.src=htmlUrl;}else if(/^data:/i.test(String(src))){const htmlSrc=String(src).replace(/^data:[^,]*,/i,match=>{const payload=match.slice(5,-1);return 'data:text/html;charset=utf-8'+(payload.includes(';base64')?';base64':'')+',';});el.src=htmlSrc;}else if(/^\s*</.test(String(src))){el.srcdoc=String(src);}else{el.src=src;}}catch(htmlOpenError){console.warn('HTML viewer fallback:',htmlOpenError);el.src=src;}}else{el=document.createElement('iframe');el.src=src;el.style.cssText='width:100%;height:100%;border:0;background:white';}el.id=el.id||'potActiveMedia';stage.append(el);
+ // Use the HTML document's native scrolling surface. The iframe stays
+ // viewport-sized; Android handles touch momentum inside its own document.
+ if(isHtml&&el&&el.tagName==='IFRAME'){
+  stage.style.cssText='position:absolute;inset:0;width:100%;height:100%;display:block;overflow:hidden;background:#05040c;touch-action:auto';
+  el.setAttribute('scrolling','yes');
+  el.style.cssText='position:absolute;inset:0;display:block;width:100%;height:100%;min-height:100%;max-width:none;margin:0;border:0;background:white;touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;pointer-events:auto';
+  const bindNativeHtmlScroll=()=>{
+   try{
+    const d=el.contentDocument;if(!d||!d.documentElement)return;
+    const de=d.documentElement,bo=d.body;
+    de.style.setProperty('height','auto','important');
+    de.style.setProperty('min-height','100%','important');
+    de.style.setProperty('max-height','none','important');
+    de.style.setProperty('overflow-x','hidden','important');
+    de.style.setProperty('overflow-y','auto','important');
+    de.style.setProperty('touch-action','auto','important');
+    de.style.setProperty('-webkit-overflow-scrolling','touch','important');
+    de.style.setProperty('overscroll-behavior-y','contain','important');
+    if(bo){
+     bo.style.setProperty('height','auto','important');
+     bo.style.setProperty('min-height','100%','important');
+     bo.style.setProperty('max-height','none','important');
+     bo.style.setProperty('overflow-x','hidden','important');
+     bo.style.setProperty('overflow-y','visible','important');
+     bo.style.setProperty('touch-action','auto','important');
+     bo.style.setProperty('margin','0','important');
+    }
+   }catch(nativeScrollError){console.warn('HTML native scroll setup:',nativeScrollError);}
+  };
+  el.addEventListener('load',bindNativeHtmlScroll);
+  bindNativeHtmlScroll();
+ }
+ if(isVideo||isAudio){el.autoplay=true;if(isVideo)el.playsInline=true;try{const playAttempt=el.play();if(playAttempt&&typeof playAttempt.catch==='function')playAttempt.catch(()=>{});}catch(_e){}}v.style.display='flex';
  // Expand the iframe into the module header area while viewing media.
  const parentDoc=window.parent.document;
  const parentScreen=parentDoc.getElementById('moduleScreen');
@@ -8698,6 +8699,74 @@ function showAsset(a){if(active&&active._ownedObjectUrl&&active._ownedObjectUrl!
  const barHide=()=>{if(viewerAutoHideTimer!==null){clearTimeout(viewerAutoHideTimer);viewerAutoHideTimer=null;}hideAllViewerControls();};
  const barShow=()=>{bar.style.visibility='visible';bar.style.pointerEvents='auto';if(el&&el.tagName==='IFRAME')el.style.pointerEvents='auto';const closeControl=v.querySelector('[data-a="close"]');if(closeControl){closeControl.style.visibility='visible';closeControl.style.pointerEvents='auto';}const frame=v.querySelector('#potAssetScreenFrame');if(frame){frame.style.opacity='1';frame.style.pointerEvents='auto';}if(viewerAutoHideTimer!==null)clearTimeout(viewerAutoHideTimer);viewerAutoHideTimer=setTimeout(()=>{viewerAutoHideTimer=null;hideAllViewerControls();},1250);};
  const noteViewerControlInteraction=()=>{viewerControlInteractionUntil=Date.now()+1250;barShow();};
+ // HTML lives inside an iframe, so touches and scrolling inside that document
+ // do not bubble to the outer viewer. Forward those interactions to the same
+ // toolbar visibility controller used by PDF and photo viewing.
+ if(isHtml&&el&&el.tagName==='IFRAME'){
+  const bindHtmlViewerInteractions=()=>{
+   try{
+    const doc=el.contentDocument;
+    if(!doc||!doc.documentElement||doc.documentElement.dataset.pot7ViewerTouchBound==='1')return;
+    doc.documentElement.dataset.pot7ViewerTouchBound='1';
+    // HTML viewer gesture policy:
+    // Keep Android's normal one-finger native scrolling and native two-finger
+    // pinch zoom. Only detect taps for toolbar visibility; never intercept
+    // touchmove or manually change scrollTop.
+    const editableSelector='input,textarea,select,option,[contenteditable]:not([contenteditable="false"]),[role="textbox"],.ProseMirror,.ql-editor,.CodeMirror,[data-editable="true"]';
+    let tapGesture=null,lastMultiTouchAt=0;
+    const clearViewerHideTimer=()=>{if(viewerAutoHideTimer!==null){clearTimeout(viewerAutoHideTimer);viewerAutoHideTimer=null;}};
+    const isEditableTouch=target=>!!(target&&target.closest&&target.closest(editableSelector));
+    doc.addEventListener('touchstart',e=>{
+     if(isEditableTouch(e.target)){
+      tapGesture={editable:true,moved:false};
+      clearViewerHideTimer();
+      hideAllViewerControls();
+      return;
+     }
+     if(e.touches.length>=2){
+      lastMultiTouchAt=Date.now();
+      tapGesture={multi:true,moved:true};
+      return;
+     }
+     if(e.touches.length===1){
+      tapGesture={multi:false,moved:false,startX:e.touches[0].clientX,startY:e.touches[0].clientY};
+     }
+    },{passive:true,capture:true});
+    doc.addEventListener('touchmove',e=>{
+     if(!tapGesture||tapGesture.editable||tapGesture.multi)return;
+     if(e.touches.length>=2){tapGesture.multi=true;tapGesture.moved=true;lastMultiTouchAt=Date.now();return;}
+     if(e.touches.length===1){
+      const t=e.touches[0];
+      if(Math.hypot(t.clientX-tapGesture.startX,t.clientY-tapGesture.startY)>8)tapGesture.moved=true;
+     }
+    },{passive:true,capture:true});
+    doc.addEventListener('touchend',e=>{
+     if(!tapGesture)return;
+     if(e.touches.length>0)return;
+     const finished=tapGesture;
+     tapGesture=null;
+     if(finished.editable||finished.multi||finished.moved)return;
+     noteViewerControlInteraction();
+    },{passive:true,capture:true});
+    doc.addEventListener('touchcancel',()=>{tapGesture=null;},{passive:true,capture:true});
+    // Mouse/keyboard users retain ordinary tap-to-show behavior. Ignore the
+    // synthetic click generated after a multi-touch gesture.
+    doc.addEventListener('click',e=>{
+     if(Date.now()-lastMultiTouchAt<700)return;
+     if(isEditableTouch(e.target)){
+      clearViewerHideTimer();
+      hideAllViewerControls();
+     }else if(e.detail!==0){
+      noteViewerControlInteraction();
+     }
+    },{passive:true,capture:true});
+    doc.addEventListener('wheel',()=>noteViewerControlInteraction(),{passive:true,capture:true});
+   }catch(htmlViewerTouchError){console.warn('HTML viewer controls:',htmlViewerTouchError);}
+  };
+  el.addEventListener('load',bindHtmlViewerInteractions);
+  bindHtmlViewerInteractions();
+ }
+
  // Clicking any toolbar action or player button temporarily pauses the auto-hide countdown.
  v.addEventListener('click',async e=>{
   const action=e.target.closest('[data-a]');
@@ -8920,7 +8989,7 @@ function showAsset(a){if(active&&active._ownedObjectUrl&&active._ownedObjectUrl!
   else if(d.phase==='end'&&htmlPinching){htmlPinching=false;hideForGesture();suppressNextVideoTap=true;}
  };
  if(window.__potAssetHtmlPinchMessage)window.removeEventListener('message',window.__potAssetHtmlPinchMessage);window.__potAssetHtmlPinchMessage=htmlPinchMessage;window.addEventListener('message',htmlPinchMessage);
- stage.style.touchAction='none';
+ stage.style.touchAction=isHtml?'pan-y':'none';
  stage.addEventListener('touchstart',e=>{if(customZoomSliderActive||e.target?.closest?.('#potZoomCustomPopup'))return;if(e.touches.length===2){pinching=true;panStart=null;gestureStart=null;pinchStart=distance(e.touches);pinchZoom=zoom||1;hideForGesture();e.preventDefault();return;}if(e.touches.length===1){const t=e.touches[0],rect=stage.getBoundingClientRect();tapStart={x:t.clientX,y:t.clientY,time:Date.now(),target:e.target};const edgeZone=Math.max(42,rect.width*0.18);gestureStart={x:t.clientX,y:t.clientY,side:t.clientX<rect.left+edgeZone?'left':(t.clientX>rect.right-edgeZone?'right':'center')};gestureMode=null;gestureChanged=false;gestureStartValue=gestureStart.side==='left'?(window.POT7NativeGesture?window.POT7NativeGesture.getVolumePercent()/100:(el.tagName==='VIDEO'?el.volume:1)):(window.POT7NativeGesture?window.POT7NativeGesture.getBrightnessPercent()/100:mediaBrightness);if(panEnabled&&Math.abs(zoom-1)>0.015){panStart={x:t.clientX,y:t.clientY,baseX:panX,baseY:panY};gestureMode='pan';}}},{passive:false,capture:true});
  stage.addEventListener('touchmove',e=>{if(customZoomSliderActive||e.target?.closest?.('#potZoomCustomPopup'))return;if(tapStart&&e.touches.length===1){const tt=e.touches[0];if(Math.hypot(tt.clientX-tapStart.x,tt.clientY-tapStart.y)>12)tapStart=null;}if(pinching&&e.touches.length===2){const d=distance(e.touches);if(pinchStart>0)applyPinchScale(pinchZoom*(d/pinchStart));hideForGesture();e.preventDefault();return;}if(panEnabled&&panStart&&e.touches.length===1&&Math.abs(zoom-1)>0.015){const t=e.touches[0],r=stage.getBoundingClientRect(),panDelta=Math.abs(zoom-1),limitX=Math.max(0,r.width*panDelta*.75),limitY=Math.max(0,r.height*panDelta*.75);panX=Math.max(-limitX,Math.min(limitX,panStart.baseX+t.clientX-panStart.x));panY=Math.max(-limitY,Math.min(limitY,panStart.baseY+t.clientY-panStart.y));applyPan();gestureChanged=true;hideForGesture();e.preventDefault();return;}if(gestureStart&&e.touches.length===1){const t=e.touches[0],dy=gestureStart.y-t.clientY,dx=Math.abs(t.clientX-gestureStart.x);if(!gestureMode&&gestureStart.side!=='center'&&Math.abs(dy)>14&&Math.abs(dy)>dx*1.15){if(gestureStart.side==='left')gestureMode='volume';else if(gestureStart.side==='right')gestureMode='brightness';}if(gestureMode&&gestureMode!=='pan'){gestureChanged=true;hideForGesture();if(gestureMode==='volume'){const level=Math.max(0,Math.min(1,gestureStartValue+dy/260));if(window.POT7NativeGesture){try{window.POT7NativeGesture.setVolumePercent(Math.round(level*100));}catch(_){if(el.tagName==='VIDEO')el.volume=level;}}else if(el.tagName==='VIDEO'){el.volume=level;}showGestureFeedback('🔊 '+Math.round(level*100)+'%');}else{const level=Math.max(.01,Math.min(1,gestureStartValue+dy/260));if(window.POT7NativeGesture){try{window.POT7NativeGesture.setBrightnessPercent(Math.round(level*100));}catch(_){mediaBrightness=level;el.style.filter='brightness('+mediaBrightness+')';}}else{mediaBrightness=Math.max(.35,Math.min(1.6,level));el.style.filter='brightness('+mediaBrightness+')';}showGestureFeedback('☀ '+Math.round(level*100)+'%');}e.preventDefault();}}},{passive:false,capture:true});
  stage.addEventListener('touchend',e=>{if(customZoomSliderActive||e.target?.closest?.('#potZoomCustomPopup'))return;if(pinching&&e.touches.length<2){pinching=false;hideForGesture();suppressNextVideoTap=true;if(Math.abs(zoom-1)<=0.015){zoom=1;panEnabled=false;panX=0;panY=0;panStart=null;applyPinchScale(zoom);}/* When one finger remains after a pinch, promote it to a pan pointer. */if(e.touches.length===1&&panEnabled&&Math.abs(zoom-1)>0.015){const t=e.touches[0],r=stage.getBoundingClientRect();panStart={x:t.clientX,y:t.clientY,baseX:panX,baseY:panY};gestureStart={x:t.clientX,y:t.clientY,side:t.clientX<r.left+r.width/2?'left':'right'};gestureMode='pan';gestureChanged=false;}}if(gestureStart&&e.touches.length===0){panStart=null;if(gestureChanged){hideForGesture();suppressNextVideoTap=true;}gestureStart=null;gestureMode=null;}if(e.touches.length===0&&tapStart){const tap=tapStart;tapStart=null;const target=tap.target;const isControl=!!target?.closest?.('[data-a],[data-video-control],button,a,input,select,textarea');if(!isControl&&Date.now()-tap.time<450&&!pinching&&!gestureChanged){toggleViewerControls();ignoreNextClick=true;}}},{passive:true});
