@@ -8743,14 +8743,16 @@ function showAsset(a){if(active&&active._ownedObjectUrl&&active._ownedObjectUrl!
     // pinch zoom. Only detect taps for toolbar visibility; never intercept
     // touchmove or manually change scrollTop.
     const editableSelector='input,textarea,select,option,[contenteditable]:not([contenteditable="false"]),[role="textbox"],.ProseMirror,.ql-editor,.CodeMirror,[data-editable="true"]';
+    const interactiveSelector='button,a[href],input,select,textarea,option,label,summary,[role="button"],[role="tab"],[role="menuitem"],[role="switch"],[role="checkbox"],[role="radio"],[contenteditable="true"],[data-interactive],video,audio';
     let tapGesture=null,lastMultiTouchAt=0;
     const clearViewerHideTimer=()=>{if(viewerAutoHideTimer!==null){clearTimeout(viewerAutoHideTimer);viewerAutoHideTimer=null;}};
     const isEditableTouch=target=>!!(target&&target.closest&&target.closest(editableSelector));
+    const isInteractiveTouch=target=>!!(target&&target.closest&&target.closest(interactiveSelector));
     doc.addEventListener('touchstart',e=>{
-     if(isEditableTouch(e.target)){
-      tapGesture={editable:true,moved:false};
-      clearViewerHideTimer();
-      hideAllViewerControls();
+     if(isInteractiveTouch(e.target)){
+      // The HTML control owns this tap. Do not wake the outer viewer toolbar.
+      tapGesture={interactive:true,editable:isEditableTouch(e.target),moved:false};
+      if(tapGesture.editable){clearViewerHideTimer();hideAllViewerControls();}
       return;
      }
      if(e.touches.length>=2){
@@ -8775,7 +8777,7 @@ function showAsset(a){if(active&&active._ownedObjectUrl&&active._ownedObjectUrl!
      if(e.touches.length>0)return;
      const finished=tapGesture;
      tapGesture=null;
-     if(finished.editable||finished.multi||finished.moved)return;
+     if(finished.interactive||finished.editable||finished.multi||finished.moved)return;
      noteViewerControlInteraction();
     },{passive:true,capture:true});
     doc.addEventListener('touchcancel',()=>{tapGesture=null;},{passive:true,capture:true});
@@ -8783,12 +8785,16 @@ function showAsset(a){if(active&&active._ownedObjectUrl&&active._ownedObjectUrl!
     // synthetic click generated after a multi-touch gesture.
     doc.addEventListener('click',e=>{
      if(Date.now()-lastMultiTouchAt<700)return;
-     if(isEditableTouch(e.target)){
-      clearViewerHideTimer();
-      hideAllViewerControls();
-     }else if(e.detail!==0){
-      noteViewerControlInteraction();
+     if(isInteractiveTouch(e.target)){
+      // Buttons, links, tabs, dropdowns and custom controls get the first tap.
+      // Their own handlers run normally; viewer controls remain unchanged.
+      if(isEditableTouch(e.target)){
+       clearViewerHideTimer();
+       hideAllViewerControls();
+      }
+      return;
      }
+     if(e.detail!==0)noteViewerControlInteraction();
     },{passive:true,capture:true});
     doc.addEventListener('wheel',()=>noteViewerControlInteraction(),{passive:true,capture:true});
    }catch(htmlViewerTouchError){console.warn('HTML viewer controls:',htmlViewerTouchError);}
