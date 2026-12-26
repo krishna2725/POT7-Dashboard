@@ -1644,13 +1644,6 @@ main, main > .head, main > .intro, main > #potSectionBar, main > .grid {
 .pot7-drag-ghost.pot7-format-card .pot7-format-preview>img{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;object-fit:cover!important;}
 .pot7-drag-ghost.pot7-format-card>strong,.pot7-drag-ghost.pot7-format-card>.user-module-open>strong{display:block!important;flex:0 0 auto!important;width:100%!important;min-height:22px!important;height:auto!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;}
 </style>
-<style id="pot7-apk-stored-assets-grid-fix">
-/* Android WebView compatibility: force the saved-content cards into row-major LTR order. */
-#pot7StoredAssetsPanel { direction:ltr !important; width:100% !important; box-sizing:border-box !important; }
-#pot7StoredAssetsGrid { display:grid !important; direction:ltr !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important; grid-auto-flow:row !important; justify-content:stretch !important; justify-items:stretch !important; align-content:start !important; place-content:start stretch !important; width:100% !important; box-sizing:border-box !important; }
-#pot7StoredAssetsGrid > * { grid-column:auto !important; grid-row:auto !important; order:0 !important; justify-self:stretch !important; align-self:start !important; margin-inline:0 !important; min-width:0 !important; max-width:100% !important; }
-#pot7StoredAssetsGrid > .pot-section-hidden, #pot7StoredAssetsGrid > [aria-hidden="true"] { display:none !important; }
-</style>
 </head>
 <body>
 <main>
@@ -2617,6 +2610,25 @@ async function potCloudReadStore(db,name){
   req.onerror=()=>reject(req.error);
  });
 }
+function potCloudSectionAssignmentIds(local){
+ try{const map=JSON.parse(local?.POT7_ModuleSectionAssignments_v1||localStorage.getItem('POT7_ModuleSectionAssignments_v1')||'{}');return Object.keys(map||{}).filter(k=>/^data:\d+$/.test(k)).map(k=>Number(k.slice(5)));}catch(_){return [];}
+}
+function potCloudValidateSectionSnapshot(local,sectionStores,mode){
+ const ids=potCloudSectionAssignmentIds(local);
+ const rows=Array.isArray(sectionStores?.items)?sectionStores.items:[];
+ if(ids.length&&!rows.length){
+  throw new Error(mode==='restore'
+   ? 'हा JSON Backup अपूर्ण आहे: Section मधील मूळ फाइल्स (POT7_SectionDirectData) त्यात नाहीत. Restore थांबवले आहे; सध्याचा डेटा सुरक्षित ठेवला आहे.'
+   : 'Section assignment नोंदी आहेत, पण Section फाइल्सचा IndexedDB डेटा सापडला नाही. अपूर्ण JSON Backup तयार होऊ नये म्हणून Backup थांबवला.');
+ }
+ const saved=new Set(rows.map(x=>Number(x?.id)).filter(Number.isFinite));
+ const missing=ids.filter(id=>!saved.has(id));
+ if(missing.length){
+  throw new Error(mode==='restore'
+   ? 'हा JSON Backup अपूर्ण आहे: काही Section कार्डांच्या फाइल्स त्यात नाहीत. Restore केलेले नाही; सध्याचा डेटा सुरक्षित आहे.'
+   : 'काही Section कार्डांची assignment आहे पण फाइल डेटा उपलब्ध नाही. आधी APK मधील मूळ फाइल डेटा तपासणे आवश्यक आहे.');
+ }
+}
 async function potCloudSnapshot(){
  const local={};
  for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&!k.startsWith("sb-")&&!k.includes("supabase"))local[k]=localStorage.getItem(k);}
@@ -2640,7 +2652,8 @@ async function potCloudSnapshot(){
    if(rows!==null)sectionStores[name]=rows;
   }
  }finally{sectionDb.close();}
- return {version:3,created_at:new Date().toISOString(),localStorage:local,indexedDB:{databases:{
+ potCloudValidateSectionSnapshot(local,sectionStores,'backup');
+ return {version:4,created_at:new Date().toISOString(),localStorage:local,indexedDB:{databases:{
   POT7_UserModules:moduleStores,
   POT7_SectionDirectData:sectionStores
  }}};
@@ -2691,6 +2704,13 @@ async function potCloudWriteStore(db,name,rows){
 }
 async function potCloudApplySnapshot(snapshot){
  if(!snapshot||!snapshot.localStorage||!snapshot.indexedDB)throw new Error("Backup format is not supported.");
+ // Validate Section payload before changing ANY localStorage or IndexedDB data.
+ // Older/incomplete backups can otherwise restore assignments without their actual files.
+ const incomingDbs=snapshot.indexedDB.databases||null;
+ if(incomingDbs)potCloudValidateSectionSnapshot(snapshot.localStorage,incomingDbs.POT7_SectionDirectData||{},'restore');
+ else if(potCloudSectionAssignmentIds(snapshot.localStorage).length){
+  throw new Error('हा जुना JSON Backup Section फाइल्स समाविष्ट करत नाही. Restore थांबवला आहे; सध्याचा डेटा सुरक्षित आहे.');
+ }
  // Restore only keys present in the backup; preserve auth/session keys and unrelated local data.
  Object.entries(snapshot.localStorage).forEach(([k,v])=>localStorage.setItem(k,v));
  const dbMap=snapshot.indexedDB.databases||null;
