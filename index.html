@@ -3958,6 +3958,13 @@ function setupModuleLongPress(tile){
 }
 const POT_BUILTIN_RENAME_KEY="POT7_BuiltInModuleNames";
 function getBuiltinModuleNames(){try{return JSON.parse(localStorage.getItem(POT_BUILTIN_RENAME_KEY)||"{}");}catch(_){return {};}}
+function potGetNativeBuiltinModuleName(key){
+ try{
+  const bridge=window.POT7NativeBuiltinRename;
+  if(bridge&&typeof bridge.getBuiltinModuleName==='function')return String(bridge.getBuiltinModuleName(String(key))||'');
+ }catch(err){console.warn('Native built-in rename read failed',err);}
+ return '';
+}
 const POT_MODULE_PHOTO_STORE="modulePhotos";
 function potModulePhotoKey(tile){
  return tile.dataset.userModule==="true"?"user:"+tile.dataset.moduleId:"builtin:"+(tile.dataset.builtinModule||"");
@@ -4941,16 +4948,14 @@ function attachRenameButton(tile,originalName,userModule){
     const mod=(window.potUploadedModules||[]).find(m=>Number(m.id)===id);
     if(mod)mod.name=clean;
    }else{
-    // Use the immutable built-in module key for every save. Android SharedPreferences
-    // survives WebView reloads; localStorage remains the browser/hosted fallback.
-    const stableKey=String(tile.dataset.builtinKey||originalName).trim();
+    // In the Android APK, SharedPreferences is the durable source of truth.
+    // Keep localStorage synchronized for browser builds and migration.
     const nativeRename=window.POT7NativeBuiltinRename;
-    if(nativeRename && typeof nativeRename.setBuiltinModuleName==='function'){
-     if(nativeRename.setBuiltinModuleName(stableKey,clean)!==true)
+    if(nativeRename&&typeof nativeRename.setBuiltinModuleName==='function'){
+     if(!nativeRename.setBuiltinModuleName(String(originalName),String(clean)))
       throw new Error('Android could not persist the built-in module name.');
     }
     const names=getBuiltinModuleNames();
-    names[stableKey]=clean;
     names[originalName]=clean;
     localStorage.setItem(POT_BUILTIN_RENAME_KEY,JSON.stringify(names));
    }
@@ -6419,19 +6424,13 @@ function addBuiltinDeleteOptions(){
  tiles.forEach(tile=>{
    const label=(tile.dataset.builtinModule||(tile.querySelector("strong")?.textContent||"Module")).replace(/^\d+\.\s*/,"").trim();
    tile.dataset.builtinModule=label;
-   // The built-in action name is immutable even after its visible title is renamed.
-   tile.dataset.builtinKey=label;
    getBuiltinOverride(label).then(saved=>{if(saved&&saved.filename)potUpdateBuiltinCard(label,saved.filename,saved.kind||'html',saved.thumbnail||'');}).catch(console.error);
-   const savedNames=getBuiltinModuleNames();
-   const nativeRename=window.POT7NativeBuiltinRename;
-   let nativeName="";
-   try{if(nativeRename&&typeof nativeRename.getBuiltinModuleName==='function')nativeName=nativeRename.getBuiltinModuleName(label)||"";}catch(err){console.warn("Native built-in rename read unavailable:",err);}
-   const savedName=nativeName||savedNames[label];
+   const savedName=getBuiltinModuleNames()[label]||potGetNativeBuiltinModuleName(label);
    if(savedName){
-    const title=tile.querySelector("strong");if(title)title.textContent=savedName;
-    if(!nativeName&&nativeRename&&typeof nativeRename.setBuiltinModuleName==='function'){
-     try{nativeRename.setBuiltinModuleName(label,savedName);}catch(err){console.warn("Built-in rename migration unavailable:",err);}
-    }
+    const title=tile.querySelector("strong");
+    if(title)title.textContent=savedName;
+    // Migrate a native name into browser storage without overwriting native data.
+    try{const names=getBuiltinModuleNames();if(!names[label]){names[label]=savedName;localStorage.setItem(POT_BUILTIN_RENAME_KEY,JSON.stringify(names));}}catch(_){}
    }
    if(hidden.includes(label)){tile.style.display="none";return;}
    tile.style.position="relative";
@@ -11893,16 +11892,16 @@ async function potRenderInsideContentPasswordFolder(){
 </script>
 
 
-\n// Android native Back bridge. The Android Activity calls this on the first system/edge Back.
+<script id="pot7-native-back-handler-fix">
 (function installPot7NativeBackHandler(){
+ 'use strict';
  if(window.__pot7NativeBackHandlerInstalled)return;
  window.__pot7NativeBackHandlerInstalled=true;
- const visible=el=>{
+ function visible(el){
   if(!el)return false;
-  const cs=el.ownerDocument.defaultView.getComputedStyle(el);
-  return cs.display!=='none'&&cs.visibility!=='hidden'&&Number(cs.opacity||1)!==0;
- };
- const closeViewer=doc=>{
+  try{const cs=el.ownerDocument.defaultView.getComputedStyle(el);return cs.display!=='none'&&cs.visibility!=='hidden'&&Number(cs.opacity||1)!==0;}catch(_){return false;}
+ }
+ function closeViewer(doc){
   try{
    if(!doc)return false;
    const viewer=doc.getElementById('potAssetViewer');
@@ -11912,12 +11911,10 @@ async function potRenderInsideContentPasswordFolder(){
     return true;
    }
    const frames=Array.from(doc.querySelectorAll('iframe'));
-   for(let i=frames.length-1;i>=0;i--){
-    try{if(frames[i].contentDocument&&closeViewer(frames[i].contentDocument))return true;}catch(_){}
-   }
+   for(let i=frames.length-1;i>=0;i--){try{if(frames[i].contentDocument&&closeViewer(frames[i].contentDocument))return true;}catch(_){}}
   }catch(_){}
   return false;
- };
+ }
  window.pot7HandleNativeBack=function(){
   try{
    const userLayer=document.getElementById('pot7UserDashboardLayer');
@@ -11930,21 +11927,18 @@ async function potRenderInsideContentPasswordFolder(){
    const moduleFrame=document.getElementById('moduleFrame');
    try{if(moduleFrame&&moduleFrame.contentDocument&&closeViewer(moduleFrame.contentDocument))return true;}catch(_){}
    const moduleScreen=document.getElementById('moduleScreen');
-   if(visible(moduleScreen)){
-    if(typeof window.closeEmbeddedModule==='function')window.closeEmbeddedModule();
-    else {const close=document.getElementById('moduleBack');if(close)close.click();else moduleScreen.style.display='none';}
-    return true;
+   if(visible(moduleScreen)&&typeof window.closeEmbeddedModule==='function'){
+    window.closeEmbeddedModule();return true;
    }
    const creditScreen=document.getElementById('creditScreen');
-   if(visible(creditScreen)){
-    if(typeof window.closeCreditTracker==='function')window.closeCreditTracker();
-    else {const close=document.getElementById('creditBack');if(close)close.click();else creditScreen.style.display='none';}
-    return true;
+   if(visible(creditScreen)&&typeof window.closeCreditTracker==='function'){
+    window.closeCreditTracker();return true;
    }
-   return false;
-  }catch(err){console.warn('POT 7 native Back handler failed:',err);return false;}
+  }catch(err){console.warn('POT 7 native Back handler failed',err);}
+  return false;
  };
 })();
+</script>
 </body>
 <style id="pot-50-theme-pack-css">
 #potBuiltInThemes{margin:12px 0;padding:11px;border:1px solid #a78bfa55;border-radius:12px;background:#ffffff08}
