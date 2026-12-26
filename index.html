@@ -3697,8 +3697,16 @@ function potApplyFormatCard(tile,kind,thumbnail,filename){
   if(moduleLabel)moduleLabel.style.display='';
  }
  if(title && filename){
-  title.textContent=String(filename);
-  title.title=String(filename);
+  // Replacement restoration is asynchronous. Do not let its filename reset
+  // a user-renamed built-in module when the replacement card is re-rendered.
+  let savedBuiltinTitle="";
+  const builtinIdentity=String(tile.dataset.builtinModule||"").trim();
+  if(builtinIdentity){
+   try{savedBuiltinTitle=String(getBuiltinModuleNames()[builtinIdentity]||"").trim();}catch(_){}
+  }
+  const displayTitle=savedBuiltinTitle||String(filename);
+  title.textContent=displayTitle;
+  title.title=displayTitle;
  }
  if(moduleLabel){
   moduleLabel.textContent='';
@@ -4948,15 +4956,18 @@ function attachRenameButton(tile,originalName,userModule){
     const mod=(window.potUploadedModules||[]).find(m=>Number(m.id)===id);
     if(mod)mod.name=clean;
    }else{
-    // In the Android APK, SharedPreferences is the durable source of truth.
-    // Keep localStorage synchronized for browser builds and migration.
+    // Persist against the immutable built-in identity, not the replacement
+    // filename currently shown as the card title.
+    const builtinKey=String(tile.dataset.builtinModule||originalName||"").trim();
+    if(!builtinKey)throw new Error("Built-in module identity is missing.");
+    // Keep Android SharedPreferences and browser localStorage in sync.
     const nativeRename=window.POT7NativeBuiltinRename;
     if(nativeRename&&typeof nativeRename.setBuiltinModuleName==='function'){
-     if(!nativeRename.setBuiltinModuleName(String(originalName),String(clean)))
+     if(!nativeRename.setBuiltinModuleName(builtinKey,String(clean)))
       throw new Error('Android could not persist the built-in module name.');
     }
     const names=getBuiltinModuleNames();
-    names[originalName]=clean;
+    names[builtinKey]=clean;
     localStorage.setItem(POT_BUILTIN_RENAME_KEY,JSON.stringify(names));
    }
    if(strong)strong.textContent=clean;
