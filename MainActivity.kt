@@ -755,7 +755,10 @@ class MainActivity : FragmentActivity() {
                         null
                     )
                 }
-                "queued"
+                // The JavaScript bridge call is queued onto the UI thread. The caller
+                // treats only "ok" as accepted; returning "queued" made every media
+                // open abort before the shared POT 7 viewer could start playback.
+                "ok"
             } catch (e: Exception) { "v3_open_failed:" + (e.message ?: "unknown_error") }
         }
 
@@ -814,7 +817,8 @@ class MainActivity : FragmentActivity() {
                         null
                     )
                 }
-                "queued"
+                // Match the synchronous JS bridge contract used by embedded_player.html.
+                "ok"
             } catch (e: Exception) { "transfer_finish_failed:" + (e.message ?: "unknown") }
         }
 
