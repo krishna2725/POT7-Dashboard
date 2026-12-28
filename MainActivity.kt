@@ -667,7 +667,7 @@ class MainActivity : FragmentActivity() {
             }
         }
 
-        /** Opens media in a native surface/dialog owned by this same MainActivity; no external Activity or app is launched. */
+        /** Opens the original device file in POT 7's shared Universal Bridge V3 viewer (no external app / LibVLC). */
         @JavascriptInterface
         fun openNativeMedia(path: String, requestedMime: String, displayName: String = ""): String {
             return try {
@@ -677,12 +677,26 @@ class MainActivity : FragmentActivity() {
                 val mime = requestedMime.takeIf { it.isNotBlank() }
                     ?: android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase())
                     ?: "application/octet-stream"
+                val uri = androidx.core.content.FileProvider.getUriForFile(
+                    this@MainActivity, "$packageName.pot7.files", file
+                )
+                grantUriPermission(packageName, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                val name = displayName.ifBlank { file.name }
+                val wv = webView ?: return "webview_unavailable"
+                val jsName = org.json.JSONObject.quote(name)
+                val jsMime = org.json.JSONObject.quote(mime)
+                val jsUri = org.json.JSONObject.quote(uri.toString())
                 runOnUiThread {
-                    nativeMediaDialog?.close()
-                    nativeMediaDialog = Pot7NativeMediaDialog(this@MainActivity).also { it.show(file, mime, displayName.ifBlank { file.name }) }
+                    wv.evaluateJavascript(
+                        "(function(){try{" +
+                            "if(typeof window.pot7OpenFile!=='function')return 'bridge_not_ready';" +
+                            "window.pot7OpenFile({name:$jsName,mimeType:$jsMime,src:$jsUri});return 'opened';" +
+                        "}catch(e){console.error('POT7 V3 open failed',e);return 'open_failed:'+String(e&&e.message||e);}})();",
+                        null
+                    )
                 }
-                "ok"
-            } catch (e: Exception) { "native_open_failed:" + (e.message ?: "unknown_error") }
+                "queued"
+            } catch (e: Exception) { "v3_open_failed:" + (e.message ?: "unknown_error") }
         }
 
         // Chunked transfer lets IndexedDB/HTML-imported files reach VLC without a huge JS bridge call.
@@ -726,11 +740,24 @@ class MainActivity : FragmentActivity() {
                 val mime = nativeTransferMime
                 val name = nativeTransferName
                 nativeTransferFile = null
+                val uri = androidx.core.content.FileProvider.getUriForFile(
+                    this@MainActivity, "$packageName.pot7.files", file
+                )
+                grantUriPermission(packageName, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                val wv = webView ?: return "webview_unavailable"
+                val jsName = org.json.JSONObject.quote(name)
+                val jsMime = org.json.JSONObject.quote(mime)
+                val jsUri = org.json.JSONObject.quote(uri.toString())
                 runOnUiThread {
-                    nativeMediaDialog?.close()
-                    nativeMediaDialog = Pot7NativeMediaDialog(this@MainActivity).also { it.show(file, mime, name) }
+                    wv.evaluateJavascript(
+                        "(function(){try{" +
+                            "if(typeof window.pot7OpenFile!=='function')return 'bridge_not_ready';" +
+                            "window.pot7OpenFile({name:$jsName,mimeType:$jsMime,src:$jsUri});return 'opened';" +
+                        "}catch(e){console.error('POT7 V3 transfer open failed',e);return 'open_failed:'+String(e&&e.message||e);}})();",
+                        null
+                    )
                 }
-                "ok"
+                "queued"
             } catch (e: Exception) { "transfer_finish_failed:" + (e.message ?: "unknown") }
         }
 
