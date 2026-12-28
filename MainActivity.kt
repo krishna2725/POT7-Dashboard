@@ -666,6 +666,26 @@ class MainActivity : FragmentActivity() {
             }
         }
 
+        /** Opens the original device file in POT 7's native media renderer without copying it into WebView storage. */
+        @JavascriptInterface
+        fun openNativeMedia(path: String, requestedMime: String, displayName: String = ""): String {
+            return try {
+                if (!hasAllFilesAccess()) return "permission_required"
+                val file = safeDeviceFile(path) ?: return "invalid_path"
+                if (!file.isFile || !file.canRead()) return "unreadable"
+                val mime = requestedMime.takeIf { it.isNotBlank() }
+                    ?: android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase())
+                    ?: "application/octet-stream"
+                val intent = Intent(this@MainActivity, NativeVlcPlayerActivity::class.java).apply {
+                    putExtra(NativeVlcPlayerActivity.EXTRA_PATH, file.absolutePath)
+                    putExtra(NativeVlcPlayerActivity.EXTRA_MIME, mime)
+                    putExtra(NativeVlcPlayerActivity.EXTRA_NAME, displayName.ifBlank { file.name })
+                }
+                runOnUiThread { startActivity(intent) }
+                "ok"
+            } catch (e: Exception) { "native_open_failed:" + (e.message ?: "unknown_error") }
+        }
+
         /** Opens the original storage file with an installed Android app. No Blob or IndexedDB copy is created. */
         @JavascriptInterface
         fun openDeviceFile(path: String, requestedMime: String): String {
