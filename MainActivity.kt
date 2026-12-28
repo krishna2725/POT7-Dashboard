@@ -643,7 +643,25 @@ class MainActivity : FragmentActivity() {
             }
         }
 
-        /** Opens the original storage file with an installed Android app. No Blob or IndexedDB copy is created. */
+        /** Returns a read-only content URI for direct playback inside the existing POT 7 WebView viewer.
+         * The original device file is streamed by Android's ContentResolver/FileProvider; no Blob,
+         * Base64 payload, or IndexedDB record is created.
+         */
+        @JavascriptInterface
+        fun getDeviceFileUri(path: String): String {
+            return try {
+                if (!hasAllFilesAccess()) return "permission_required"
+                val file = safeDeviceFile(path) ?: return "invalid_path"
+                if (!file.isFile || !file.canRead()) return "unreadable"
+                androidx.core.content.FileProvider.getUriForFile(
+                    this@MainActivity,
+                    "$packageName.pot7.files",
+                    file
+                ).toString()
+            } catch (e: Exception) { "uri_failed:${e.message ?: "unknown"}" }
+        }
+
+        /** Legacy external-app opener retained for backward compatibility. */
         @JavascriptInterface
         fun openDeviceFile(path: String, requestedMime: String): String {
             return try {
