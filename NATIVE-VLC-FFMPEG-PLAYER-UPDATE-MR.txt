@@ -1,12 +1,28 @@
-MYPOT PLAYER – Native VLC/FFmpeg fallback update
+POT 7 – Native Media Viewer fallback update
 
-Upload/replace these files in the POT7-Dashboard repository:
-- index.html -> repository root
-- MainActivity.kt -> repository root
-- AndroidManifest.xml -> repository root
-- .github/workflows/pot7-android-apk.yml -> same workflow path
+What changed:
+- Added NativeVlcPlayerActivity.kt.
+- Added LibVLC 3.6.0 dependency and VideoLAN Maven repository injection in the APK workflow.
+- Added POT7NativeDevice.openNativeMedia(path, mime, name) to open the original device file without copying it into IndexedDB.
+- The embedded Player now sends PDF files directly to Android PdfRenderer.
+- Video/audio/photo device files first use the existing POT 7 WebView viewer; if WebView decoding fails, they fall back to the native renderer.
+- The native image renderer uses BitmapFactory with downsampling for large images.
+- Existing dashboard and player navigation remain in place; the native activity closes with Android Back / its top-left back control.
 
-The workflow injects the VideoLAN Maven repository and org.videolan.android:libvlc-all:3.6.0 dependency into the extracted Android project.
-The embedded Player in index.html calls the native VLC fallback only after WebView reports a video decode error for a direct Device Files item. Playback uses the original FileProvider URI and does not copy/re-encode the source file.
+Files to commit in the POT7-Dashboard repository:
+- index.html
+- MainActivity.kt
+- NativeVlcPlayerActivity.kt
+- AndroidManifest.xml
+- .github/workflows/pot7-android-apk.yml
+- settings.gradle.kts (for local Gradle builds)
+- build.gradle (1).kts (repository app Gradle reference)
+- NATIVE-VLC-FFMPEG-PLAYER-UPDATE-MR.txt
 
-Note: broad codec coverage depends on LibVLC build and device hardware/OS; no player can guarantee every codec/profile. This patch has not been built on Android CI in this environment.
+The workflow extracts the existing Android project, copies the latest root Kotlin/manifest sources, and injects the LibVLC dependency plus VideoLAN Maven repository before building.
+
+Important:
+- This source update has passed embedded JavaScript syntax checks and a simulation of the workflow's source/dependency injection.
+- A full Android APK build has NOT been run in this environment because an Android SDK/Gradle installation is not available here.
+- Codec support depends on the LibVLC build and device hardware/OS; no engine can guarantee every codec/profile.
+- Native fallback is currently wired to direct files opened from the Player's Device Files scanner. Files already imported into the Player's IndexedDB library continue using the existing WebView viewer.
