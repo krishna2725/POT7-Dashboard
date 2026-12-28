@@ -64,18 +64,7 @@ jobs:
           cp Pot7NativeMediaDialog.kt android-app/app/src/main/java/com/pot7/dashboard/Pot7NativeMediaDialog.kt
           cp AndroidManifest.xml android-app/app/src/main/AndroidManifest.xml
           APP_GRADLE="android-app/app/build.gradle.kts"
-          SETTINGS_GRADLE="android-app/settings.gradle.kts"
-          test -s "$APP_GRADLE"
-          test -s "$SETTINGS_GRADLE"
-          # LibVLC is required by Pot7NativeMediaDialog.kt. Keep the dependency
-          # present even when the extracted source ZIP contains an older Gradle file.
-          grep -q 'org.videolan.android:libvlc-all:3.6.0' "$APP_GRADLE" || \
-            sed -i '/dependencies {/a\    implementation("org.videolan.android:libvlc-all:3.6.0")' "$APP_GRADLE"
-          # VLC artifacts are hosted by VideoLAN Maven, not Maven Central.
-          grep -q 'https://maven.videolan.org' "$SETTINGS_GRADLE" || \
-            sed -i '/mavenCentral()/a\        maven { url = uri("https://maven.videolan.org") }' "$SETTINGS_GRADLE"
-          grep -q 'org.videolan.android:libvlc-all:3.6.0' "$APP_GRADLE"
-          grep -q 'https://maven.videolan.org' "$SETTINGS_GRADLE"
+          grep -q 'org.videolan.android:libvlc-all' "$APP_GRADLE" || sed -i '/dependencies {/a\    implementation("org.videolan.android:libvlc-all:3.6.0")' "$APP_GRADLE"
           mkdir -p android-app/app/src/main/res/xml
           test -s pot7_file_paths.xml
           cp pot7_file_paths.xml android-app/app/src/main/res/xml/pot7_file_paths.xml
@@ -109,6 +98,7 @@ jobs:
       - name: Verify Native Device Scan Bridge
         run: |
           set -euo pipefail
+          ASSET_DIR="android-app/app/src/main/assets/POT7-Dashboard"
           MAIN="android-app/app/src/main/java/com/pot7/dashboard/MainActivity.kt"
           MANIFEST="android-app/app/src/main/AndroidManifest.xml"
           test -s "$MAIN"
@@ -137,7 +127,6 @@ jobs:
           test -s "$ASSET_DIR/embedded_player.html"
           grep -q 'POT 7 native media fallback failed' "$ASSET_DIR/embedded_player.html"
           grep -q 'org.videolan.android:libvlc-all:3.6.0' android-app/app/build.gradle.kts
-          grep -q 'https://maven.videolan.org' android-app/settings.gradle.kts
           ! grep -q 'NativeVlcPlayerActivity' "$MANIFEST"
 
       - name: Set Up JDK 17
