@@ -644,6 +644,17 @@ class MainActivity : FragmentActivity() {
         }
 
         @JavascriptInterface
+        fun readDeviceFileBase64(path: String): String {
+            return try {
+                val f = java.io.File(path)
+                if (!f.isFile || !f.canRead()) return "{\"error\":\"unreadable\"}"
+                if (f.length() > 40L * 1024L * 1024L) return "{\"error\":\"file_too_large\"}"
+                val encoded = android.util.Base64.encodeToString(f.readBytes(), android.util.Base64.NO_WRAP)
+                org.json.JSONObject().put("data", encoded).toString()
+            } catch (e: Exception) { org.json.JSONObject().put("error", e.message ?: "read_failed").toString() }
+        }
+
+        @JavascriptInterface
         fun scanDeviceFiles(): String {
             if (android.os.Build.VERSION.SDK_INT >= 30 && !android.os.Environment.isExternalStorageManager()) return "{\"error\":\"permission_required\",\"files\":[]}"
             val files = org.json.JSONArray()
