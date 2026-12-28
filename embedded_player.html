@@ -1555,7 +1555,7 @@ async function openDeviceAsset(item){
   if(isMedia){
    if(typeof n.openNativeMedia!=='function')throw Error('Native POT 7 media engine bridge missing. Add Pot7DeviceScanBridge.openNativeMedia to MainActivity and rebuild APK.');
    const status=n.openNativeMedia(item.path,mime,item.name);
-   if(status!=='ok')throw Error(status||'Native player could not open this file');
+   if(status!=='ok'&&status!=='queued')throw Error(status||'Native player could not open this file');
    return;
   }
   // Non-media files keep using the shared POT 7 viewer / Android URI access path.
