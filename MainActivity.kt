@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.DownloadListener
 import android.webkit.CookieManager
@@ -47,6 +48,12 @@ class MainActivity : FragmentActivity() {
         private const val BG_URI = "background_uri"
         private const val CARD_URI = "card_uri"
         private const val ITERATIONS = 210000
+        private const val ACCESS_MODE = "access_mode"
+        private const val MODE_SECURE = "secure"
+        private const val MODE_DIRECT = "direct"
+        private const val CREDENTIAL_TYPE = "credential_type"
+        private const val CREDENTIAL_PIN = "pin"
+        private const val CREDENTIAL_PASSWORD = "password"
     }
 
     private lateinit var assetLoader: WebViewAssetLoader
@@ -58,6 +65,8 @@ class MainActivity : FragmentActivity() {
     private var prompt: BiometricPrompt? = null
     private var pinField: EditText? = null
     private var setupMode = false
+    private var logoTapCount = 0
+    private var logoTapReset: Runnable? = null
     private var oauthPopupDialog: Dialog? = null
     private var oauthPopupWebView: WebView? = null
     private var pendingDownloadBytes: ByteArray? = null
@@ -101,7 +110,7 @@ class MainActivity : FragmentActivity() {
                 // Ask POT 7 to close the currently active viewer/module directly. Do not
                 // consume a generic WebView history entry: module screens maintain their own
                 // history guards, and mixing both back stacks can skip the module close step.
-                wv.evaluateJavascript("(function(){try{return window.pot7HandleNativeBack?window.pot7HandleNativeBack():false}catch(e){return false}})();") { result ->
+                wv.evaluateJavascript("(function(){try{var bridgeHost=document.getElementById('pot7BridgeHtmlHost');if(bridgeHost&&getComputedStyle(bridgeHost).display!=='none'){if(typeof bridgeHost.__pot7Close==='function')bridgeHost.__pot7Close();else bridgeHost.remove();return true;}var handled=false;if(typeof window.pot7HandleNativeBack==='function')handled=!!window.pot7HandleNativeBack();if(handled)return true;var v=document.getElementById('potAssetViewer');if(v&&getComputedStyle(v).display!=='none'){var x=v.querySelector('[data-a=close]');if(x)x.click();else v.style.display='none';return true;}var m=document.getElementById('moduleScreen');if(m&&getComputedStyle(m).display!=='none'){if(typeof window.closeEmbeddedModule==='function')window.closeEmbeddedModule();else{m.style.display='none';var f=document.getElementById('moduleFrame');if(f)f.srcdoc='';}return true;}var c=document.getElementById('creditScreen');if(c&&getComputedStyle(c).display!=='none'){if(typeof window.closeCreditTracker==='function')window.closeCreditTracker();else{c.style.display='none';}return true;}return false;}catch(e){return false}})();") { result ->
                     backCheckInProgress = false
                     if (isFinishing || isDestroyed) return@evaluateJavascript
                     // WebView returns a JSON-encoded JavaScript result. Accept both
@@ -116,7 +125,45 @@ class MainActivity : FragmentActivity() {
                 }
             }
         })
-        showGate(!prefs.contains(PIN_HASH))
+        when (prefs.getString(ACCESS_MODE, null)) {
+            MODE_DIRECT -> unlockApp()
+            MODE_SECURE -> showGate(!prefs.contains(PIN_HASH))
+            else -> showAccessModeChooser()
+        }
+    }
+
+    private fun showAccessModeChooser() {
+        val choices = arrayOf("Secure App — require PIN / fingerprint", "Direct Open — open POT 7 directly")
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Choose how POT 7 opens")
+            .setItems(choices) { _, which ->
+                if (which == 0) {
+                    prefs.edit().putString(ACCESS_MODE, MODE_SECURE).apply()
+                    showGate(!prefs.contains(PIN_HASH))
+                } else {
+                    prefs.edit().putString(ACCESS_MODE, MODE_DIRECT).apply()
+                    unlockApp()
+                }
+            }
+            .setCancelable(false)
+            .show()
+    }
+
+    private fun showSecuritySettings() {
+        val secureSelected = prefs.getString(ACCESS_MODE, MODE_SECURE) == MODE_SECURE
+        val choices = arrayOf(
+            if (secureSelected) "✓ Secure App (lock required)" else "Secure App (lock required)",
+            if (!secureSelected) "✓ Direct Open (no lock)" else "Direct Open (no lock)",
+            "Change appearance / background"
+        )
+        android.app.AlertDialog.Builder(this).setTitle("Secure Access Settings")
+            .setItems(choices) { _, which ->
+                when (which) {
+                    0 -> { prefs.edit().putString(ACCESS_MODE, MODE_SECURE).apply(); showGate(!prefs.contains(PIN_HASH)) }
+                    1 -> { prefs.edit().putString(ACCESS_MODE, MODE_DIRECT).apply(); unlockApp() }
+                    2 -> showPhotoSettingsDialog(setupMode)
+                }
+            }.setNegativeButton("Close", null).show()
     }
 
     /**
@@ -234,183 +281,247 @@ class MainActivity : FragmentActivity() {
         setupMode = firstSetup
         unlocked = false
         webView?.visibility = View.GONE
+        val gold = 0xFFFFC85A.toInt()
+        val goldBright = 0xFFFFE08A.toInt()
+        val white = 0xFFF7F7F7.toInt()
+        val muted = 0xFFBFC0C5.toInt()
+        val currentType = prefs.getString(CREDENTIAL_TYPE, CREDENTIAL_PIN) ?: CREDENTIAL_PIN
+        var selectedType = currentType
+        var entered = StringBuilder()
 
-        val root = FrameLayout(this).apply { setBackgroundColor(0xFF06111B.toInt()) }
-        val bg = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
-        prefs.getString(BG_URI, null)?.let { try { bg.setImageURI(Uri.parse(it)) } catch (_: Exception) { } }
-        root.addView(bg, FrameLayout.LayoutParams(-1, -1))
-        root.addView(View(this).apply { setBackgroundColor(0x9906111B.toInt()) }, FrameLayout.LayoutParams(-1, -1))
+        fun panelBackground(radius: Int, fill: Int = 0xFF111318.toInt(), stroke: Int = 0xFF8E7442.toInt(), width: Int = 1): android.graphics.drawable.GradientDrawable =
+            android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(radius).toFloat(); setColor(fill); setStroke(dp(width), stroke)
+            }
+
+        val root = FrameLayout(this).apply {
+            setBackground(android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFF05070C.toInt(), 0xFF0B0E15.toInt(), 0xFF030407.toInt())
+            ))
+        }
+        // If the user selected a background photo, render it behind the native
+        // Secure Access UI. Keep a dark scrim above it so gold/white controls stay
+        // readable. The persisted URI permission is retained by the picker callback.
+        prefs.getString(BG_URI, null)?.let { savedUri ->
+            try {
+                val photo = contentResolver.openInputStream(Uri.parse(savedUri))?.use { stream ->
+                    android.graphics.BitmapFactory.decodeStream(stream)
+                }
+                if (photo != null) {
+                    val photoLayer = ImageView(this).apply {
+                        setImageBitmap(photo)
+                        scaleType = ImageView.ScaleType.CENTER_CROP
+                        contentDescription = "Custom Secure Access background"
+                    }
+                    root.addView(photoLayer, FrameLayout.LayoutParams(-1, -1))
+                    root.addView(View(this).apply { setBackgroundColor(0x9903070D.toInt()) },
+                        FrameLayout.LayoutParams(-1, -1))
+                }
+            } catch (_: Exception) {
+                // A revoked/unavailable photo falls back safely to the default theme.
+            }
+        }
+        // Restrained gold corner accents create the premium reference look without
+        // using the user's optional photo as the security-screen background.
+        val accentTop = View(this).apply {
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(0x00FFC85A.toInt(), 0xAAFFC85A.toInt(), 0x00FFC85A.toInt())
+            )
+        }
+        root.addView(accentTop, FrameLayout.LayoutParams(-1, dp(2), Gravity.TOP))
 
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(22), dp(18), dp(22), dp(18))
+            setPadding(dp(24), dp(18), dp(24), dp(20))
         }
         val scroll = ScrollView(this).apply { isFillViewport = true; clipToPadding = false }
-        scroll.addView(page, FrameLayout.LayoutParams(-1, -2))
+        scroll.addView(page, ViewGroup.LayoutParams(-1, -2))
         root.addView(scroll, FrameLayout.LayoutParams(-1, -1))
 
-        val topRow = FrameLayout(this)
-        val settings = TextView(this).apply {
-            text = "⚙"; textSize = 27f; gravity = Gravity.CENTER
-            setTextColor(0xFFFFE4B0.toInt())
-            background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.OVAL
-                setColor(0x55304050); setStroke(dp(1), 0x99F5D18A.toInt())
-            }
-            isClickable = true; isFocusable = true; contentDescription = "Photo and appearance settings"
-            setOnClickListener { showPhotoSettingsDialog(firstSetup) }
+        val logo = TextView(this).apply {
+            text = "POT 7"; textSize = 37f; gravity = Gravity.CENTER
+            typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD_ITALIC)
+            setTextColor(goldBright); setShadowLayer(18f, 0f, 0f, 0xCCFFB52E.toInt())
+            isClickable = true; isFocusable = true; contentDescription = "POT 7 logo — tap three times for secure settings"
+            setOnClickListener { handleSecureLogoTap() }
         }
-        topRow.addView(settings, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.END or Gravity.TOP))
-        page.addView(topRow, LinearLayout.LayoutParams(-1, dp(54)).apply { bottomMargin = dp(12) })
+        page.addView(logo, LinearLayout.LayoutParams(-1, dp(48)))
+        page.addView(TextView(this).apply {
+            text = "SECURED ACCESS"; textSize = 19f; gravity = Gravity.CENTER
+            letterSpacing = .16f; typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(goldBright); setShadowLayer(10f, 0f, 0f, 0x99FFB52E.toInt())
+        }, LinearLayout.LayoutParams(-1, dp(34)).apply { bottomMargin = dp(12) })
 
         val shield = TextView(this).apply {
-            text = "🛡"; textSize = 70f; gravity = Gravity.CENTER
-            setTextColor(0xFFFFD27A.toInt())
-            background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.OVAL
-                setColor(0x663A2B18); setStroke(dp(3), 0xFFFFC76A.toInt())
-            }
-            setShadowLayer(18f, 0f, 0f, 0xFFFFB84D.toInt())
+            text = "🔐"; textSize = 66f; gravity = Gravity.CENTER
+            setTextColor(goldBright); background = panelBackground(100, 0xFF10131A.toInt(), gold, 3)
+            setShadowLayer(16f, 0f, 0f, 0xAAFFB52E.toInt())
         }
-        page.addView(shield, LinearLayout.LayoutParams(dp(142), dp(142)).apply { bottomMargin = dp(10) })
-
-        val heading = TextView(this).apply {
-            text = "Secure Vault"; textSize = 28f; gravity = Gravity.CENTER
-            typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
-            setTextColor(0xFFF7F8FA.toInt())
-        }
-        page.addView(heading, LinearLayout.LayoutParams(-1, -2))
+        page.addView(shield, LinearLayout.LayoutParams(dp(116), dp(116)).apply { bottomMargin = dp(14) })
         page.addView(TextView(this).apply {
-            text = "Private • Encrypted • Protected"; textSize = 16f; gravity = Gravity.CENTER
-            setTextColor(0xFFD6E0E8.toInt())
-        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(20) })
-
-        val passwordRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(15), dp(3), dp(12), dp(3))
-            background = android.graphics.drawable.GradientDrawable().apply {
-                cornerRadius = dp(32).toFloat(); setColor(0xBB172431.toInt())
-                setStroke(dp(1), 0xFFB9C9D1.toInt())
-            }
-            elevation = dp(8).toFloat()
-        }
-        passwordRow.addView(TextView(this).apply {
-            text = "♙"; textSize = 25f; gravity = Gravity.CENTER
-            setTextColor(0xFFFFD078.toInt())
-        }, LinearLayout.LayoutParams(dp(34), dp(52)))
-        val pin = EditText(this).apply {
-            hint = "Enter PIN"; textSize = 17f; isSingleLine = true
-            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
-            gravity = Gravity.CENTER_VERTICAL; setTextColor(0xFFFFFFFF.toInt())
-            setHintTextColor(0xFFB8C4CE.toInt()); background = null
-            filters = arrayOf(android.text.InputFilter.LengthFilter(12))
-            contentDescription = "Enter MYPOT PIN"
-        }
-        pinField = pin
-        passwordRow.addView(pin, LinearLayout.LayoutParams(0, dp(56), 1f).apply { leftMargin = dp(8) })
-        val eye = TextView(this).apply {
-            text = "◉"; textSize = 24f; gravity = Gravity.CENTER; setTextColor(0xFFEAF4F8.toInt())
-            isClickable = true; contentDescription = "Show or hide PIN"
-        }
-        var pinVisible = false
-        eye.setOnClickListener {
-            pinVisible = !pinVisible
-            pin.inputType = android.text.InputType.TYPE_CLASS_NUMBER or (if (pinVisible)
-                android.text.InputType.TYPE_NUMBER_VARIATION_NORMAL
-                else android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD)
-            pin.setSelection(pin.text?.length ?: 0)
-            eye.text = if (pinVisible) "⊘" else "◉"
-        }
-        passwordRow.addView(eye, LinearLayout.LayoutParams(dp(42), dp(52)))
-        page.addView(passwordRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(18) })
-
-        val pinMessage = TextView(this).apply { textSize = 12f; gravity = Gravity.CENTER; setTextColor(0xFFFFB6A8.toInt()) }
-        page.addView(pinMessage, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(4) })
-
-        val fingerprintWrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
-        val fingerprint = TextView(this).apply {
-            text = "◎"; textSize = 64f; gravity = Gravity.CENTER
-            setTextColor(0xFFFFD47A.toInt())
-            background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.OVAL
-                setColor(0xAA17232E.toInt()); setStroke(dp(4), 0xFFFFC45D.toInt())
-            }
-            elevation = dp(12).toFloat(); isClickable = true; isFocusable = true
-            contentDescription = "Use fingerprint to unlock"
-            setOnClickListener { if (firstSetup) Toast.makeText(this@MainActivity, "Save your PIN first.", Toast.LENGTH_SHORT).show() else authenticateBiometric() }
-        }
-        val pulse = android.view.animation.ScaleAnimation(.94f, 1.06f, .94f, 1.06f,
-            android.view.animation.Animation.RELATIVE_TO_SELF, .5f,
-            android.view.animation.Animation.RELATIVE_TO_SELF, .5f).apply {
-            duration = 1000; repeatMode = android.view.animation.Animation.REVERSE
-            repeatCount = android.view.animation.Animation.INFINITE
-        }
-        fingerprint.startAnimation(pulse)
-        fingerprintWrap.addView(fingerprint, LinearLayout.LayoutParams(dp(150), dp(150)))
-        fingerprintWrap.addView(TextView(this).apply {
-            text = "Use Fingerprint"; textSize = 17f; gravity = Gravity.CENTER
-            setTextColor(0xFFF5F7FA.toInt())
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
-        page.addView(fingerprintWrap, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
-
+            text = "POT 7"; textSize = 32f; gravity = Gravity.CENTER
+            typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD_ITALIC)
+            setTextColor(white)
+        }, LinearLayout.LayoutParams(-1, dp(42)))
         page.addView(TextView(this).apply {
-            text = "──────────────    or    ──────────────"; textSize = 14f; gravity = Gravity.CENTER
-            setTextColor(0xFFC3CBD2.toInt())
-        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+            text = "Secured Access"; textSize = 16f; gravity = Gravity.CENTER; setTextColor(muted)
+        }, LinearLayout.LayoutParams(-1, dp(30)).apply { bottomMargin = dp(20) })
 
-        val options = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; weightSum = 3f }
-        fun option(label: String, symbol: String, action: () -> Unit) {
-            val tile = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-                setPadding(dp(5), dp(9), dp(5), dp(9))
-                background = android.graphics.drawable.GradientDrawable().apply {
-                    cornerRadius = dp(20).toFloat(); setColor(0xAA1B2935.toInt())
-                    setStroke(dp(1), 0x99C7D4DC.toInt())
+        val tabs = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; background = panelBackground(40, 0xFF090B10.toInt(), 0xFF77777B.toInt())
+            setPadding(dp(3), dp(3), dp(3), dp(3))
+        }
+        val input = EditText(this).apply {
+            isSingleLine = true; gravity = Gravity.CENTER; textSize = 23f
+            setTextColor(white); setHintTextColor(muted); background = null
+            filters = arrayOf(android.text.InputFilter.LengthFilter(64))
+        }
+        pinField = input
+        val message = TextView(this).apply { textSize = 12f; gravity = Gravity.CENTER; setTextColor(0xFFFF8F7A.toInt()) }
+        fun updateCredentialUi() {
+            entered = StringBuilder()
+            input.setText("")
+            val pinMode = selectedType == CREDENTIAL_PIN
+            input.hint = if (pinMode) "••••" else "Enter Alphanumeric Password"
+            input.inputType = if (pinMode) android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+                else android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            input.isFocusable = !pinMode
+            input.isFocusableInTouchMode = !pinMode
+            input.showSoftInputOnFocus = !pinMode
+            message.text = if (firstSetup) "Create your ${if (pinMode) "PIN" else "password"}" else "Enter your saved ${if (pinMode) "PIN" else "password"}"
+        }
+        fun selectType(type: String) {
+            if (!firstSetup && type != currentType) {
+                val verify = EditText(this).apply {
+                    hint = "Current PIN / password"; isSingleLine = true
+                    inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
                 }
-                isClickable = true; isFocusable = true; setOnClickListener { action() }
+                android.app.AlertDialog.Builder(this).setTitle("Change Secure Access type")
+                    .setMessage("Verify your current credential before changing its type.")
+                    .setView(verify)
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Continue") { _, _ ->
+                        if (verifyPin(verify.text.toString())) {
+                            prefs.edit().putString(CREDENTIAL_TYPE, type).remove(PIN_HASH).remove(PIN_SALT).apply()
+                            showGate(true)
+                        } else Toast.makeText(this, "Incorrect current credential.", Toast.LENGTH_SHORT).show()
+                    }.show()
+                return
             }
-            tile.addView(TextView(this).apply { text = symbol; textSize = 25f; gravity = Gravity.CENTER; setTextColor(0xFFFFD68A.toInt()) })
-            tile.addView(TextView(this).apply { text = label; textSize = 14f; gravity = Gravity.CENTER; setTextColor(0xFFF5F7FA.toInt()) })
-            options.addView(tile, LinearLayout.LayoutParams(0, dp(88), 1f).apply { leftMargin = dp(5); rightMargin = dp(5) })
+            selectedType = type
+            for (i in 0 until tabs.childCount) {
+                val v = tabs.getChildAt(i)
+                val isSelected = (v.tag as? String) == type
+                v.background = if (isSelected) panelBackground(32, 0xFF604315.toInt(), gold, 2) else null
+            }
+            updateCredentialUi()
         }
-        option("Pattern", "⠿") { Toast.makeText(this, "Pattern unlock is not configured yet.", Toast.LENGTH_LONG).show() }
-        option("PIN", "•••") { pin.requestFocus(); val imm = getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager; imm.showSoftInput(pin, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT) }
-        option("Passkey", "⚿") { Toast.makeText(this, "Passkey requires account and server setup; it is not enabled yet.", Toast.LENGTH_LONG).show() }
-        page.addView(options, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(16) })
-
-        val forgot = TextView(this).apply {
-            text = "Forgot Password?"; textSize = 16f; gravity = Gravity.CENTER
-            setTextColor(0xFFFFD16D.toInt()); paintFlags = paintFlags or android.graphics.Paint.UNDERLINE_TEXT_FLAG
-            isClickable = true; setOnClickListener {
-                Toast.makeText(this@MainActivity, "PIN recovery is not configured. Keep your PIN safe.", Toast.LENGTH_LONG).show()
+        fun addTab(label: String, type: String, icon: String) {
+            val tab = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+                setPadding(dp(6), dp(10), dp(6), dp(10)); tag = type
+                isClickable = true; isFocusable = true
+                setOnClickListener {
+                    if (type == "fingerprint") {
+                        if (firstSetup) Toast.makeText(this@MainActivity, "Save a PIN or password first.", Toast.LENGTH_SHORT).show()
+                        else authenticateBiometric()
+                    } else selectType(type)
+                }
             }
+            tab.addView(TextView(this).apply { text = icon; textSize = 19f; setTextColor(white) })
+            tab.addView(TextView(this).apply { text = label; textSize = 13f; setTextColor(white); setPadding(dp(5), 0, 0, 0) })
+            tabs.addView(tab, LinearLayout.LayoutParams(0, dp(48), 1f))
         }
-        page.addView(forgot, LinearLayout.LayoutParams(-1, -2))
+        addTab("PIN", CREDENTIAL_PIN, "⠿")
+        addTab("Alphanumeric", CREDENTIAL_PASSWORD, "A▣")
+        addTab("Fingerprint", "fingerprint", "◎")
+        page.addView(tabs, LinearLayout.LayoutParams(-1, dp(54)).apply { bottomMargin = dp(20) })
 
-        val submit = TextView(this).apply {
-            text = if (firstSetup) "SAVE PIN" else "UNLOCK WITH PIN"; textSize = 14f; gravity = Gravity.CENTER
-            setTextColor(0xFF07111B.toInt()); typeface = android.graphics.Typeface.DEFAULT_BOLD
-            background = android.graphics.drawable.GradientDrawable().apply {
-                cornerRadius = dp(24).toFloat(); setColor(0xFFFFD17A.toInt())
-            }
-            setPadding(dp(18), dp(12), dp(18), dp(12)); isClickable = true; isFocusable = true
-            setOnClickListener {
-                val entered = pin.text.toString()
-                if (entered.length < 4) pinMessage.text = "Please enter at least 4 digits."
-                else if (firstSetup) { savePin(entered); Toast.makeText(this@MainActivity, "PIN saved.", Toast.LENGTH_SHORT).show(); unlockApp() }
-                else if (verifyPin(entered)) unlockApp()
-                else { pinMessage.text = "Incorrect PIN. Please try again."; pin.setText("") }
-            }
+        val promptText = TextView(this).apply { textSize = 20f; gravity = Gravity.CENTER; setTextColor(white); typeface = android.graphics.Typeface.DEFAULT_BOLD }
+        page.addView(promptText, LinearLayout.LayoutParams(-1, dp(38)))
+        page.addView(input, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
+        page.addView(message, LinearLayout.LayoutParams(-1, dp(24)).apply { bottomMargin = dp(8) })
+
+        val keypad = GridLayout(this).apply { columnCount = 3; rowCount = 4; alignmentMode = GridLayout.ALIGN_BOUNDS }
+        fun updateDots() {
+            if (selectedType == CREDENTIAL_PIN) promptText.text = if (entered.isEmpty()) "Enter PIN" else "Enter PIN   " + "● ".repeat(entered.length).trim()
+            else promptText.text = if (firstSetup) "Create Password" else "Enter Password"
+            input.setText(entered.toString())
         }
-        page.addView(submit, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(10) })
+        val keys = listOf("1","2","3","4","5","6","7","8","9","⌫","0","✓")
+        keys.forEach { key ->
+            val btn = TextView(this).apply {
+                text = key; textSize = if (key == "⌫" || key == "✓") 25f else 27f
+                gravity = Gravity.CENTER; setTextColor(if (key == "✓") goldBright else white)
+                background = panelBackground(50, 0xFF17191E.toInt(), 0xFF9B8A6A.toInt())
+                elevation = dp(3).toFloat(); isClickable = true; isFocusable = true
+                setOnClickListener {
+                    if (selectedType != CREDENTIAL_PIN) return@setOnClickListener
+                    when (key) {
+                        "⌫" -> if (entered.isNotEmpty()) entered.deleteCharAt(entered.length - 1)
+                        "✓" -> root.findViewWithTag<View>("submitCredential")?.performClick()
+                        else -> if (entered.length < 12) entered.append(key)
+                    }
+                    updateDots()
+                }
+            }
+            val lp = GridLayout.LayoutParams().apply {
+                width = dp(78); height = dp(78); setMargins(dp(8), dp(5), dp(8), dp(5))
+            }
+            keypad.addView(btn, lp)
+        }
+        page.addView(keypad, LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = dp(12) })
 
+        val or = TextView(this).apply { text = "────────────   OR   ────────────"; textSize = 14f; gravity = Gravity.CENTER; setTextColor(muted) }
+        page.addView(or, LinearLayout.LayoutParams(-1, dp(30)).apply { bottomMargin = dp(8) })
+        val fingerprint = TextView(this).apply {
+            text = "◎"; textSize = 54f; gravity = Gravity.CENTER; setTextColor(goldBright)
+            background = panelBackground(80, 0xFF10131A.toInt(), gold, 3)
+            setShadowLayer(18f, 0f, 0f, 0xCCFFB52E.toInt())
+            isClickable = true; isFocusable = true; contentDescription = "Use fingerprint"
+            setOnClickListener { if (firstSetup) Toast.makeText(this@MainActivity, "Save a PIN or password first.", Toast.LENGTH_SHORT).show() else authenticateBiometric() }
+        }
+        page.addView(fingerprint, LinearLayout.LayoutParams(dp(112), dp(112)).apply { bottomMargin = dp(6) })
+        page.addView(TextView(this).apply { text = "Use Fingerprint"; textSize = 16f; gravity = Gravity.CENTER; setTextColor(white) }, LinearLayout.LayoutParams(-1, dp(28)))
+
+        fun submitCredential() {
+            val value = if (selectedType == CREDENTIAL_PIN) entered.toString() else input.text.toString()
+            if (value.length < 4) { message.text = "Enter at least 4 characters."; return }
+            if (firstSetup) {
+                prefs.edit().putString(CREDENTIAL_TYPE, selectedType).apply()
+                savePin(value)
+                Toast.makeText(this@MainActivity, "Secure credential saved.", Toast.LENGTH_SHORT).show()
+                unlockApp()
+            } else if (verifyPin(value)) unlockApp()
+            else { message.text = "Incorrect credential. Try again."; entered.clear(); input.setText(""); updateDots() }
+        }
+        // Local function reference used by the keypad click listener above.
+        val submitButton = TextView(this).apply {
+            tag = "submitCredential"
+            text = if (firstSetup) "SAVE SECURE CREDENTIAL" else "UNLOCK"
+            textSize = 15f; gravity = Gravity.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(0xFF08090D.toInt()); background = panelBackground(32, gold, goldBright, 1)
+            setPadding(dp(12), dp(12), dp(12), dp(12)); isClickable = true; isFocusable = true
+            setOnClickListener { submitCredential() }
+        }
+        page.addView(submitButton, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(12); bottomMargin = dp(8) })
+
+        selectType(currentType)
+        if (selectedType == CREDENTIAL_PIN) updateDots()
         setContentView(root)
         if (!firstSetup && biometricAvailable()) contentFingerprintAutostart(root)
     }
 
     private fun showPhotoSettingsDialog(firstSetup: Boolean) {
-        val choices = arrayOf("Choose Background Photo", "Choose Card Photo", "Remove Background Photo", "Remove Card Photo")
+        val choices = arrayOf(
+            "Choose Lock Screen Background Photo",
+            "Choose Card Photo",
+            "Restore Default Black + Gold Background",
+            "Remove Card Photo"
+        )
         android.app.AlertDialog.Builder(this).setTitle("Appearance Settings").setItems(choices) { _, which ->
             when (which) {
                 0 -> { photoTarget = "background"; photoPicker.launch(arrayOf("image/*")) }
@@ -446,13 +557,136 @@ class MainActivity : FragmentActivity() {
     private fun unlockApp() {
         if (unlocked) return
         unlocked = true
-        if (webView == null) createDashboard() else { setContentView(webView); webView?.visibility = View.VISIBLE }
+        if (webView == null) createDashboard() else showDashboardContainer()
+    }
+
+    private fun showDashboardContainer() {
+        val wv = webView ?: return
+        wv.visibility = View.VISIBLE
+        // Dashboard Settings gear is intentionally not overlaid after unlock.
+        // The lock-screen POT 7 logo's concealed three-tap gesture is the only
+        // entry point, and it opens only after re-authentication.
+        setContentView(wv)
+    }
+
+    private fun handleSecureLogoTap() {
+        logoTapCount++
+        logoTapReset?.let { window.decorView.removeCallbacks(it) }
+        if (logoTapCount >= 3) {
+            logoTapCount = 0
+            showSettingsAuthenticationDialog()
+        } else {
+            val reset = Runnable { logoTapCount = 0 }
+            logoTapReset = reset
+            window.decorView.postDelayed(reset, 900L)
+        }
+    }
+
+    private fun showSettingsAuthenticationDialog() {
+        val field = EditText(this).apply {
+            hint = "Enter saved PIN or password"
+            isSingleLine = true
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setTextColor(0xFFFFFFFF.toInt())
+            setHintTextColor(0xFFB8A98A.toInt())
+        }
+        val wrap = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(8), dp(22), dp(2))
+            addView(field, LinearLayout.LayoutParams(-1, dp(52)))
+        }
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setTitle("POT 7 • Verify to open Settings")
+            .setMessage("Enter your saved Secure Access credential.")
+            .setView(wrap)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("VERIFY", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val entered = field.text.toString()
+                if (entered.isNotEmpty() && verifyPin(entered)) {
+                    dialog.dismiss()
+                    showSecuritySettings()
+                } else {
+                    field.error = "Incorrect PIN or password"
+                    field.setText("")
+                }
+            }
+        }
+        dialog.show()
     }
 
     /**
      * Native media gestures for the trusted POT 7 Player Viewer.
      * Volume controls Android's media stream; brightness is scoped to this Activity window.
      */
+
+    /** Full-device file scanner exposed only inside the trusted POT 7 WebView.
+     * Android may restrict protected app/system folders even with broad access.
+     */
+    inner class Pot7DeviceScanBridge {
+        @JavascriptInterface
+        fun hasAllFilesAccess(): Boolean = android.os.Build.VERSION.SDK_INT < 30 || android.os.Environment.isExternalStorageManager()
+
+        @JavascriptInterface
+        fun requestAllFilesAccess() {
+            runOnUiThread {
+                try {
+                    if (android.os.Build.VERSION.SDK_INT >= 30 && !android.os.Environment.isExternalStorageManager()) {
+                        val intent = Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName"))
+                        startActivity(intent)
+                    }
+                } catch (_: Exception) {
+                    try { startActivity(Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) } catch (_: Exception) { }
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun scanDeviceFiles(): String {
+            if (android.os.Build.VERSION.SDK_INT >= 30 && !android.os.Environment.isExternalStorageManager()) return "{\"error\":\"permission_required\",\"files\":[]}"
+            val files = org.json.JSONArray()
+            val roots = linkedSetOf<java.io.File>()
+            roots.add(android.os.Environment.getExternalStorageDirectory())
+            // Include removable/shared volumes when Android exposes their roots.
+            getExternalFilesDirs(null).filterNotNull().forEach { appDir ->
+                var root = appDir
+                repeat(4) { root = root.parentFile ?: root }
+                if (root.exists() && root.canRead()) roots.add(root)
+            }
+            // Android/data and Android/obb are protected by the OS even for most
+            // all-files-access apps. Android/media is intentionally included.
+            var count = 0
+            fun dirRootFor(file: java.io.File, candidates: Set<java.io.File>): java.io.File =
+                candidates.filter { file.absolutePath.startsWith(it.absolutePath) }.maxByOrNull { it.absolutePath.length }
+                    ?: android.os.Environment.getExternalStorageDirectory()
+            fun walk(dir: java.io.File, depth: Int) {
+                if (count >= 30000 || depth > 22 || !dir.canRead()) return
+                val children = try { dir.listFiles() } catch (_: Exception) { null } ?: return
+                for (f in children) {
+                    if (count >= 30000) break
+                    val rel = try { f.relativeTo(dirRootFor(f, roots)).path.replace('\\', '/') } catch (_: Exception) { f.name }
+                    if (f.isDirectory) {
+                        val protected = rel == "Android/data" || rel.startsWith("Android/data/") || rel == "Android/obb" || rel.startsWith("Android/obb/")
+                        if (!protected) walk(f, depth + 1)
+                    } else if (f.isFile && f.canRead()) {
+                        val item = org.json.JSONObject()
+                        item.put("name", f.name)
+                        item.put("path", f.absolutePath)
+                        item.put("size", f.length())
+                        item.put("modified", f.lastModified())
+                        item.put("extension", f.extension.lowercase())
+                        item.put("mime", android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension.lowercase()) ?: "application/octet-stream")
+                        files.put(item); count++
+                    }
+                }
+            }
+            roots.forEach { walk(it, 0) }
+            return org.json.JSONObject().put("files", files).put("count", count).put("truncated", count >= 30000).toString()
+        }
+    }
+
     inner class Pot7NativeGestureBridge {
         private val audioManager by lazy {
             getSystemService(AUDIO_SERVICE) as android.media.AudioManager
@@ -797,6 +1031,7 @@ class MainActivity : FragmentActivity() {
         wv.addJavascriptInterface(Pot7BuiltinRenameBridge(), "POT7NativeBuiltinRename")
         // Native controls are exposed only to the trusted POT 7 dashboard WebView.
         wv.addJavascriptInterface(nativeGestureBridge, "POT7NativeGesture")
+        wv.addJavascriptInterface(Pot7DeviceScanBridge(), "POT7NativeDevice")
         wv.setDownloadListener(DownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
             try {
                 val uri = Uri.parse(url)
@@ -821,7 +1056,7 @@ class MainActivity : FragmentActivity() {
                 Toast.makeText(this, "Unable to download this file: ${e.message ?: "Unknown error"}", Toast.LENGTH_LONG).show()
             }
         })
-        setContentView(wv)
+        showDashboardContainer()
         // Always load the APK-bundled dashboard through WebViewAssetLoader.
         // The custom HTTPS origin is intentionally preserved so existing WebView
         // localStorage (including Built-in Module Rename) remains on the same origin.
