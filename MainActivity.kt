@@ -654,6 +654,115 @@ class MainActivity : FragmentActivity() {
             } catch (e: Exception) { org.json.JSONObject().put("error", e.message ?: "read_failed").toString() }
         }
 
+        private fun deviceRoots(): List<java.io.File> {
+            val roots = linkedSetOf<java.io.File>()
+            roots.add(android.os.Environment.getExternalStorageDirectory().canonicalFile)
+            getExternalFilesDirs(null).filterNotNull().forEach { appDir ->
+                var root = appDir
+                repeat(4) { root = root.parentFile ?: root }
+                try { if (root.exists() && root.canRead()) roots.add(root.canonicalFile) } catch (_: Exception) { }
+            }
+            return roots.toList()
+        }
+
+        private fun safeDeviceFile(path: String): java.io.File? {
+            return try {
+                val f = java.io.File(path).canonicalFile
+                if (deviceRoots().any { f.path == it.path || f.path.startsWith(it.path + java.io.File.separator) }) f else null
+            } catch (_: Exception) { null }
+        }
+
+        @JavascriptInterface
+        fun getDeviceStorageRoots(): String {
+            return try {
+                val arr = org.json.JSONArray()
+                deviceRoots().forEach { root -> arr.put(org.json.JSONObject().put("name", root.name.ifBlank { "Internal Storage" }).put("path", root.canonicalPath)) }
+                org.json.JSONObject().put("roots", arr).toString()
+            } catch (e: Exception) { org.json.JSONObject().put("error", e.message ?: "roots_failed").toString() }
+        }
+
+        /** Lists one real storage directory; folders are navigated on demand, like a file manager. */
+        @JavascriptInterface
+        fun listDeviceDirectory(path: String): String {
+            return try {
+                if (!hasAllFilesAccess()) return org.json.JSONObject().put("error", "permission_required").toString()
+                val dir = if (path.isBlank()) android.os.Environment.getExternalStorageDirectory().canonicalFile else safeDeviceFile(path)
+                    ?: return org.json.JSONObject().put("error", "invalid_path").toString()
+                if (!dir.isDirectory || !dir.canRead()) return org.json.JSONObject().put("error", "not_a_directory").toString()
+                val arr = org.json.JSONArray()
+                val children = dir.listFiles()?.sortedWith(compareBy<java.io.File>({ !it.isDirectory }, { it.name.lowercase() })) ?: emptyList()
+                children.filterNot { it.name.equals(".nomedia", true) }.forEach { f ->
+                    val item = org.json.JSONObject().put("name", f.name).put("path", f.canonicalPath)
+                        .put("directory", f.isDirectory).put("size", if (f.isFile) f.length() else 0L)
+                        .put("modified", f.lastModified())
+                    arr.put(item)
+                }
+                org.json.JSONObject().put("path", dir.canonicalPath).put("name", dir.name.ifBlank { "Internal Storage" })
+                    .put("parent", dir.parentFile?.canonicalPath ?: "").put("items", arr).toString()
+            } catch (e: Exception) { org.json.JSONObject().put("error", e.message ?: "list_failed").toString() }
+        }
+
+        @JavascriptInterface
+        fun createDeviceFolder(parentPath: String, folderName: String): String {
+            return try {
+                if (!hasAllFilesAccess()) return "permission_required"
+                val parent = safeDeviceFile(parentPath) ?: return "invalid_path"
+                val name = folderName.trim()
+                if (!parent.isDirectory || name.isEmpty() || name == "." || name == ".." || name.contains('/') || name.contains('\\')) return "invalid_name"
+                val target = java.io.File(parent, name)
+                if (target.exists()) return "already_exists"
+                if (target.mkdir()) "ok" else "create_failed"
+            } catch (e: Exception) { e.message ?: "create_failed" }
+        }
+
+        @JavascriptInterface
+        fun renameDeviceItem(path: String, newName: String): String {
+            return try {
+                val source = safeDeviceFile(path) ?: return "invalid_path"
+                val name = newName.trim()
+                if (!source.exists() || name.isEmpty() || name == "." || name == ".." || name.contains('/') || name.contains('\\')) return "invalid_name"
+                val target = java.io.File(source.parentFile, name)
+                if (target.exists()) return "already_exists"
+                if (source.renameTo(target)) "ok" else "rename_failed"
+            } catch (e: Exception) { e.message ?: "rename_failed" }
+        }
+
+        @JavascriptInterface
+        fun deleteDeviceItem(path: String): String {
+            return try {
+                val target = safeDeviceFile(path) ?: return "invalid_path"
+                if (deviceRoots().any { target == it } || !target.exists()) return "not_found"
+                fun remove(f: java.io.File): Boolean {
+                    if (f.isDirectory) f.listFiles()?.forEach { if (!remove(it)) return false }
+                    return f.delete()
+                }
+                if (remove(target)) "ok" else "delete_failed"
+            } catch (e: Exception) { e.message ?: "delete_failed" }
+        }
+
+        @JavascriptInterface
+        fun moveDeviceItem(path: String, destinationDirectory: String, copy: Boolean): String {
+            return try {
+                val source = safeDeviceFile(path) ?: return "invalid_path"
+                val dest = safeDeviceFile(destinationDirectory) ?: return "invalid_destination"
+                if (!source.exists() || !dest.isDirectory) return "not_found"
+                if (dest.canonicalPath == source.canonicalPath || dest.canonicalPath.startsWith(source.canonicalPath + java.io.File.separator)) return "invalid_destination"
+                val target = java.io.File(dest, source.name)
+                if (target.exists()) return "already_exists"
+                if (!copy && source.renameTo(target)) return "ok"
+                fun copyRec(from: java.io.File, to: java.io.File): Boolean {
+                    if (from.isDirectory) {
+                        if (!to.mkdir()) return false
+                        return (from.listFiles() ?: emptyArray()).all { copyRec(it, java.io.File(to, it.name)) }
+                    }
+                    from.inputStream().use { input -> to.outputStream().use { output -> input.copyTo(output) } }
+                    return true
+                }
+                if (!copyRec(source, target)) { target.deleteRecursively(); "copy_failed" }
+                else { if (!copy) source.deleteRecursively(); "ok" }
+            } catch (e: Exception) { e.message ?: "operation_failed" }
+        }
+
         /** Reads a bounded slice so large device videos do not hit the 40 MB Base64 limit. */
         @JavascriptInterface
         fun readDeviceFileChunk(path: String, offset: Long, length: Int): String {

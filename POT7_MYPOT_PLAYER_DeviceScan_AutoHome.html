@@ -1731,41 +1731,6 @@ const devicePicker=$('#devicePicker');
 let potDeviceFiles=[],potDeviceRefreshTimer=null,potDevicePermissionAsked=false;
 function potDeviceNative(){try{return window.POT7NativeDevice||window.parent?.POT7NativeDevice||null}catch(_){return null}}
 function potDeviceType(f){const e=(f.extension||'').toLowerCase(),m=(f.mime||'').toLowerCase();if(m.startsWith('image/'))return 'photo';if(m.startsWith('video/'))return 'video';if(m.startsWith('audio/'))return 'music';if(m==='application/pdf'||e==='pdf')return 'pdf';if(/zip|rar|7z|tar|gz/.test(e))return 'archive';if(/text|word|document|spreadsheet|presentation|officedocument/.test(m)||/docx?|xlsx?|pptx?|txt|rtf|csv/.test(e))return 'document';if(e==='apk')return 'app';return 'other'}
-let potDeviceFolder=null;
-const potDeviceDefs=[['photo','PHOTOS','▧'],['video','VIDEOS','▶'],['music','AUDIO','♫'],['document','DOCUMENTS','▤'],['pdf','PDF','▤'],['archive','ARCHIVES','▣'],['app','APK FILES','◇'],['other','OTHERS','▧']];
-function potDeviceOpenFile(f,button,status){
- const n=potDeviceNative();
- if(!n||typeof n.readDeviceFileChunk!=='function'){
-  status.textContent='OPEN होत नाही: या APK मध्ये readDeviceFileChunk Native Bridge उपलब्ध नाही. योग्य MainActivity.kt वापरून APK पुन्हा build कर.';
-  return;
- }
- (async()=>{
-  try{
-   button.disabled=true;button.textContent='READ 0%';
-   const total=Number(f.size||0);if(!Number.isFinite(total)||total<=0)throw Error('Invalid file size');
-   const chunkSize=1024*1024,parts=[];let offset=0;
-   while(offset<total){
-    const len=Math.min(chunkSize,total-offset);
-    const raw=n.readDeviceFileChunk(f.path,offset,len);
-    const obj=JSON.parse(raw||'{}');if(obj.error)throw Error(obj.error);
-    if(!obj.data)throw Error('Empty file chunk');
-    const bin=atob(obj.data),bytes=new Uint8Array(bin.length);
-    for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
-    if(bytes.length!==len)throw Error('Incomplete file read');
-    parts.push(bytes);offset+=bytes.length;
-    const pct=Math.min(100,Math.round(offset/total*100));button.textContent='READ '+pct+'%';status.textContent=f.name+' · '+pct+'%';
-    await new Promise(resolve=>setTimeout(resolve,0));
-   }
-   const file=new File(parts,f.name,{type:f.mime||'application/octet-stream'});parts.length=0;
-   await addFiles([file]);
-   const items=await all();
-   const rec=items.filter(x=>x.name===f.name&&Number(x.size)===total).sort((a,b)=>b.id-a.id)[0];
-   if(!rec)throw Error('Saved file record not found');
-   await openAsset(rec);
-  }catch(err){status.textContent='फाइल उघडता आली नाही: '+(err&&err.message?err.message:err);button.textContent='RETRY';}
-  finally{button.disabled=false;if(button.textContent!=='RETRY')button.textContent='OPEN';}
- })();
-}
 function potDeviceRender(){
  const box=$('#potDeviceHome'),rows=$('#potDeviceRows'),status=$('#potDeviceStatus'),count=$('#potDeviceCount');
  if(!box||!rows)return;box.style.display='block';
@@ -1774,42 +1739,52 @@ function potDeviceRender(){
  count.textContent=clean.length+' files';
  status.textContent=clean.length?'फोनमधील उपलब्ध फाइल्स · मूळ जागीच सुरक्षित':'परवानगी किंवा फाइल्स उपलब्ध नाहीत';
  rows.replaceChildren();
+ const defs=[['photo','PHOTOS'],['video','VIDEOS'],['music','AUDIO'],['document','DOCUMENTS'],['pdf','PDF'],['archive','ARCHIVES'],['app','APK FILES'],['other','OTHERS']];
  const matches=clean.filter(f=>(f.name+' '+f.path+' '+f.mime).toLowerCase().includes(q));
- if(potDeviceFolder===null){
-  const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px';
-  for(const [type,label,ico] of potDeviceDefs){
-   const group=matches.filter(f=>potDeviceType(f)===type);if(!group.length)continue;
-   const card=document.createElement('button');card.type='button';card.style.cssText='min-height:76px;text-align:left;padding:12px;border:1px solid #ffffff35;border-radius:13px;background:#ffffff12;color:#fff;display:flex;align-items:center;gap:10px';
-   const symbol=document.createElement('span');symbol.textContent=ico;symbol.style.cssText='font-size:25px';
-   const detail=document.createElement('span');detail.style.cssText='min-width:0;display:flex;flex-direction:column;gap:5px';
-   const name=document.createElement('b');name.textContent=label;name.style.cssText='font-size:11px';
-   const n=document.createElement('small');n.textContent=group.length+' FILES';n.style.cssText='font-size:9px;opacity:.7';detail.append(name,n);card.append(symbol,detail);
-   card.onclick=()=>{potDeviceFolder=type;potDeviceRender()};grid.append(card);
+ for(const [type,label] of defs){
+  const group=matches.filter(f=>potDeviceType(f)===type);
+  if(!group.length)continue;
+  const heading=document.createElement('div');heading.style.cssText='display:flex;align-items:center;justify-content:space-between;padding:8px 2px 3px;font-size:10px;font-weight:800;letter-spacing:.7px;opacity:.85';
+  const h=document.createElement('span');h.textContent=label;const c=document.createElement('span');c.textContent=String(group.length);heading.append(h,c);rows.append(heading);
+  for(const f of group.slice(0,600)){
+   const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;gap:9px;padding:9px;border:1px solid #ffffff20;border-radius:10px;background:#ffffff08';
+   const ico=document.createElement('span');ico.textContent=({photo:'▧',video:'▶',music:'♫',pdf:'▤',archive:'▣',document:'▤',app:'◇',other:'▧'})[type];ico.style.cssText='font-size:20px;width:25px;text-align:center';
+   const info=document.createElement('div');info.style.cssText='min-width:0;flex:1';const name=document.createElement('div');name.textContent=f.name;name.style.cssText='font-size:11px;overflow-wrap:anywhere';
+   const meta=document.createElement('div');meta.textContent=(Number(f.size||0)/1048576).toFixed(2)+' MB';meta.style.cssText='font-size:9px;opacity:.65;margin-top:3px';info.append(name,meta);
+   const open=document.createElement('button');open.textContent='OPEN';open.style.cssText='border:1px solid #ffffff40;background:#ffffff12;color:#fff;border-radius:8px;padding:7px 9px;font-size:10px';
+   open.onclick=async()=>{const n=potDeviceNative();if(!n||typeof n.readDeviceFileChunk!=='function'){status.textContent='Native chunk-read bridge उपलब्ध नाही. नवीन APK source आवश्यक.';return;}try{open.disabled=true;open.textContent='READ…';const total=Number(f.size||0);if(!Number.isFinite(total)||total<=0)throw Error('Invalid file size');const chunkSize=1024*1024,parts=[];let offset=0;while(offset<total){const len=Math.min(chunkSize,total-offset);const raw=n.readDeviceFileChunk(f.path,offset,len);const obj=JSON.parse(raw||'{}');if(obj.error)throw Error(obj.error);if(!obj.data)throw Error('Empty file chunk');const bin=atob(obj.data),bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);parts.push(bytes);offset+=bytes.length;open.textContent='READ '+Math.min(100,Math.round(offset/total*100))+'%';if(bytes.length!==len)throw Error('Incomplete file read');}const file=new File(parts,f.name,{type:f.mime||'application/octet-stream'});parts.length=0;await addFiles([file]);const items=await all();const rec=items.filter(x=>x.name===f.name).sort((a,b)=>b.id-a.id)[0];if(rec)await openAsset(rec);else throw Error('Saved file record not found');}catch(err){status.textContent='ही फाइल Player मध्ये उघडता आली नाही: '+(err.message||err);}finally{open.disabled=false;open.textContent='OPEN'}};
+   row.append(ico,info,open);rows.append(row);
   }
-  rows.append(grid);
-  if(!matches.length&&clean.length)status.textContent='Search नुसार फाइल सापडली नाही.';
-  return;
  }
- const def=potDeviceDefs.find(x=>x[0]===potDeviceFolder);
- const head=document.createElement('div');head.style.cssText='display:flex;align-items:center;gap:8px;margin:2px 0 8px';
- const back=document.createElement('button');back.type='button';back.textContent='‹ FOLDERS';back.style.cssText='border:1px solid #ffffff40;background:#ffffff12;color:#fff;border-radius:8px;padding:7px 10px;font-size:10px';back.onclick=()=>{potDeviceFolder=null;potDeviceRender()};
- const label=document.createElement('b');label.textContent=def?def[1]:'FILES';label.style.cssText='font-size:11px';head.append(back,label);rows.append(head);
- const group=matches.filter(f=>potDeviceType(f)===potDeviceFolder);
- for(const f of group.slice(0,600)){
-  const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;gap:9px;padding:9px;border:1px solid #ffffff20;border-radius:10px;background:#ffffff08';
-  const ico=document.createElement('span');ico.textContent=def?def[2]:'▧';ico.style.cssText='font-size:20px;width:25px;text-align:center';
-  const info=document.createElement('div');info.style.cssText='min-width:0;flex:1';const name=document.createElement('div');name.textContent=f.name;name.style.cssText='font-size:11px;overflow-wrap:anywhere';
-  const meta=document.createElement('div');meta.textContent=(Number(f.size||0)/1048576).toFixed(2)+' MB · '+(f.path||'');meta.style.cssText='font-size:9px;opacity:.65;margin-top:3px;overflow-wrap:anywhere';info.append(name,meta);
-  const open=document.createElement('button');open.type='button';open.textContent='OPEN';open.style.cssText='border:1px solid #ffffff40;background:#ffffff12;color:#fff;border-radius:8px;padding:7px 9px;font-size:10px';
-  open.onclick=e=>{e.preventDefault();e.stopPropagation();potDeviceOpenFile(f,open,status)};
-  row.onclick=()=>potDeviceOpenFile(f,open,status);
-  row.append(ico,info,open);rows.append(row);
- }
- if(!group.length)status.textContent='या विभागात जुळणारी फाइल नाही.';
+ if(!matches.length&&clean.length)status.textContent='Search नुसार फाइल सापडली नाही.';
 }
-function potDeviceScan(){const n=potDeviceNative();if(!n){$('#potDeviceHome').style.display='block';$('#potDeviceStatus').textContent='Android Native Scanner उपलब्ध नाही. APK मध्ये नवीन Bridge जोडा.';return;}try{if(!n.hasAllFilesAccess()){potDeviceRender();$('#potDeviceStatus').textContent='All files access परवानगी आवश्यक आहे.';if(!potDevicePermissionAsked){potDevicePermissionAsked=true;n.requestAllFilesAccess()}return;}const r=JSON.parse(n.scanDeviceFiles()||'{}');if(r.error==='permission_required'){n.requestAllFilesAccess();return;}potDeviceFiles=r.files||[];potDeviceFolder=null;potDeviceRender();}catch(e){$('#potDeviceHome').style.display='block';$('#potDeviceStatus').textContent='Scan error: '+(e.message||e)}}
+function potDeviceScan(){const n=potDeviceNative();if(!n){$('#potDeviceHome').style.display='block';$('#potDeviceStatus').textContent='Android Native Scanner उपलब्ध नाही. APK मध्ये नवीन Bridge जोडा.';return;}try{if(!n.hasAllFilesAccess()){potDeviceRender();$('#potDeviceStatus').textContent='All files access परवानगी आवश्यक आहे.';if(!potDevicePermissionAsked){potDevicePermissionAsked=true;n.requestAllFilesAccess()}return;}const r=JSON.parse(n.scanDeviceFiles()||'{}');if(r.error==='permission_required'){n.requestAllFilesAccess();return;}potDeviceFiles=r.files||[];potDeviceRender();}catch(e){$('#potDeviceHome').style.display='block';$('#potDeviceStatus').textContent='Scan error: '+(e.message||e)}}
 $('#potDeviceRescan').addEventListener('click',potDeviceScan);
-$('#deviceAccess').addEventListener('click',()=>{potDeviceScan();$('#potDeviceHome').scrollIntoView({behavior:'smooth',block:'start'})});
+function potDeviceBrowserOpen(startPath=''){
+ const n=potDeviceNative();if(!n||typeof n.listDeviceDirectory!=='function'){toast('Native File Manager Bridge उपलब्ध नाही. नवीन APK source आवश्यक.');return;}
+ let overlay=document.getElementById('potDeviceBrowser');if(overlay)overlay.remove();
+ overlay=document.createElement('div');overlay.id='potDeviceBrowser';overlay.style.cssText='position:fixed;inset:0;z-index:2147483000;background:rgba(5,5,10,.94);color:#fff;display:flex;flex-direction:column;padding:14px;box-sizing:border-box;font-family:inherit';
+ const head=document.createElement('div');head.style.cssText='display:flex;align-items:center;gap:8px;padding:5px 0 12px';
+ const back=document.createElement('button');back.textContent='‹';back.style.cssText='font-size:27px;background:none;border:0;color:white;padding:2px 10px';
+ const title=document.createElement('strong');title.textContent='PHONE FILE MANAGER';title.style.cssText='flex:1;font-size:14px';
+ const close=document.createElement('button');close.textContent='✕';close.style.cssText='background:#ffffff18;border:1px solid #ffffff35;color:#fff;border-radius:9px;padding:8px 12px';close.onclick=()=>overlay.remove();head.append(back,title,close);
+ const pathbar=document.createElement('div');pathbar.style.cssText='font-size:10px;opacity:.65;overflow-wrap:anywhere;padding:7px 3px;border-bottom:1px solid #ffffff22';
+ const actions=document.createElement('div');actions.style.cssText='display:flex;gap:7px;padding:10px 0;flex-wrap:wrap';
+ const make=document.createElement('button');make.textContent='+ NEW FOLDER';make.style.cssText='background:#ffffff18;border:1px solid #ffffff40;color:white;border-radius:9px;padding:9px 12px;font-size:10px';
+ const rootsBtn=document.createElement('button');rootsBtn.textContent='STORAGE';rootsBtn.style.cssText='background:#ffffff18;border:1px solid #ffffff40;color:white;border-radius:9px;padding:9px 12px;font-size:10px';const refresh=document.createElement('button');refresh.textContent='↻';refresh.style.cssText='background:#ffffff18;border:1px solid #ffffff40;color:white;border-radius:9px;padding:8px 12px';actions.append(make,rootsBtn,refresh);
+ const list=document.createElement('div');list.style.cssText='overflow:auto;flex:1;display:grid;align-content:start;gap:6px;padding-bottom:16px';overlay.append(head,pathbar,actions,list);document.body.append(overlay);
+ let current='';
+ function callResult(v){if(v==='ok'){load(current);potDeviceScan();return true;}toast('Operation failed: '+v);return false;}
+ function load(path){let data;try{data=JSON.parse(n.listDeviceDirectory(path)||'{}')}catch(e){toast('Folder read failed');return;}if(data.error){toast('Folder unavailable: '+data.error);return;}current=data.path;title.textContent=data.name||'Internal Storage';pathbar.textContent=current;back.disabled=!data.parent;back.style.opacity=data.parent?'1':'.3';list.replaceChildren();
+  (data.items||[]).forEach(item=>{const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;gap:8px;padding:10px;border:1px solid #ffffff22;border-radius:11px;background:#ffffff09';const icon=document.createElement('span');icon.textContent=item.directory?'📁':'📄';icon.style.cssText='font-size:20px;width:27px';const info=document.createElement('div');info.style.cssText='flex:1;min-width:0';const name=document.createElement('div');name.textContent=item.name;name.style.cssText='font-size:12px;overflow-wrap:anywhere';const meta=document.createElement('div');meta.textContent=item.directory?'Folder':(item.size/1048576).toFixed(2)+' MB';meta.style.cssText='font-size:9px;opacity:.6;margin-top:3px';info.append(name,meta);row.append(icon,info);
+   if(item.directory){const open=document.createElement('button');open.textContent='OPEN';open.style.cssText='background:#ffffff18;border:1px solid #ffffff35;color:#fff;border-radius:8px;padding:7px 9px;font-size:9px';open.onclick=()=>load(item.path);row.append(open);}
+   const more=document.createElement('button');more.textContent='⋮';more.style.cssText='background:none;border:1px solid #ffffff30;color:#fff;border-radius:8px;padding:6px 10px';more.onclick=()=>{const choice=prompt('1 = Rename\n2 = Move into folder here\n3 = Copy into folder here\n4 = Delete');if(!choice)return;if(choice==='1'){const nn=prompt('New name',item.name);if(nn)callResult(n.renameDeviceItem(item.path,nn));}else if(choice==='2'||choice==='3'){const folder=prompt('Destination folder name in this folder');if(folder){const dest=(current.replace(/\/$/,'')+'/'+folder);const chk=JSON.parse(n.listDeviceDirectory(dest)||'{}');if(chk.error)toast('Destination folder not found');else callResult(n.moveDeviceItem(item.path,dest,choice==='3'));}}else if(choice==='4'&&confirm('Delete '+item.name+' permanently from phone storage?'))callResult(n.deleteDeviceItem(item.path));};row.append(more);list.append(row);
+  });if(!(data.items||[]).length){const empty=document.createElement('div');empty.textContent='This folder is empty';empty.style.cssText='text-align:center;opacity:.6;padding:30px 8px;font-size:12px';list.append(empty);}
+ }
+ rootsBtn.onclick=()=>{try{const r=JSON.parse(n.getDeviceStorageRoots()||'{}');const roots=r.roots||[];const choice=prompt('Choose storage:\n'+roots.map((x,i)=>(i+1)+' = '+x.name+' ('+x.path+')').join('\n'));const idx=Number(choice)-1;if(roots[idx])load(roots[idx].path);}catch(e){toast('Storage list unavailable')}};back.onclick=()=>{const data=JSON.parse(n.listDeviceDirectory(current)||'{}');if(data.parent)load(data.parent)};
+ make.onclick=()=>{const name=prompt('Folder name');if(name){callResult(n.createDeviceFolder(current,name));}};refresh.onclick=()=>load(current);load(startPath);
+}
+$('#deviceAccess').addEventListener('click',()=>potDeviceBrowserOpen(''));
 $('#search').addEventListener('input',potDeviceRender);
 window.pot7RefreshDeviceFiles=potDeviceScan;
 openDB().then(()=>{render();potDeviceScan();if(potDeviceRefreshTimer)clearInterval(potDeviceRefreshTimer);potDeviceRefreshTimer=setInterval(potDeviceScan,60000)}).catch(e=>toast('Storage unavailable: '+e.message));
