@@ -73,6 +73,56 @@ class MainActivity : FragmentActivity() {
     private var pendingDownloadName: String = "POT7-Backup.json"
     private var pendingDownloadMime: String = "application/json"
 
+    // Serve device media through the trusted POT 7 HTTPS origin. Android WebView's
+    // media elements do not reliably decode FileProvider content:// URLs on every device.
+    private data class Pot7MediaEntry(val file: java.io.File, val mime: String, val name: String)
+    private val pot7MediaEntries = java.util.concurrent.ConcurrentHashMap<String, Pot7MediaEntry>()
+
+    private fun registerPot7MediaFile(file: java.io.File, mime: String): String {
+        val token = java.util.UUID.randomUUID().toString().replace("-", "")
+        pot7MediaEntries[token] = Pot7MediaEntry(file, mime, file.name)
+        return "https://krishna2725.github.io/pot7-device-media/$token"
+    }
+
+    private fun interceptPot7Media(request: WebResourceRequest): android.webkit.WebResourceResponse? {
+        val uri = request.url
+        if (uri.host != "krishna2725.github.io" || !uri.path.orEmpty().startsWith("/pot7-device-media/")) return null
+        val token = uri.lastPathSegment ?: return android.webkit.WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", emptyMap(), java.io.ByteArrayInputStream(byteArrayOf()))
+        val entry = pot7MediaEntries[token] ?: return android.webkit.WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", emptyMap(), java.io.ByteArrayInputStream(byteArrayOf()))
+        return try {
+            val file = entry.file
+            if (!file.isFile || !file.canRead()) throw java.io.FileNotFoundException("Media file is unavailable")
+            val length = file.length()
+            val range = request.requestHeaders.entries.firstOrNull { it.key.equals("Range", true) }?.value
+            var start = 0L
+            var end = (length - 1).coerceAtLeast(0L)
+            var status = 200
+            var reason = "OK"
+            if (!range.isNullOrBlank() && range.startsWith("bytes=")) {
+                val parts = range.removePrefix("bytes=").substringBefore(',').split('-', limit = 2)
+                start = parts.getOrNull(0)?.toLongOrNull() ?: 0L
+                end = parts.getOrNull(1)?.takeIf { it.isNotBlank() }?.toLongOrNull() ?: end
+                if (start >= length || end < start) return android.webkit.WebResourceResponse("text/plain", "UTF-8", 416, "Range Not Satisfiable", mapOf("Content-Range" to "bytes */$length"), java.io.ByteArrayInputStream(byteArrayOf()))
+                end = end.coerceAtMost(length - 1)
+                status = 206; reason = "Partial Content"
+            }
+            val count = if (length == 0L) 0L else end - start + 1L
+            val stream = java.io.FileInputStream(file)
+            var skipped = 0L
+            while (skipped < start) { val n = stream.skip(start - skipped); if (n <= 0) break; skipped += n }
+            val bounded = object : java.io.FilterInputStream(stream) {
+                private var remaining = count
+                override fun read(): Int { if (remaining <= 0) return -1; val v = super.read(); if (v >= 0) remaining--; return v }
+                override fun read(b: ByteArray, off: Int, len: Int): Int { if (remaining <= 0) return -1; val n = super.read(b, off, minOf(len.toLong(), remaining).toInt()); if (n > 0) remaining -= n; return n }
+            }
+            val headers = mutableMapOf("Accept-Ranges" to "bytes", "Content-Length" to count.toString(), "Access-Control-Allow-Origin" to "*")
+            if (status == 206) headers["Content-Range"] = "bytes $start-$end/$length"
+            android.webkit.WebResourceResponse(entry.mime, null, status, reason, headers, bounded)
+        } catch (e: Exception) {
+            android.webkit.WebResourceResponse("text/plain", "UTF-8", 500, "Media Read Failed", mapOf("Access-Control-Allow-Origin" to "*"), java.io.ByteArrayInputStream((e.message ?: "Media read failed").toByteArray()))
+        }
+    }
+
     // APK-wide native gesture state. Edge zones keep ordinary taps, scrolling and
     // player controls usable while providing gestures on every POT 7 screen.
     private var apkGestureDownX = 0f
@@ -652,15 +702,10 @@ class MainActivity : FragmentActivity() {
                 if (!hasAllFilesAccess()) return "permission_required"
                 val file = safeDeviceFile(path) ?: return "invalid_path"
                 if (!file.isFile || !file.canRead()) return "unreadable"
-                val uri = androidx.core.content.FileProvider.getUriForFile(
-                    this@MainActivity,
-                    "$packageName.pot7.files",
-                    file
-                )
-                // The WebView and native bridge run in this app; explicitly grant read access
-                // so the media element can stream the content:// URI through FileProvider.
-                grantUriPermission(packageName, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                uri.toString()
+                // Return a same-origin HTTPS media URL. The WebView client streams the
+                // original file and honours HTTP byte-range requests for video seeking.
+                registerPot7MediaFile(file, android.webkit.MimeTypeMap.getSingleton()
+                    .getMimeTypeFromExtension(file.extension.lowercase()) ?: "application/octet-stream")
             } catch (e: Exception) {
                 "uri_failed:" + (e.message ?: "unknown_error")
             }
@@ -676,15 +721,12 @@ class MainActivity : FragmentActivity() {
                 val mime = requestedMime.takeIf { it.isNotBlank() }
                     ?: android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase())
                     ?: "application/octet-stream"
-                val uri = androidx.core.content.FileProvider.getUriForFile(
-                    this@MainActivity, "$packageName.pot7.files", file
-                )
-                grantUriPermission(packageName, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                val mediaUrl = registerPot7MediaFile(file, mime)
                 val name = displayName.ifBlank { file.name }
                 val wv = webView ?: return "webview_unavailable"
                 val jsName = org.json.JSONObject.quote(name)
                 val jsMime = org.json.JSONObject.quote(mime)
-                val jsUri = org.json.JSONObject.quote(uri.toString())
+                val jsUri = org.json.JSONObject.quote(mediaUrl)
                 runOnUiThread {
                     wv.evaluateJavascript(
                         "(function(){try{" +
@@ -739,14 +781,11 @@ class MainActivity : FragmentActivity() {
                 val mime = nativeTransferMime
                 val name = nativeTransferName
                 nativeTransferFile = null
-                val uri = androidx.core.content.FileProvider.getUriForFile(
-                    this@MainActivity, "$packageName.pot7.files", file
-                )
-                grantUriPermission(packageName, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                val mediaUrl = registerPot7MediaFile(file, mime)
                 val wv = webView ?: return "webview_unavailable"
                 val jsName = org.json.JSONObject.quote(name)
                 val jsMime = org.json.JSONObject.quote(mime)
-                val jsUri = org.json.JSONObject.quote(uri.toString())
+                val jsUri = org.json.JSONObject.quote(mediaUrl)
                 runOnUiThread {
                     wv.evaluateJavascript(
                         "(function(){try{" +
@@ -1313,7 +1352,10 @@ class MainActivity : FragmentActivity() {
             override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): android.webkit.WebResourceResponse? {
                 // Always serve POT 7 dashboard files from the APK bundle, online or offline.
                 // Keep the HTTPS GitHub origin so WebView localStorage retains the same origin.
-                if (request != null) assetLoader.shouldInterceptRequest(request.url)?.let { return it }
+                if (request != null) {
+                    interceptPot7Media(request)?.let { return it }
+                    assetLoader.shouldInterceptRequest(request.url)?.let { return it }
+                }
                 return super.shouldInterceptRequest(view, request)
             }
             override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: android.webkit.WebResourceError?) {
@@ -1525,5 +1567,5 @@ class MainActivity : FragmentActivity() {
             }
         }
     }
-    override fun onDestroy() { closeOAuthPopup(); fileChooserCallback?.onReceiveValue(null); webView?.destroy(); super.onDestroy() }
+    override fun onDestroy() { closeOAuthPopup(); fileChooserCallback?.onReceiveValue(null); pot7MediaEntries.clear(); webView?.destroy(); super.onDestroy() }
 }
