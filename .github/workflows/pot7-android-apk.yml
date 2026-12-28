@@ -9,6 +9,7 @@ on:
     paths:
       - "index.html"
       - "MainActivity.kt"
+      - "MainActivity_POT7_V3_MediaProxy_Fixed.kt"
       - "Pot7NativeMediaDialog.kt"
       - "embedded_player.html"
       - "AndroidManifest.xml"
@@ -74,7 +75,9 @@ jobs:
           test -s pot7_file_paths.xml
           mkdir -p android-app/app/src/main/java/com/pot7/dashboard
           mkdir -p android-app/app/src/main/res/xml
-          cp MainActivity.kt android-app/app/src/main/java/com/pot7/dashboard/MainActivity.kt
+          # Use the merged V3 media-proxy MainActivity as the authoritative native source.
+          test -s MainActivity_POT7_V3_MediaProxy_Fixed.kt
+          cp MainActivity_POT7_V3_MediaProxy_Fixed.kt android-app/app/src/main/java/com/pot7/dashboard/MainActivity.kt
           cp Pot7NativeMediaDialog.kt android-app/app/src/main/java/com/pot7/dashboard/Pot7NativeMediaDialog.kt
           cp AndroidManifest.xml android-app/app/src/main/AndroidManifest.xml
           cp pot7_file_paths.xml android-app/app/src/main/res/xml/pot7_file_paths.xml
@@ -122,6 +125,10 @@ jobs:
           grep -q 'fun getDeviceStorageRoots' "$MAIN"
           grep -q 'fun listDeviceDirectory' "$MAIN"
           grep -q 'fun openNativeMedia' "$MAIN"
+          grep -q 'registerPot7MediaFile' "$MAIN"
+          grep -q 'interceptPot7Media' "$MAIN"
+          grep -q 'pot7-device-media' "$MAIN"
+          grep -q 'interceptPot7Media(request)' "$MAIN"
           grep -q 'window.pot7OpenFile' "$MAIN"
           grep -q 'POT7_UNIVERSAL_BRIDGE_VERSION' "$DASH"
           grep -q 'pot7OpenFile' "$DASH"
