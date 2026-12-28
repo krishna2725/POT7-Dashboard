@@ -91,6 +91,13 @@ jobs:
           grep -q 'fun scanDeviceFiles' "$MAIN"
           grep -q 'fun hasAllFilesAccess' "$MAIN"
           grep -q 'fun readDeviceFileBase64' "$MAIN"
+          grep -q 'fun readDeviceFileChunk' "$MAIN"
+          grep -q 'fun getDeviceStorageRoots' "$MAIN"
+          grep -q 'fun listDeviceDirectory' "$MAIN"
+          grep -q 'fun createDeviceFolder' "$MAIN"
+          grep -q 'fun renameDeviceItem' "$MAIN"
+          grep -q 'fun moveDeviceItem' "$MAIN"
+          grep -q 'fun deleteDeviceItem' "$MAIN"
           grep -q 'MANAGE_EXTERNAL_STORAGE' "$MANIFEST"
           grep -q 'onShowFileChooser' "$MAIN"
 
