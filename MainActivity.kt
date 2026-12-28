@@ -643,6 +643,29 @@ class MainActivity : FragmentActivity() {
             }
         }
 
+        /** Returns a read-granted FileProvider URI for the existing in-app POT7 Player Viewer.
+         * The file remains in its original phone-storage location; no copy or IndexedDB write is made.
+         */
+        @JavascriptInterface
+        fun getDeviceFileUri(path: String): String {
+            return try {
+                if (!hasAllFilesAccess()) return "permission_required"
+                val file = safeDeviceFile(path) ?: return "invalid_path"
+                if (!file.isFile || !file.canRead()) return "unreadable"
+                val uri = androidx.core.content.FileProvider.getUriForFile(
+                    this@MainActivity,
+                    "$packageName.pot7.files",
+                    file
+                )
+                // The WebView and native bridge run in this app; explicitly grant read access
+                // so the media element can stream the content:// URI through FileProvider.
+                grantUriPermission(packageName, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                uri.toString()
+            } catch (e: Exception) {
+                "uri_failed:" + (e.message ?: "unknown_error")
+            }
+        }
+
         /** Opens the original storage file with an installed Android app. No Blob or IndexedDB copy is created. */
         @JavascriptInterface
         fun openDeviceFile(path: String, requestedMime: String): String {
