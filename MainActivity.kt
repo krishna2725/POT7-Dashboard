@@ -666,7 +666,7 @@ class MainActivity : FragmentActivity() {
             }
         }
 
-        /** Opens the original device file in POT 7's shared Universal Bridge V3 viewer (no external app / LibVLC). */
+        /** Opens the original device file in POT 7's shared Universal Bridge V3 viewer (uses the shared POT 7 viewer). */
         @JavascriptInterface
         fun openNativeMedia(path: String, requestedMime: String, displayName: String = ""): String {
             return try {
