@@ -72,7 +72,6 @@ class MainActivity : FragmentActivity() {
     private var pendingDownloadBytes: ByteArray? = null
     private var pendingDownloadName: String = "POT7-Backup.json"
     private var pendingDownloadMime: String = "application/json"
-    private var nativeMediaDialog: Pot7NativeMediaDialog? = null
 
     // APK-wide native gesture state. Edge zones keep ordinary taps, scrolling and
     // player controls usable while providing gestures on every POT 7 screen.
@@ -699,7 +698,7 @@ class MainActivity : FragmentActivity() {
             } catch (e: Exception) { "v3_open_failed:" + (e.message ?: "unknown_error") }
         }
 
-        // Chunked transfer lets IndexedDB/HTML-imported files reach VLC without a huge JS bridge call.
+        // Chunked transfer lets IndexedDB/HTML-imported files reach the shared POT 7 V3 viewer without a huge JS bridge call.
         private var nativeTransferFile: java.io.File? = null
         private var nativeTransferOut: java.io.FileOutputStream? = null
         private var nativeTransferName: String = "media.bin"
@@ -1526,5 +1525,5 @@ class MainActivity : FragmentActivity() {
             }
         }
     }
-    override fun onDestroy() { nativeMediaDialog?.close(); nativeMediaDialog = null; closeOAuthPopup(); fileChooserCallback?.onReceiveValue(null); webView?.destroy(); super.onDestroy() }
+    override fun onDestroy() { closeOAuthPopup(); fileChooserCallback?.onReceiveValue(null); webView?.destroy(); super.onDestroy() }
 }
