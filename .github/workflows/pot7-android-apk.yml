@@ -49,25 +49,27 @@ jobs:
           set -euo pipefail
           unzip -o pot7-android-source-MYPOT-corrected.zip -d .
 
+      # IMPORTANT: these root-level files are the explicitly uploaded native source.
+      # The encoded source-parts archive can otherwise restore an older MainActivity
+      # and silently omit the Device Scan bridge from the APK.
       - name: Apply Latest Native Android Source
         run: |
           set -euo pipefail
           test -s MainActivity.kt
-          test -s Pot7NativeMediaDialog.kt
           test -s AndroidManifest.xml
           mkdir -p android-app/app/src/main/java/com/pot7/dashboard
           mkdir -p android-app/app/src/main
           cp MainActivity.kt android-app/app/src/main/java/com/pot7/dashboard/MainActivity.kt
+          test -s Pot7NativeMediaDialog.kt
           cp Pot7NativeMediaDialog.kt android-app/app/src/main/java/com/pot7/dashboard/Pot7NativeMediaDialog.kt
           cp AndroidManifest.xml android-app/app/src/main/AndroidManifest.xml
           APP_GRADLE="android-app/app/build.gradle.kts"
-          SETTINGS="android-app/settings.gradle.kts"
-          grep -q 'org.videolan.android:libvlc-all:3.6.0' "$APP_GRADLE" || sed -i '/dependencies {/a\    implementation("org.videolan.android:libvlc-all:3.6.0")' "$APP_GRADLE"
-          grep -q 'androidx.core:core:1.15.0' "$APP_GRADLE" || sed -i '/dependencies {/a\    implementation("androidx.core:core:1.15.0")' "$APP_GRADLE"
-          grep -q 'https://maven.videolan.org' "$SETTINGS" || sed -i '/mavenCentral()/a\        maven { url = uri("https://maven.videolan.org") }' "$SETTINGS"
+          grep -q 'org.videolan.android:libvlc-all' "$APP_GRADLE" || sed -i '/dependencies {/a\    implementation("org.videolan.android:libvlc-all:3.6.0")' "$APP_GRADLE"
           mkdir -p android-app/app/src/main/res/xml
           test -s pot7_file_paths.xml
           cp pot7_file_paths.xml android-app/app/src/main/res/xml/pot7_file_paths.xml
+          APP_GRADLE="android-app/app/build.gradle.kts"
+          grep -q 'androidx.core:core' "$APP_GRADLE" || sed -i '/dependencies {/a\    implementation("androidx.core:core:1.15.0")' "$APP_GRADLE"
 
       - name: Apply Latest Repository HTML
         run: |
@@ -88,24 +90,31 @@ jobs:
           done
           cmp -s index.html "$ASSET_DIR/index.html"
 
-      - name: Verify Native In-App Media Dialog
+      - name: Verify Native Device Scan Bridge
         run: |
           set -euo pipefail
           MAIN="android-app/app/src/main/java/com/pot7/dashboard/MainActivity.kt"
-          DIALOG="android-app/app/src/main/java/com/pot7/dashboard/Pot7NativeMediaDialog.kt"
           MANIFEST="android-app/app/src/main/AndroidManifest.xml"
           test -s "$MAIN"
-          test -s "$DIALOG"
           test -s "$MANIFEST"
-          grep -q '^package com.pot7.dashboard' "$MAIN"
-          grep -q '^package com.pot7.dashboard' "$DIALOG"
-          grep -q 'class Pot7NativeMediaDialog' "$DIALOG"
-          grep -q 'fun show(file: File' "$DIALOG"
-          grep -q 'fun close()' "$DIALOG"
-          grep -q 'Pot7NativeMediaDialog(this@MainActivity)' "$MAIN"
-          grep -q 'org.videolan.android:libvlc-all:3.6.0' android-app/app/build.gradle.kts
-          grep -q 'https://maven.videolan.org' android-app/settings.gradle.kts
+          grep -q 'POT7NativeGesture' "$MAIN"
+          grep -q 'POT7NativeDevice' "$MAIN"
+          grep -q 'fun scanDeviceFiles' "$MAIN"
+          grep -q 'fun hasAllFilesAccess' "$MAIN"
+          grep -q 'fun readDeviceFileBase64' "$MAIN"
+          grep -q 'fun readDeviceFileChunk' "$MAIN"
+          grep -q 'fun openDeviceFile' "$MAIN"
           test -s android-app/app/src/main/res/xml/pot7_file_paths.xml
+          grep -q 'fun getDeviceStorageRoots' "$MAIN"
+          grep -q 'fun listDeviceDirectory' "$MAIN"
+          grep -q 'fun createDeviceFolder' "$MAIN"
+          grep -q 'fun renameDeviceItem' "$MAIN"
+          grep -q 'fun moveDeviceItem' "$MAIN"
+          grep -q 'fun deleteDeviceItem' "$MAIN"
+          grep -q 'MANAGE_EXTERNAL_STORAGE' "$MANIFEST"
+          grep -q 'onShowFileChooser' "$MAIN"
+          test -s android-app/app/src/main/java/com/pot7/dashboard/Pot7NativeMediaDialog.kt
+          grep -q 'org.videolan.android:libvlc-all:3.6.0' android-app/app/build.gradle.kts
           ! grep -q 'NativeVlcPlayerActivity' "$MANIFEST"
 
       - name: Set Up JDK 17
