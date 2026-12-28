@@ -87,6 +87,9 @@ class MainActivity : FragmentActivity() {
     private fun interceptPot7Media(request: WebResourceRequest): android.webkit.WebResourceResponse? {
         val uri = request.url
         if (uri.host != "krishna2725.github.io" || !uri.path.orEmpty().startsWith("/pot7-device-media/")) return null
+        if (!request.method.equals("GET", ignoreCase = true)) {
+            return android.webkit.WebResourceResponse("text/plain", "UTF-8", 405, "Method Not Allowed", mapOf("Allow" to "GET"), java.io.ByteArrayInputStream(byteArrayOf()))
+        }
         val token = uri.lastPathSegment ?: return android.webkit.WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", emptyMap(), java.io.ByteArrayInputStream(byteArrayOf()))
         val entry = pot7MediaEntries[token] ?: return android.webkit.WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", emptyMap(), java.io.ByteArrayInputStream(byteArrayOf()))
         return try {
@@ -100,11 +103,27 @@ class MainActivity : FragmentActivity() {
             var reason = "OK"
             if (!range.isNullOrBlank() && range.startsWith("bytes=")) {
                 val parts = range.removePrefix("bytes=").substringBefore(',').split('-', limit = 2)
-                start = parts.getOrNull(0)?.toLongOrNull() ?: 0L
-                end = parts.getOrNull(1)?.takeIf { it.isNotBlank() }?.toLongOrNull() ?: end
-                if (start >= length || end < start) return android.webkit.WebResourceResponse("text/plain", "UTF-8", 416, "Range Not Satisfiable", mapOf("Content-Range" to "bytes */$length"), java.io.ByteArrayInputStream(byteArrayOf()))
-                end = end.coerceAtMost(length - 1)
-                status = 206; reason = "Partial Content"
+                val left = parts.getOrNull(0)?.trim().orEmpty()
+                val right = parts.getOrNull(1)?.trim().orEmpty()
+                if (length <= 0L) {
+                    return android.webkit.WebResourceResponse("text/plain", "UTF-8", 416, "Range Not Satisfiable", mapOf("Content-Range" to "bytes */$length"), java.io.ByteArrayInputStream(byteArrayOf()))
+                }
+                if (left.isBlank()) {
+                    // Suffix byte range: bytes=-N
+                    val suffixLength = right.toLongOrNull() ?: 0L
+                    if (suffixLength <= 0L) return android.webkit.WebResourceResponse("text/plain", "UTF-8", 416, "Range Not Satisfiable", mapOf("Content-Range" to "bytes */$length"), java.io.ByteArrayInputStream(byteArrayOf()))
+                    start = (length - suffixLength).coerceAtLeast(0L)
+                    end = length - 1L
+                } else {
+                    start = left.toLongOrNull() ?: -1L
+                    end = right.takeIf { it.isNotBlank() }?.toLongOrNull() ?: (length - 1L)
+                }
+                if (start < 0L || start >= length || end < start) {
+                    return android.webkit.WebResourceResponse("text/plain", "UTF-8", 416, "Range Not Satisfiable", mapOf("Content-Range" to "bytes */$length"), java.io.ByteArrayInputStream(byteArrayOf()))
+                }
+                end = end.coerceAtMost(length - 1L)
+                status = 206
+                reason = "Partial Content"
             }
             val count = if (length == 0L) 0L else end - start + 1L
             val stream = java.io.FileInputStream(file)
