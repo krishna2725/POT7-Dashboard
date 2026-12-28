@@ -643,6 +643,33 @@ class MainActivity : FragmentActivity() {
             }
         }
 
+        /** Opens the original storage file with an installed Android app. No Blob or IndexedDB copy is created. */
+        @JavascriptInterface
+        fun openDeviceFile(path: String, requestedMime: String): String {
+            return try {
+                if (!hasAllFilesAccess()) return "permission_required"
+                val file = safeDeviceFile(path) ?: return "invalid_path"
+                if (!file.isFile || !file.canRead()) return "unreadable"
+                val mime = requestedMime.takeIf { it.isNotBlank() }
+                    ?: android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase())
+                    ?: "*/*"
+                val uri = androidx.core.content.FileProvider.getUriForFile(
+                    this@MainActivity,
+                    "$packageName.pot7.files",
+                    file
+                )
+                val intent = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, mime)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                runOnUiThread {
+                    try { startActivity(Intent.createChooser(intent, "Open with")) }
+                    catch (_: Exception) { android.widget.Toast.makeText(this@MainActivity, "No app can open this file", android.widget.Toast.LENGTH_LONG).show() }
+                }
+                "ok"
+            } catch (e: Exception) { e.message ?: "open_failed" }
+        }
+
         @JavascriptInterface
         fun readDeviceFileBase64(path: String): String {
             return try {
