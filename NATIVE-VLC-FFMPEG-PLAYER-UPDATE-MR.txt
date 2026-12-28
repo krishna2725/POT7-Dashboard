@@ -1,0 +1,12 @@
+MYPOT PLAYER – Native VLC/FFmpeg fallback update
+
+Upload/replace these files in the POT7-Dashboard repository:
+- index.html -> repository root
+- MainActivity.kt -> repository root
+- AndroidManifest.xml -> repository root
+- .github/workflows/pot7-android-apk.yml -> same workflow path
+
+The workflow injects the VideoLAN Maven repository and org.videolan.android:libvlc-all:3.6.0 dependency into the extracted Android project.
+The embedded Player in index.html calls the native VLC fallback only after WebView reports a video decode error for a direct Device Files item. Playback uses the original FileProvider URI and does not copy/re-encode the source file.
+
+Note: broad codec coverage depends on LibVLC build and device hardware/OS; no player can guarantee every codec/profile. This patch has not been built on Android CI in this environment.
