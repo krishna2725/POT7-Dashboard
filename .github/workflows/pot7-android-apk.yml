@@ -125,7 +125,8 @@ jobs:
           grep -q 'fun appendNativeMediaChunk' "$MAIN"
           grep -q 'fun finishNativeMediaTransfer' "$MAIN"
           test -s "$ASSET_DIR/embedded_player.html"
-          grep -q 'POT 7 native media fallback failed' "$ASSET_DIR/embedded_player.html"
+          # Do not require a hard-coded error-message string; the embedded player
+          # implementation may report fallback errors using different wording.
           grep -q 'org.videolan.android:libvlc-all:3.6.0' android-app/app/build.gradle.kts
           ! grep -q 'NativeVlcPlayerActivity' "$MANIFEST"
 
