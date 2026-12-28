@@ -1746,6 +1746,7 @@ const devicePicker=$('#devicePicker');
 let potDeviceFiles=[],potDeviceRefreshTimer=null,potDevicePermissionAsked=false;
 function potDeviceNative(){try{return window.POT7NativeDevice||window.parent?.POT7NativeDevice||null}catch(_){return null}}
 function potDeviceType(f){const e=(f.extension||'').toLowerCase(),m=(f.mime||'').toLowerCase();if(m.startsWith('image/'))return 'photo';if(m.startsWith('video/'))return 'video';if(m.startsWith('audio/'))return 'music';if(m==='application/pdf'||e==='pdf')return 'pdf';if(/zip|rar|7z|tar|gz/.test(e))return 'archive';if(/text|word|document|spreadsheet|presentation|officedocument/.test(m)||/docx?|xlsx?|pptx?|txt|rtf|csv/.test(e))return 'document';if(e==='apk')return 'app';return 'other'}
+let potDeviceActiveTab='photo';
 function potDeviceRender(){
  const box=$('#potDeviceHome'),rows=$('#potDeviceRows'),status=$('#potDeviceStatus'),count=$('#potDeviceCount');
  if(!box||!rows)return;box.style.display='block';
@@ -1753,25 +1754,35 @@ function potDeviceRender(){
  const clean=potDeviceFiles.filter(f=>f.name!=='.nomedia'&&!f.path.split('/').some(part=>part==='.nomedia'));
  count.textContent=clean.length+' files';
  status.textContent=clean.length?'फोनमधील उपलब्ध फाइल्स · मूळ जागीच सुरक्षित':'परवानगी किंवा फाइल्स उपलब्ध नाहीत';
- rows.replaceChildren();
  const defs=[['photo','PHOTOS'],['video','VIDEOS'],['music','AUDIO'],['document','DOCUMENTS'],['pdf','PDF'],['archive','ARCHIVES'],['app','APK FILES'],['other','OTHERS']];
- const matches=clean.filter(f=>(f.name+' '+f.path+' '+f.mime).toLowerCase().includes(q));
+ const totals=Object.fromEntries(defs.map(([type])=>[type,clean.filter(f=>potDeviceType(f)===type).length]));
+ let tabs=box.querySelector('#potDeviceTabs');
+ if(!tabs){tabs=document.createElement('div');tabs.id='potDeviceTabs';tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Phone file categories');tabs.style.cssText='display:flex;gap:7px;overflow-x:auto;overflow-y:hidden;white-space:nowrap;padding:5px 1px 11px;margin:5px 0 3px;scrollbar-width:none;-webkit-overflow-scrolling:touch';rows.before(tabs);}
+ tabs.replaceChildren();
  for(const [type,label] of defs){
+  const b=document.createElement('button');b.type='button';b.setAttribute('role','tab');b.setAttribute('aria-selected',String(potDeviceActiveTab===type));
+  b.textContent=label+' '+totals[type];
+  b.style.cssText='flex:0 0 auto;border:1px solid '+(potDeviceActiveTab===type?'#ffffffa8':'#ffffff35')+';background:'+(potDeviceActiveTab===type?'#ffffff28':'#ffffff0b')+';color:#fff;border-radius:18px;padding:9px 13px;font-size:10px;font-weight:800;letter-spacing:.25px;min-height:34px';
+  b.onclick=()=>{potDeviceActiveTab=type;potDeviceRender();const active=tabs.querySelector('[aria-selected="true"]');active?.scrollIntoView({block:'nearest',inline:'nearest',behavior:'smooth'});};tabs.append(b);
+ }
+ const matches=clean.filter(f=>(f.name+' '+f.path+' '+f.mime).toLowerCase().includes(q));
+ rows.replaceChildren();
+ const visibleDefs=q?defs:defs.filter(([type])=>type===potDeviceActiveTab);
+ for(const [type,label] of visibleDefs){
   const group=matches.filter(f=>potDeviceType(f)===type);
   if(!group.length)continue;
-  const heading=document.createElement('div');heading.style.cssText='display:flex;align-items:center;justify-content:space-between;padding:8px 2px 3px;font-size:10px;font-weight:800;letter-spacing:.7px;opacity:.85';
-  const h=document.createElement('span');h.textContent=label;const c=document.createElement('span');c.textContent=String(group.length);heading.append(h,c);rows.append(heading);
+  if(q){const heading=document.createElement('div');heading.style.cssText='display:flex;align-items:center;justify-content:space-between;padding:8px 2px 3px;font-size:10px;font-weight:800;letter-spacing:.7px;opacity:.85';const h=document.createElement('span');h.textContent=label;const c=document.createElement('span');c.textContent=String(group.length);heading.append(h,c);rows.append(heading);}
   for(const f of group.slice(0,600)){
    const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;gap:9px;padding:9px;border:1px solid #ffffff20;border-radius:10px;background:#ffffff08';
    const ico=document.createElement('span');ico.textContent=({photo:'▧',video:'▶',music:'♫',pdf:'▤',archive:'▣',document:'▤',app:'◇',other:'▧'})[type];ico.style.cssText='font-size:20px;width:25px;text-align:center';
    const info=document.createElement('div');info.style.cssText='min-width:0;flex:1';const name=document.createElement('div');name.textContent=f.name;name.style.cssText='font-size:11px;overflow-wrap:anywhere';
    const meta=document.createElement('div');meta.textContent=(Number(f.size||0)/1048576).toFixed(2)+' MB';meta.style.cssText='font-size:9px;opacity:.65;margin-top:3px';info.append(name,meta);
-   const open=document.createElement('button');open.textContent='OPEN';open.style.cssText='border:1px solid #ffffff40;background:#ffffff12;color:#fff;border-radius:8px;padding:7px 9px;font-size:10px';
-   open.onclick=()=>openDeviceAsset(f);
+   const open=document.createElement('button');open.textContent='OPEN';open.style.cssText='border:1px solid #ffffff40;background:#ffffff12;color:#fff;border-radius:8px;padding:7px 9px;font-size:10px';open.onclick=()=>openDeviceAsset(f);
    row.append(ico,info,open);rows.append(row);
   }
  }
  if(!matches.length&&clean.length)status.textContent='Search नुसार फाइल सापडली नाही.';
+ else if(!q&&!totals[potDeviceActiveTab])status.textContent='या Section मध्ये फाइल उपलब्ध नाही.';
 }
 function potDeviceScan(){const n=potDeviceNative();if(!n){$('#potDeviceHome').style.display='block';$('#potDeviceStatus').textContent='Android Native Scanner उपलब्ध नाही. APK मध्ये नवीन Bridge जोडा.';return;}try{if(!n.hasAllFilesAccess()){potDeviceRender();$('#potDeviceStatus').textContent='All files access परवानगी आवश्यक आहे.';if(!potDevicePermissionAsked){potDevicePermissionAsked=true;n.requestAllFilesAccess()}return;}const r=JSON.parse(n.scanDeviceFiles()||'{}');if(r.error==='permission_required'){n.requestAllFilesAccess();return;}potDeviceFiles=r.files||[];potDeviceRender();}catch(e){$('#potDeviceHome').style.display='block';$('#potDeviceStatus').textContent='Scan error: '+(e.message||e)}}
 $('#potDeviceRescan').addEventListener('click',potDeviceScan);
