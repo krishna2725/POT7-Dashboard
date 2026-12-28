@@ -9,6 +9,7 @@ on:
     paths:
       - "index.html"
       - "MainActivity.kt"
+      - "NativeVlcPlayerActivity.kt"
       - "AndroidManifest.xml"
       - "pot7-source-parts/**"
       - ".github/workflows/pot7-android-apk.yml"
@@ -58,12 +59,17 @@ jobs:
           mkdir -p android-app/app/src/main/java/com/pot7/dashboard
           mkdir -p android-app/app/src/main
           cp MainActivity.kt android-app/app/src/main/java/com/pot7/dashboard/MainActivity.kt
+          test -s NativeVlcPlayerActivity.kt
+          cp NativeVlcPlayerActivity.kt android-app/app/src/main/java/com/pot7/dashboard/NativeVlcPlayerActivity.kt
           cp AndroidManifest.xml android-app/app/src/main/AndroidManifest.xml
           mkdir -p android-app/app/src/main/res/xml
           test -s pot7_file_paths.xml
           cp pot7_file_paths.xml android-app/app/src/main/res/xml/pot7_file_paths.xml
           APP_GRADLE="android-app/app/build.gradle.kts"
+          SETTINGS="android-app/settings.gradle.kts"
           grep -q 'androidx.core:core' "$APP_GRADLE" || sed -i '/dependencies {/a\    implementation("androidx.core:core:1.15.0")' "$APP_GRADLE"
+          grep -q 'org.videolan' "$APP_GRADLE" || sed -i '/dependencies {/a\    implementation("org.videolan.android:libvlc-all:3.6.0")' "$APP_GRADLE"
+          grep -q 'https://maven.videolan.org' "$SETTINGS" || sed -i '/mavenCentral()/a\        maven { url = uri("https://maven.videolan.org") }' "$SETTINGS"
 
       - name: Apply Latest Repository HTML
         run: |
@@ -107,6 +113,8 @@ jobs:
           grep -q 'fun deleteDeviceItem' "$MAIN"
           grep -q 'MANAGE_EXTERNAL_STORAGE' "$MANIFEST"
           grep -q 'onShowFileChooser' "$MAIN"
+          grep -q 'openNativeMedia' "$MAIN"
+          test -s android-app/app/src/main/java/com/pot7/dashboard/NativeVlcPlayerActivity.kt
 
       - name: Set Up JDK 17
         uses: actions/setup-java@v4
