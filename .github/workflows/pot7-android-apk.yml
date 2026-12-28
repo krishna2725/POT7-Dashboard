@@ -88,7 +88,12 @@ jobs:
           for file in V1.html V2.html V3.html V4.html V5.html V6.html V7.html; do
             if [ -s "$file" ]; then cp "$file" "$ASSET_DIR/$file"; fi
           done
+          # Bundle the patched shared embedded player too; it contains the
+          # WebView codec-error -> LibVLC in-app fallback for data/blob assets.
+          test -s embedded_player.html
+          cp embedded_player.html "$ASSET_DIR/embedded_player.html"
           cmp -s index.html "$ASSET_DIR/index.html"
+          cmp -s embedded_player.html "$ASSET_DIR/embedded_player.html"
 
       - name: Verify Native Device Scan Bridge
         run: |
@@ -114,6 +119,12 @@ jobs:
           grep -q 'MANAGE_EXTERNAL_STORAGE' "$MANIFEST"
           grep -q 'onShowFileChooser' "$MAIN"
           test -s android-app/app/src/main/java/com/pot7/dashboard/Pot7NativeMediaDialog.kt
+          grep -q 'fun openNativeMedia' "$MAIN"
+          grep -q 'fun beginNativeMediaTransfer' "$MAIN"
+          grep -q 'fun appendNativeMediaChunk' "$MAIN"
+          grep -q 'fun finishNativeMediaTransfer' "$MAIN"
+          test -s "$ASSET_DIR/embedded_player.html"
+          grep -q 'POT 7 native media fallback failed' "$ASSET_DIR/embedded_player.html"
           grep -q 'org.videolan.android:libvlc-all:3.6.0' android-app/app/build.gradle.kts
           ! grep -q 'NativeVlcPlayerActivity' "$MANIFEST"
 
