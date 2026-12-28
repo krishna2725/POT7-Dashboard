@@ -1,38 +1,192 @@
-name: Build POT7 Android APK
+name: Build POT 7 Android APK
 
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches:
+      - main
+      - master
+    paths:
+      - "index.html"
+      - "MainActivity.kt"
+      - "Pot7NativeMediaDialog.kt"
+      - "embedded_player.html"
+      - "AndroidManifest.xml"
+      - "pot7_file_paths.xml"
+      - "pot7-source-parts/**"
+      - ".github/workflows/pot7-android-apk.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
+    name: Build POT 7 APK without LibVLC
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Set up JDK 17
+      # Rebuild the Android project from the repository's 13 encoded source parts.
+      - name: Rebuild Android Source ZIP from pot7-source-parts
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -d pot7-source-parts
+          expected_parts=13
+          actual_parts=$(find pot7-source-parts -maxdepth 1 -type f -name 'part-*.txt' | wc -l)
+          if [ "$actual_parts" -ne "$expected_parts" ]; then
+            echo "Expected $expected_parts source parts, found $actual_parts."
+            find pot7-source-parts -maxdepth 1 -type f -printf '%f\n' | sort
+            exit 1
+          fi
+          for n in $(seq -w 1 13); do
+            test -s "pot7-source-parts/part-$n.txt"
+          done
+          cat $(for n in $(seq -w 1 13); do printf '%s ' "pot7-source-parts/part-$n.txt"; done) \
+            | base64 --decode > pot7-android-source-MYPOT-corrected.zip
+          test -s pot7-android-source-MYPOT-corrected.zip
+          unzip -tq pot7-android-source-MYPOT-corrected.zip
+
+      - name: Preserve Latest Repository HTML
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s index.html
+          cp index.html "$RUNNER_TEMP/POT7-latest-index.html"
+
+      - name: Extract Android Source
+        shell: bash
+        run: |
+          set -euo pipefail
+          unzip -o pot7-android-source-MYPOT-corrected.zip -d .
+          test -d android-app
+          test -s android-app/app/build.gradle.kts
+
+      # Root-level files are the latest native sources; these override older ZIP copies.
+      - name: Apply Latest Native Android Source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s MainActivity.kt
+          test -s Pot7NativeMediaDialog.kt
+          test -s AndroidManifest.xml
+          test -s pot7_file_paths.xml
+          mkdir -p android-app/app/src/main/java/com/pot7/dashboard
+          mkdir -p android-app/app/src/main/res/xml
+          cp MainActivity.kt android-app/app/src/main/java/com/pot7/dashboard/MainActivity.kt
+          cp Pot7NativeMediaDialog.kt android-app/app/src/main/java/com/pot7/dashboard/Pot7NativeMediaDialog.kt
+          cp AndroidManifest.xml android-app/app/src/main/AndroidManifest.xml
+          cp pot7_file_paths.xml android-app/app/src/main/res/xml/pot7_file_paths.xml
+          APP_GRADLE="android-app/app/build.gradle.kts"
+          grep -q 'androidx.core:core' "$APP_GRADLE" || \
+            sed -i '/dependencies {/a\    implementation("androidx.core:core:1.15.0")' "$APP_GRADLE"
+          # Remove any old dependency line if the archived project still contains it.
+          sed -i '/org\.videolan\.android:libvlc-all/d' "$APP_GRADLE"
+
+      - name: Apply Latest Repository HTML
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s "$RUNNER_TEMP/POT7-latest-index.html"
+          cp "$RUNNER_TEMP/POT7-latest-index.html" index.html
+
+      - name: Bundle Latest POT 7 HTML and Bridge
+        shell: bash
+        run: |
+          set -euo pipefail
+          ASSET_DIR="android-app/app/src/main/assets/POT7-Dashboard"
+          mkdir -p "$ASSET_DIR"
+          cp index.html "$ASSET_DIR/index.html"
+          test -s embedded_player.html
+          cp embedded_player.html "$ASSET_DIR/embedded_player.html"
+          if [ -s POT7.js ]; then cp POT7.js "$ASSET_DIR/POT7.js"; fi
+          for file in V1.html V2.html V3.html V4.html V5.html V6.html V7.html; do
+            if [ -s "$file" ]; then cp "$file" "$ASSET_DIR/$file"; fi
+          done
+          cmp -s index.html "$ASSET_DIR/index.html"
+
+      - name: Verify Scanner and V3 Integration; Reject Old Player Dependency
+        shell: bash
+        run: |
+          set -euo pipefail
+          MAIN="android-app/app/src/main/java/com/pot7/dashboard/MainActivity.kt"
+          MANIFEST="android-app/app/src/main/AndroidManifest.xml"
+          DASH="android-app/app/src/main/assets/POT7-Dashboard/index.html"
+          GRADLE="android-app/app/build.gradle.kts"
+          test -s "$MAIN"
+          test -s "$MANIFEST"
+          test -s "$DASH"
+          grep -q 'POT7NativeDevice' "$MAIN"
+          grep -q 'fun scanDeviceFiles' "$MAIN"
+          grep -q 'fun getDeviceStorageRoots' "$MAIN"
+          grep -q 'fun listDeviceDirectory' "$MAIN"
+          grep -q 'fun openNativeMedia' "$MAIN"
+          grep -q 'window.pot7OpenFile' "$MAIN"
+          grep -q 'POT7_UNIVERSAL_BRIDGE_VERSION' "$DASH"
+          grep -q 'pot7OpenFile' "$DASH"
+          if grep -RniE 'org\.videolan|libvlc|LibVLC' android-app --include='*.gradle' --include='*.gradle.kts' --include='*.kt'; then
+            echo "Old playback engine reference found in Android source."
+            exit 1
+          fi
+
+      - name: Set Up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: "17"
 
-      - name: Set up Gradle 8.9
+      - name: Set Up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: "8.9"
 
-      - name: Build debug APK
+      - name: Set Up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          accept-android-sdk-licenses: true
+          packages: platform-tools
+
+      - name: Install Android Build Tools
+        shell: bash
+        run: |
+          sdkmanager --install "build-tools;35.0.0"
+          yes | sdkmanager --licenses >/dev/null || true
+
+      - name: Build Release APK
         working-directory: android-app
-        run: gradle --no-daemon assembleDebug
+        run: gradle --no-daemon assembleRelease
 
-      - name: Upload debug APK
+      - name: Sign APK with Permanent Keystore
+        env:
+          POT7_KEYSTORE_BASE64: ${{ secrets.POT7_KEYSTORE_BASE64 }}
+          POT7_KEYSTORE_PASSWORD: ${{ secrets.POT7_KEYSTORE_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${POT7_KEYSTORE_BASE64:-}" ] || [ -z "${POT7_KEYSTORE_PASSWORD:-}" ]; then
+            echo "Required signing secrets are missing."
+            exit 1
+          fi
+          KEYSTORE="$RUNNER_TEMP/pot7-release.jks"
+          UNSIGNED_APK="android-app/app/build/outputs/apk/release/app-release-unsigned.apk"
+          ALIGNED_APK="$RUNNER_TEMP/POT7-aligned.apk"
+          SIGNED_APK="$RUNNER_TEMP/POT7-Android.apk"
+          printf '%s' "$POT7_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          test -s "$KEYSTORE"
+          test -s "$UNSIGNED_APK"
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          "$BUILD_TOOLS/zipalign" -f -p 4 "$UNSIGNED_APK" "$ALIGNED_APK"
+          "$BUILD_TOOLS/apksigner" sign --ks "$KEYSTORE" --ks-key-alias pot7 \
+            --ks-pass env:POT7_KEYSTORE_PASSWORD --key-pass env:POT7_KEYSTORE_PASSWORD \
+            --out "$SIGNED_APK" "$ALIGNED_APK"
+          "$BUILD_TOOLS/apksigner" verify --verbose "$SIGNED_APK"
+          ls -lh "$SIGNED_APK"
+
+      - name: Upload Signed POT 7 APK
         uses: actions/upload-artifact@v4
         with:
-          name: POT7-debug-apk
-          path: android-app/app/build/outputs/apk/debug/*.apk
+          name: POT7-Android-APK
+          path: ${{ runner.temp }}/POT7-Android.apk
           if-no-files-found: error
+          retention-days: 30
