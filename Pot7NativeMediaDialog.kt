@@ -21,6 +21,11 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
+import android.net.Uri
+import org.videolan.libvlc.LibVLC
+import org.videolan.libvlc.Media
+import org.videolan.libvlc.MediaPlayer
+import org.videolan.libvlc.util.VLCVideoLayout
 import java.io.File
 import kotlin.math.abs
 
@@ -35,6 +40,11 @@ class Pot7NativeMediaDialog(private val context: Context) {
     private val handler = Handler(Looper.getMainLooper())
     private var volumeStart = 0
     private var brightnessStart = 0f
+    private var libVlc: LibVLC? = null
+    private var mediaPlayer: MediaPlayer? = null
+    private var seek: SeekBar? = null
+    private var playButton: TextView? = null
+    private var userSeeking = false
 
     fun show(file: File, mime: String, displayName: String = file.name) {
         if (!file.isFile || !file.canRead()) return
@@ -88,13 +98,48 @@ class Pot7NativeMediaDialog(private val context: Context) {
         root.addView(bottom, FrameLayout.LayoutParams(-1, dp(112), Gravity.BOTTOM))
 
         val ext = file.extension.lowercase()
+        val isVideo = mime.startsWith("video/") || ext in setOf("mp4", "m4v", "mkv", "avi", "mov", "webm", "ts", "3gp", "flv", "wmv", "mpeg", "mpg", "ogv", "vob", "asf", "mts", "m2ts")
+        val isAudio = mime.startsWith("audio/") || ext in setOf("mp3", "m4a", "aac", "wav", "ogg", "oga", "flac", "opus", "wma", "aiff", "aif")
         val isPdf = mime == "application/pdf" || ext == "pdf"
         val isImage = mime.startsWith("image/") || ext in setOf("jpg", "jpeg", "png", "webp", "bmp", "gif", "heic", "heif", "avif", "tif", "tiff")
 
-        if (mime.startsWith("video/") || mime.startsWith("audio/") || ext in setOf("mp4", "m4v", "mkv", "avi", "mov", "webm", "mp3", "m4a", "aac", "wav", "ogg", "flac", "opus")) {
-            status.text = "LibVLC removed. Audio/video playback uses the POT 7 WebView player when the device supports the format."
-            controls.visibility = View.GONE
-            progress.visibility = View.GONE
+        if (isVideo || isAudio) {
+            try {
+                val vlc = LibVLC(context, arrayListOf("--no-drop-late-frames", "--no-skip-frames", "--avcodec-hw=any", "--network-caching=1200"))
+                val player = MediaPlayer(vlc)
+                libVlc = vlc; mediaPlayer = player
+                if (isVideo) {
+                    val videoLayout = VLCVideoLayout(context)
+                    stage.addView(videoLayout, FrameLayout.LayoutParams(-1, -1).apply { topMargin = dp(54); bottomMargin = dp(112) })
+                    player.attachViews(videoLayout, null, false, false)
+                }
+                val media = Media(vlc, Uri.fromFile(file)).apply {
+                    setHWDecoderEnabled(true, false)
+                    addOption(":file-caching=1200")
+                    addOption(":network-caching=1200")
+                }
+                player.media = media
+                media.release()
+                toggle.text = "Ⅱ"
+                player.play()
+                playButton = toggle
+                toggle.setOnClickListener { if (player.isPlaying) { player.pause(); toggle.text = "▶" } else { player.play(); toggle.text = "Ⅱ" } }
+                prev.setOnClickListener { player.time = (player.time - 10_000).coerceAtLeast(0) }
+                next.setOnClickListener { val len = player.length; player.time = if (len > 0) (player.time + 10_000).coerceAtMost(len) else player.time + 10_000 }
+                var looping = false
+                repeat.setOnClickListener { looping = !looping; repeat.alpha = if (looping) 1f else .55f; player.setEventListener { ev -> if (ev.type == MediaPlayer.Event.EndReached && looping) player.play() } }
+                progress.isEnabled = true
+                progress.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onStartTrackingTouch(bar: SeekBar?) { userSeeking = true }
+                    override fun onStopTrackingTouch(bar: SeekBar?) { userSeeking = false; val len = player.length; if (len > 0) player.time = len * (bar?.progress ?: 0) / 1000L }
+                    override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) { if (fromUser) { val len = player.length; if (len > 0) status.text = formatTime(len * value / 1000L) + " / " + formatTime(len) } }
+                })
+                handler.post(object : Runnable { override fun run() { if (dialog?.isShowing != true) return; val len = player.length; if (len > 0 && !userSeeking) progress.progress = ((player.time * 1000L) / len).toInt().coerceIn(0, 1000); status.text = if (len > 0) formatTime(player.time) + " / " + formatTime(len) else "POT 7 Native Player"; handler.postDelayed(this, 500) } })
+                if (isAudio) {
+                    val audioTitle = TextView(context).apply { text = displayName; textSize = 20f; gravity = Gravity.CENTER; setTextColor(Color.WHITE); setPadding(dp(24), 0, dp(24), 0) }
+                    stage.addView(audioTitle, FrameLayout.LayoutParams(-1, -1).apply { topMargin = dp(54); bottomMargin = dp(112) })
+                }
+            } catch (e: Exception) { status.text = "Native playback failed: ${e.message ?: "unknown error"}" }
         } else if (isImage) {
             val image = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER; adjustViewBounds = true }
             imageView = image
@@ -232,6 +277,10 @@ class Pot7NativeMediaDialog(private val context: Context) {
 
     private fun releaseMedia() {
         handler.removeCallbacksAndMessages(null)
+        try { mediaPlayer?.stop(); mediaPlayer?.detachViews(); mediaPlayer?.release() } catch (_: Exception) { }
+        mediaPlayer = null
+        try { libVlc?.release() } catch (_: Exception) { }
+        libVlc = null
         try { pdfRenderer?.close() } catch (_: Exception) { }
         pdfRenderer = null
         try { pdfDescriptor?.close() } catch (_: Exception) { }
@@ -240,5 +289,6 @@ class Pot7NativeMediaDialog(private val context: Context) {
 
     fun close() { try { dialog?.dismiss() } catch (_: Exception) { }; dialog = null; releaseMedia() }
     private fun control(label: String) = TextView(context).apply { text = label; textSize = 22f; gravity = Gravity.CENTER; setTextColor(Color.WHITE); setBackgroundColor(0x33000000); isClickable = true }
+    private fun formatTime(ms: Long): String { val s = (ms.coerceAtLeast(0) / 1000).toInt(); return String.format("%02d:%02d", s / 60, s % 60) }
     private fun dp(value: Int) = (value * context.resources.displayMetrics.density + .5f).toInt()
 }
