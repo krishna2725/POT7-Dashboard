@@ -72,6 +72,7 @@ class MainActivity : FragmentActivity() {
     private var pendingDownloadBytes: ByteArray? = null
     private var pendingDownloadName: String = "POT7-Backup.json"
     private var pendingDownloadMime: String = "application/json"
+    private var nativeMediaDialog: Pot7NativeMediaDialog? = null
 
     // APK-wide native gesture state. Edge zones keep ordinary taps, scrolling and
     // player controls usable while providing gestures on every POT 7 screen.
@@ -666,7 +667,7 @@ class MainActivity : FragmentActivity() {
             }
         }
 
-        /** Opens the original device file in POT 7's native media renderer without copying it into WebView storage. */
+        /** Opens media in a native surface/dialog owned by this same MainActivity; no external Activity or app is launched. */
         @JavascriptInterface
         fun openNativeMedia(path: String, requestedMime: String, displayName: String = ""): String {
             return try {
@@ -676,14 +677,71 @@ class MainActivity : FragmentActivity() {
                 val mime = requestedMime.takeIf { it.isNotBlank() }
                     ?: android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase())
                     ?: "application/octet-stream"
-                val intent = Intent(this@MainActivity, NativeVlcPlayerActivity::class.java).apply {
-                    putExtra(NativeVlcPlayerActivity.EXTRA_PATH, file.absolutePath)
-                    putExtra(NativeVlcPlayerActivity.EXTRA_MIME, mime)
-                    putExtra(NativeVlcPlayerActivity.EXTRA_NAME, displayName.ifBlank { file.name })
+                runOnUiThread {
+                    nativeMediaDialog?.close()
+                    nativeMediaDialog = Pot7NativeMediaDialog(this@MainActivity).also { it.show(file, mime, displayName.ifBlank { file.name }) }
                 }
-                runOnUiThread { startActivity(intent) }
                 "ok"
             } catch (e: Exception) { "native_open_failed:" + (e.message ?: "unknown_error") }
+        }
+
+        // Chunked transfer lets IndexedDB/HTML-imported files reach VLC without a huge JS bridge call.
+        private var nativeTransferFile: java.io.File? = null
+        private var nativeTransferOut: java.io.FileOutputStream? = null
+        private var nativeTransferName: String = "media.bin"
+        private var nativeTransferMime: String = "application/octet-stream"
+
+        @JavascriptInterface
+        @Synchronized
+        fun beginNativeMediaTransfer(name: String, mime: String): String {
+            return try {
+                nativeTransferOut?.close()
+                nativeTransferName = name.substringAfterLast('/').substringAfterLast('\\').replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "media.bin" }
+                nativeTransferMime = mime.ifBlank { "application/octet-stream" }
+                val file = java.io.File(cacheDir, "pot7-native-" + System.currentTimeMillis() + "-" + nativeTransferName)
+                nativeTransferFile = file
+                nativeTransferOut = java.io.FileOutputStream(file, false)
+                "ok"
+            } catch (e: Exception) { "transfer_begin_failed:" + (e.message ?: "unknown") }
+        }
+
+        @JavascriptInterface
+        @Synchronized
+        fun appendNativeMediaChunk(base64: String): String {
+            return try {
+                val out = nativeTransferOut ?: return "transfer_not_started"
+                val bytes = android.util.Base64.decode(base64, android.util.Base64.DEFAULT)
+                out.write(bytes)
+                "ok"
+            } catch (e: Exception) { "transfer_chunk_failed:" + (e.message ?: "unknown") }
+        }
+
+        @JavascriptInterface
+        @Synchronized
+        fun finishNativeMediaTransfer(): String {
+            return try {
+                nativeTransferOut?.flush(); nativeTransferOut?.close(); nativeTransferOut = null
+                val file = nativeTransferFile ?: return "transfer_not_started"
+                if (!file.isFile || file.length() == 0L) return "transfer_empty"
+                val mime = nativeTransferMime
+                val name = nativeTransferName
+                nativeTransferFile = null
+                runOnUiThread {
+                    nativeMediaDialog?.close()
+                    nativeMediaDialog = Pot7NativeMediaDialog(this@MainActivity).also { it.show(file, mime, name) }
+                }
+                "ok"
+            } catch (e: Exception) { "transfer_finish_failed:" + (e.message ?: "unknown") }
+        }
+
+        @JavascriptInterface
+        @Synchronized
+        fun cancelNativeMediaTransfer(): String {
+            try { nativeTransferOut?.close() } catch (_: Exception) { }
+            nativeTransferOut = null
+            try { nativeTransferFile?.delete() } catch (_: Exception) { }
+            nativeTransferFile = null
+            return "ok"
         }
 
         /** Opens the original storage file with an installed Android app. No Blob or IndexedDB copy is created. */
@@ -1441,5 +1499,5 @@ class MainActivity : FragmentActivity() {
             }
         }
     }
-    override fun onDestroy() { closeOAuthPopup(); fileChooserCallback?.onReceiveValue(null); webView?.destroy(); super.onDestroy() }
+    override fun onDestroy() { nativeMediaDialog?.close(); nativeMediaDialog = null; closeOAuthPopup(); fileChooserCallback?.onReceiveValue(null); webView?.destroy(); super.onDestroy() }
 }

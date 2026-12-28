@@ -20,7 +20,6 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/pot7_file_paths" />
         </provider>
-        <activity android:name=".NativeVlcPlayerActivity" android:screenOrientation="fullSensor" android:configChanges="keyboard|keyboardHidden|orientation|screenSize" android:exported="false" />
         <activity android:name=".MainActivity" android:screenOrientation="portrait" android:configChanges="keyboard|keyboardHidden|orientation|screenSize" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
