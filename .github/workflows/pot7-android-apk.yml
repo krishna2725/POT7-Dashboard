@@ -59,6 +59,11 @@ jobs:
           mkdir -p android-app/app/src/main
           cp MainActivity.kt android-app/app/src/main/java/com/pot7/dashboard/MainActivity.kt
           cp AndroidManifest.xml android-app/app/src/main/AndroidManifest.xml
+          mkdir -p android-app/app/src/main/res/xml
+          test -s pot7_file_paths.xml
+          cp pot7_file_paths.xml android-app/app/src/main/res/xml/pot7_file_paths.xml
+          APP_GRADLE="android-app/app/build.gradle.kts"
+          grep -q 'androidx.core:core' "$APP_GRADLE" || sed -i '/dependencies {/a\    implementation("androidx.core:core:1.15.0")' "$APP_GRADLE"
 
       - name: Apply Latest Repository HTML
         run: |
@@ -92,6 +97,8 @@ jobs:
           grep -q 'fun hasAllFilesAccess' "$MAIN"
           grep -q 'fun readDeviceFileBase64' "$MAIN"
           grep -q 'fun readDeviceFileChunk' "$MAIN"
+          grep -q 'fun openDeviceFile' "$MAIN"
+          test -s android-app/app/src/main/res/xml/pot7_file_paths.xml
           grep -q 'fun getDeviceStorageRoots' "$MAIN"
           grep -q 'fun listDeviceDirectory' "$MAIN"
           grep -q 'fun createDeviceFolder' "$MAIN"
