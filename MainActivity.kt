@@ -675,7 +675,10 @@ class MainActivity : FragmentActivity() {
             fun walk(dir: java.io.File, depth: Int) {
                 if (count >= 30000 || depth > 22 || !dir.canRead()) return
                 val children = try { dir.listFiles() } catch (_: Exception) { null } ?: return
+                // Match Android media visibility: a .nomedia marker hides its folder contents.
+                if (children.any { it.isFile && it.name.equals(".nomedia", ignoreCase = true) }) return
                 for (f in children) {
+                    if (f.name.equals(".nomedia", ignoreCase = true)) continue
                     if (count >= 30000) break
                     val rel = try { f.relativeTo(dirRootFor(f, roots)).path.replace('\\', '/') } catch (_: Exception) { f.name }
                     if (f.isDirectory) {
