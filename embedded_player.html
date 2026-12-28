@@ -1457,7 +1457,16 @@ function publish(list){window.POT7_MODULE_ASSETS=Array.isArray(list)?list:[];gal
         const result = native.openNativeMedia(asset.devicePath, mime, asset.name || "");
         return result === "ok";
       }
-      const blob = asset.blob;
+      // Module assets are commonly stored as data: URLs. The previous fallback
+      // only accepted asset.blob, so the native player was never called for those
+      // assets and WebView's codec error remained on screen.
+      let blob = asset.blob instanceof Blob ? asset.blob : null;
+      const source = asset.data || asset.src || "";
+      if (!blob && typeof source === "string" && /^(data:|blob:)/i.test(source)) {
+        const response = await fetch(source);
+        if (!response.ok) throw new Error("Could not read media data for native playback.");
+        blob = await response.blob();
+      }
       if (!(blob instanceof Blob) || typeof native.beginNativeMediaTransfer !== "function" ||
           typeof native.appendNativeMediaChunk !== "function" || typeof native.finishNativeMediaTransfer !== "function") return false;
       let result = native.beginNativeMediaTransfer(asset.name || "media.bin", mime);
