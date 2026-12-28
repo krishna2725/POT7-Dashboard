@@ -654,6 +654,32 @@ class MainActivity : FragmentActivity() {
             } catch (e: Exception) { org.json.JSONObject().put("error", e.message ?: "read_failed").toString() }
         }
 
+        /** Reads a bounded slice so large device videos do not hit the 40 MB Base64 limit. */
+        @JavascriptInterface
+        fun readDeviceFileChunk(path: String, offset: Long, length: Int): String {
+            return try {
+                if (offset < 0L || length <= 0 || length > 1024 * 1024) {
+                    return org.json.JSONObject().put("error", "invalid_range").toString()
+                }
+                val f = java.io.File(path)
+                if (!f.isFile || !f.canRead()) return org.json.JSONObject().put("error", "unreadable").toString()
+                if (offset >= f.length()) return org.json.JSONObject().put("error", "offset_out_of_range").toString()
+                val wanted = minOf(length.toLong(), f.length() - offset).toInt()
+                val buffer = ByteArray(wanted)
+                val raf = java.io.RandomAccessFile(f, "r")
+                val read = try { raf.seek(offset); raf.readFully(buffer); buffer.size } finally { raf.close() }
+                if (read <= 0) return org.json.JSONObject().put("error", "read_failed").toString()
+                val actual = buffer
+                org.json.JSONObject()
+                    .put("data", android.util.Base64.encodeToString(actual, android.util.Base64.NO_WRAP))
+                    .put("bytes", read)
+                    .put("offset", offset)
+                    .toString()
+            } catch (e: Exception) {
+                org.json.JSONObject().put("error", e.message ?: "read_failed").toString()
+            }
+        }
+
         @JavascriptInterface
         fun scanDeviceFiles(): String {
             if (android.os.Build.VERSION.SDK_INT >= 30 && !android.os.Environment.isExternalStorageManager()) return "{\"error\":\"permission_required\",\"files\":[]}"
