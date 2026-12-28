@@ -4,6 +4,8 @@ import android.app.Dialog
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.os.Build
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.os.Handler
@@ -98,14 +100,26 @@ class Pot7NativeMediaDialog(private val context: Context) {
             imageView = image
             stage.addView(image, FrameLayout.LayoutParams(-1, -1).apply { topMargin = dp(54); bottomMargin = dp(112) })
             Thread {
+                var bitmap: Bitmap? = null
+                var failure: Exception? = null
                 try {
-                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                    BitmapFactory.decodeFile(file.absolutePath, bounds)
-                    var sample = 1
-                    while (bounds.outWidth / sample > 10000 || bounds.outHeight / sample > 10000) sample *= 2
-                    val bitmap = BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.ARGB_8888 })
-                    handler.post { if (bitmap != null) image.setImageBitmap(bitmap) else status.text = "Image format could not be decoded." }
-                } catch (e: Exception) { handler.post { status.text = "Image decode failed: ${e.message}" } }
+                    bitmap = decodeImageForDisplay(file)
+                    if (bitmap == null) throw IllegalArgumentException("Unsupported, damaged, or unavailable image decoder")
+                } catch (e: Exception) {
+                    failure = e
+                }
+                handler.post {
+                    if (dialog === d && d.isShowing) {
+                        if (bitmap != null) {
+                            image.setImageBitmap(bitmap)
+                            status.text = displayName
+                        } else {
+                            status.text = "POT 7 Native Viewer could not decode this image: ${failure?.message ?: "unsupported format"}"
+                        }
+                    } else {
+                        bitmap?.recycle()
+                    }
+                }
             }.start()
             controls.visibility = View.GONE; progress.visibility = View.GONE
         } else if (isPdf) {
@@ -157,6 +171,50 @@ class Pot7NativeMediaDialog(private val context: Context) {
         d.window?.apply { setBackgroundDrawableResource(android.R.color.black); setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT); addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
         d.show()
         d.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+    }
+
+
+    /**
+     * Decode on a worker thread and cap the decoded bitmap dimensions to avoid
+     * exhausting memory on very large phone photos. ImageDecoder (Android 9+)
+     * supports additional platform image codecs such as HEIF/HEIC where available.
+     * Older Android versions use the BitmapFactory fallback.
+     */
+    private fun decodeImageForDisplay(file: File): Bitmap? {
+        val maxDimension = 4096
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            try {
+                val source = ImageDecoder.createSource(file)
+                return ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                    val width = info.size.width.coerceAtLeast(1)
+                    val height = info.size.height.coerceAtLeast(1)
+                    val sample = kotlin.math.ceil(
+                        maxOf(width.toDouble() / maxDimension, height.toDouble() / maxDimension)
+                    ).toInt().coerceAtLeast(1)
+                    decoder.setTargetSampleSize(sample)
+                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                    decoder.isMutableRequired = false
+                }
+            } catch (e: Exception) {
+                // Try the legacy decoder too; it can handle formats not exposed by ImageDecoder.
+            }
+        }
+
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        while (maxOf(bounds.outWidth / sample, bounds.outHeight / sample) > maxDimension) {
+            sample *= 2
+        }
+        return BitmapFactory.decodeFile(
+            file.absolutePath,
+            BitmapFactory.Options().apply {
+                inSampleSize = sample
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+                inDither = true
+            }
+        )
     }
 
     private fun renderPdf(delta: Int) {
