@@ -31,6 +31,43 @@ jobs:
           test -s mypot-player-android/app/build.gradle.kts
           test -s mypot-player-android/app/src/main/java/com/mypot/player/MainActivity.kt
 
+      - name: Fix Kotlin Device Bridge
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path("mypot-player-android/app/src/main/java/com/mypot/player/Pot7PlayerDeviceBridge.kt")
+          s = p.read_text()
+
+          old = """    private fun safeDeviceFile(path: String): File? = try {
+          if (path.isBlank()) return null
+          val file = File(path).canonicalFile
+          if (storageRoots().any { root -> file.path == root.path || file.path.startsWith(root.path + File.separator) }) file else null
+      } catch (_: Exception) { null }"""
+
+          new = """    private fun safeDeviceFile(path: String): File? {
+          return try {
+              if (path.isBlank()) {
+                  null
+              } else {
+                  val file = File(path).canonicalFile
+                  if (storageRoots().any { root ->
+                      file.path == root.path ||
+                      file.path.startsWith(root.path + File.separator)
+                  }) file else null
+              }
+          } catch (_: Exception) {
+              null
+          }
+      }"""
+
+          if old not in s:
+              raise SystemExit("Expected safeDeviceFile function was not found; source unchanged.")
+
+          p.write_text(s.replace(old, new, 1))
+          print("Fixed safeDeviceFile Kotlin function.")
+          PY
+
       - name: Configure Java and Kotlin JVM 17
         run: |
           python3 - <<'PY'
