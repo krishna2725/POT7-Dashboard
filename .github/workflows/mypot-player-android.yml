@@ -1,145 +1,58 @@
-
-name: Build Standalone MYPOT Player APK
-
+name: MYPOT Player Android APK
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
-      - master
     paths:
-      - "MYPOT-PLAYER-Standalone-InApp-Native-Gestures.zip"
-      - ".github/workflows/mypot-player-android.yml"
-
-permissions:
-  contents: read
-
+      - 'MYPOT-PLAYER-Standalone-InApp-Native-Gestures-FIXED.zip'
+      - '.github/workflows/mypot-player-android.yml'
 jobs:
   build:
-    name: Build MYPOT Player APK
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout Repository
+      - name: Checkout repository
         uses: actions/checkout@v4
-
-      - name: Extract MYPOT Player ZIP
+      - name: Extract standalone MYPOT project
         run: |
-          set -euo pipefail
-          ZIP_FILE="MYPOT-PLAYER-Standalone-InApp-Native-Gestures.zip"
-          test -s "$ZIP_FILE"
-          unzip -tq "$ZIP_FILE"
-          unzip -o "$ZIP_FILE" -d .
-          test -s mypot-player-android/app/build.gradle.kts
-          test -s mypot-player-android/app/src/main/java/com/mypot/player/MainActivity.kt
-          test -s mypot-player-android/app/src/main/java/com/mypot/player/Pot7PlayerDeviceBridge.kt
-
-      - name: Fix Kotlin Device Bridge Compilation
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-
-          p = Path("mypot-player-android/app/src/main/java/com/mypot/player/Pot7PlayerDeviceBridge.kt")
-          s = p.read_text()
-
-          old = """    private fun safeDeviceFile(path: String): File? = try {
-                  if (path.isBlank()) return null
-                  val file = File(path).canonicalFile
-                  if (storageRoots().any { root -> file.path == root.path || file.path.startsWith(root.path + File.separator) }) file else null
-              } catch (_: Exception) { null }"""
-
-          new = """    private fun safeDeviceFile(path: String): File? {
-                  return try {
-                      if (path.isBlank()) {
-                          null
-                      } else {
-                          val file = File(path).canonicalFile
-                          if (storageRoots().any { root ->
-                              file.path == root.path ||
-                              file.path.startsWith(root.path + File.separator)
-                          }) file else null
-                      }
-                  } catch (_: Exception) {
-                      null
-                  }
-              }"""
-
-          if old not in s:
-              raise SystemExit("Expected safeDeviceFile source was not found. Build stopped safely.")
-
-          s = s.replace(old, new, 1)
-          p.write_text(s)
-
-          check = p.read_text()
-          if "if (path.isBlank()) return null" in check:
-              raise SystemExit("Kotlin return error still exists.")
-
-          print("Kotlin safeDeviceFile compilation fix applied and verified.")
-          PY
-
-      - name: Configure Java and Kotlin JVM 17
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-
-          p = Path("mypot-player-android/app/build.gradle.kts")
-          s = p.read_text()
-
-          if "compileOptions" not in s:
-              marker = "\n}\n\ndependencies {"
-              addition = """
-              compileOptions {
-                  sourceCompatibility = JavaVersion.VERSION_17
-                  targetCompatibility = JavaVersion.VERSION_17
-              }
-
-              kotlinOptions {
-                  jvmTarget = "17"
-              }
-          """
-              if marker not in s:
-                  raise SystemExit("Android block not found in build.gradle.kts")
-              s = s.replace(marker, "\n" + addition + "\n}\n\ndependencies {", 1)
-
-          p.write_text(s)
-          print("Java and Kotlin JVM targets configured.")
-          PY
-
-      - name: Set Up JDK 17
+          test -f MYPOT-PLAYER-Standalone-InApp-Native-Gestures-FIXED.zip
+          rm -rf mypot-player-android
+          unzip -q MYPOT-PLAYER-Standalone-InApp-Native-Gestures-FIXED.zip
+          test -f mypot-player-android/app/build.gradle.kts
+      - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
-
-      - name: Set Up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.9"
-
-      - name: Set Up Android SDK
+          java-version: '17'
+      - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
           cmdline-tools-version: 12266719
-          accept-android-sdk-licenses: true
           packages: platform-tools
-
-      - name: Build MYPOT Player Debug APK
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Configure Java and Kotlin JVM 17
         working-directory: mypot-player-android
-        run: gradle --no-daemon assembleDebug
-
-      - name: Verify APK
         run: |
-          set -euo pipefail
-          APK="mypot-player-android/app/build/outputs/apk/debug/app-debug.apk"
-          test -s "$APK"
-          ls -lh "$APK"
-
-      - name: Upload MYPOT Player APK
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('app/build.gradle.kts')
+          s=p.read_text()
+          if 'jvmTarget = "17"' not in s and 'JvmTarget.JVM_17' not in s:
+              s += '\n\n// CI compatibility: compile Java and Kotlin for JVM 17.\ntasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach { kotlinOptions { jvmTarget = "17" } }\ntasks.withType<JavaCompile>().configureEach { sourceCompatibility = "17"; targetCompatibility = "17" }\n'
+              p.write_text(s)
+          PY
+      - name: Verify Kotlin bridge fix
+        working-directory: mypot-player-android
+        run: |
+          grep -q 'private fun safeDeviceFile(path: String): File? {' app/src/main/java/com/mypot/player/Pot7PlayerDeviceBridge.kt
+          ! grep -q 'if (path.isBlank()) return null' app/src/main/java/com/mypot/player/Pot7PlayerDeviceBridge.kt
+      - name: Build debug APK
+        working-directory: mypot-player-android
+        run: gradle :app:assembleDebug --no-daemon
+      - name: Upload MYPOT APK
         uses: actions/upload-artifact@v4
         with:
-          name: MYPOT-Player-APK
-          path: mypot-player-android/app/build/outputs/apk/debug/app-debug.apk
+          name: MYPOT-Player-debug-APK
+          path: mypot-player-android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-          retention-days: 30
