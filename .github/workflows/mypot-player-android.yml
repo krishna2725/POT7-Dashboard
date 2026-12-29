@@ -1,0 +1,82 @@
+
+name: Build Standalone MYPOT Player APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - "MYPOT-PLAYER-Standalone-InApp-Native-Gestures.zip"
+      - ".github/workflows/mypot-player-android.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build MYPOT Player APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Extract MYPOT Player ZIP
+        run: |
+          set -euo pipefail
+          unzip -tq MYPOT-PLAYER-Standalone-InApp-Native-Gestures.zip
+          unzip -o MYPOT-PLAYER-Standalone-InApp-Native-Gestures.zip -d .
+          test -s mypot-player-android/app/build.gradle.kts
+          test -s mypot-player-android/app/src/main/java/com/mypot/player/MainActivity.kt
+
+      - name: Fix Java and Kotlin JVM Targets
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("mypot-player-android/app/build.gradle.kts")
+          s = p.read_text()
+          marker = "}\n\ndependencies {"
+          addition = '''    compileOptions {
+              sourceCompatibility = JavaVersion.VERSION_17
+              targetCompatibility = JavaVersion.VERSION_17
+          }
+
+          kotlinOptions {
+              jvmTarget = "17"
+          }
+          }
+
+          dependencies {'''
+          if marker not in s:
+              raise SystemExit("Could not locate Android block in app build.gradle.kts")
+          s = s.replace(marker, addition, 1)
+          p.write_text(s)
+          PY
+
+      - name: Set Up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set Up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Set Up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Build MYPOT Player Debug APK
+        working-directory: mypot-player-android
+        run: gradle --no-daemon assembleDebug
+
+      - name: Upload MYPOT Player APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MYPOT-Player-APK
+          path: mypot-player-android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
