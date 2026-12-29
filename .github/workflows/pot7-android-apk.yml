@@ -122,6 +122,8 @@ jobs:
           grep -q 'fun appendNativeMediaChunk' "$MAIN"
           grep -q 'fun finishNativeMediaTransfer' "$MAIN"
           test -s "$ASSET_DIR/embedded_player.html"
+          grep -q 'Android native handoff for media opened by the DASHBOARD shared viewer' "$ASSET_DIR/index.html"
+          echo 'POT7 dashboard native media handoff verified'
 
       - name: Set Up JDK 17
         uses: actions/setup-java@v4
