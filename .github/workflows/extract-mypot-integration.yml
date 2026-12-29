@@ -1,7 +1,7 @@
 
-name: Extract MyPOT Player Integration ZIP Safely
+name: Extract MYPOT Player Integration ZIP
 
-'on':
+"on":
   workflow_dispatch:
 
 permissions:
@@ -12,49 +12,35 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout main branch
         uses: actions/checkout@v4
         with:
-          ref: mypot-player-integration
+          ref: main
           fetch-depth: 0
-
-      - name: Find integration ZIP
-        id: find_zip
-        shell: bash
-        run: |
-          ZIP_FILE=$(find . -maxdepth 1 -type f -iname 'MyPOT-App-MYPOT-Player-InApp-Int*.zip' | head -n 1)
-
-          if [ -z "$ZIP_FILE" ]; then
-            echo "Integration ZIP not found in repository root."
-            exit 1
-          fi
-
-          echo "zip_file=$ZIP_FILE" >> "$GITHUB_OUTPUT"
-          echo "Found: $ZIP_FILE"
 
       - name: Validate ZIP
         run: |
-          unzip -t "${{ steps.find_zip.outputs.zip_file }}"
+          ZIP_FILE="MYPOT-PLAYER-Standalone-InApp-Native-Gestures.zip"
+          test -f "$ZIP_FILE" || {
+            echo "Integration ZIP not found"
+            exit 1
+          }
+          unzip -t "$ZIP_FILE"
 
-      - name: Extract integration files
+      - name: Extract safely
         run: |
-          mkdir -p extracted-integration
-          unzip -o "${{ steps.find_zip.outputs.zip_file }}" -d extracted-integration
-
-      - name: Copy extracted files into repository
-        run: |
-          cp -a extracted-integration/. .
-          rm -rf extracted-integration
+          mkdir -p MYPOT-Player-Integration
+          unzip -o "MYPOT-PLAYER-Standalone-InApp-Native-Gestures.zip" \
+            -d MYPOT-Player-Integration
 
       - name: Commit extracted files
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-
+          git add MYPOT-Player-Integration
           if git diff --cached --quiet; then
-            echo "No changes to commit."
+            echo "No new files to commit"
           else
-            git commit -m "Extract MyPOT Player integration files"
-            git push origin mypot-player-integration
+            git commit -m "Extract MYPOT Player integration into main"
+            git push origin main
           fi
