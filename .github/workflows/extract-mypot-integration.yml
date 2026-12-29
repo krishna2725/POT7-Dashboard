@@ -1,3 +1,4 @@
+
 name: Extract MyPOT Player Integration ZIP Safely
 
 on:
@@ -9,39 +10,51 @@ permissions:
 jobs:
   extract:
     runs-on: ubuntu-latest
+
     steps:
-      - name: Checkout selected branch
+      - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref_name }}
+          ref: mypot-player-integration
+          fetch-depth: 0
 
-      - name: Find and safely extract integration ZIP
+      - name: Find integration ZIP
+        id: find_zip
         shell: bash
         run: |
-          set -euo pipefail
-          ZIP_FILE="MyPOT-App-MYPOT-Player-InApp-Integration.zip"
-          DEST="integration-staging"
+          ZIP_FILE=$(find . -maxdepth 1 -type f -iname 'MyPOT-App-MYPOT-Player-InApp-Int*.zip' | head -n 1)
 
-          if [[ ! -f "$ZIP_FILE" ]]; then
-            echo "ERROR: $ZIP_FILE was not found in the repository root."
+          if [ -z "$ZIP_FILE" ]; then
+            echo "Integration ZIP not found in repository root."
             exit 1
           fi
 
-          mkdir -p "$DEST"
-          unzip -o "$ZIP_FILE" -d "$DEST"
+          echo "zip_file=$ZIP_FILE" >> "$GITHUB_OUTPUT"
+          echo "Found: $ZIP_FILE"
 
-          echo "Extracted files into $DEST. Existing app source files were not overwritten."
-
-      - name: Commit extracted staging files
-        shell: bash
+      - name: Validate ZIP
         run: |
-          set -euo pipefail
+          unzip -t "${{ steps.find_zip.outputs.zip_file }}"
+
+      - name: Extract integration files
+        run: |
+          mkdir -p extracted-integration
+          unzip -o "${{ steps.find_zip.outputs.zip_file }}" -d extracted-integration
+
+      - name: Copy extracted files into repository
+        run: |
+          cp -a extracted-integration/. .
+          rm -rf extracted-integration
+
+      - name: Commit extracted files
+        run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add integration-staging
+          git add -A
+
           if git diff --cached --quiet; then
-            echo "No new staging files to commit."
-            exit 0
+            echo "No changes to commit."
+          else
+            git commit -m "Extract MyPOT Player integration files"
+            git push origin mypot-player-integration
           fi
-          git commit -m "Safely extract MyPOT integration source to staging"
-          git push origin "HEAD:${GITHUB_REF_NAME}"
