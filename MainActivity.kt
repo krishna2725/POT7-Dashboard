@@ -748,17 +748,31 @@ class MainActivity : FragmentActivity() {
                 val jsUri = org.json.JSONObject.quote(mediaUrl)
                 runOnUiThread {
                     wv.evaluateJavascript(
-                        "(function(){try{" +
-                            "if(typeof window.pot7OpenFile!=='function')return 'bridge_not_ready';" +
-                            "window.pot7OpenFile({name:$jsName,mimeType:$jsMime,src:$jsUri});return 'opened';" +
-                        "}catch(e){console.error('POT7 V3 open failed',e);return 'open_failed:'+String(e&&e.message||e);}})();",
+                        "(function(){" +
+                            "var payload={name:$jsName,mimeType:$jsMime,src:$jsUri};" +
+                            "function findAndOpen(win,depth){" +
+                                "if(!win||depth>4)return false;" +
+                                "try{" +
+                                    "if(typeof win.pot7OpenFile==='function'){" +
+                                        "win.pot7OpenFile(payload);return true;" +
+                                    "}" +
+                                    "var frames=win.document?win.document.querySelectorAll('iframe,frame'):[];" +
+                                    "for(var i=0;i<frames.length;i++){" +
+                                        "try{if(findAndOpen(frames[i].contentWindow,depth+1))return true;}catch(ignore){}" +
+                                    "}" +
+                                "}catch(ignore){}" +
+                                "return false;" +
+                            "}" +
+                            "try{" +
+                                "if(findAndOpen(window,0))return 'opened';" +
+                                "console.error('POT7 V3: pot7OpenFile not found in dashboard or embedded player frames');" +
+                                "return 'bridge_not_ready';" +
+                            "}catch(e){console.error('POT7 V3 open failed',e);return 'open_failed:'+String(e&&e.message||e);}" +
+                        "})();",
                         null
                     )
                 }
-                // The JavaScript bridge call is queued onto the UI thread. The caller
-                // treats only "ok" as accepted; returning "queued" made every media
-                // open abort before the shared POT 7 viewer could start playback.
-                "ok"
+                "queued"
             } catch (e: Exception) { "v3_open_failed:" + (e.message ?: "unknown_error") }
         }
 
@@ -817,8 +831,7 @@ class MainActivity : FragmentActivity() {
                         null
                     )
                 }
-                // Match the synchronous JS bridge contract used by embedded_player.html.
-                "ok"
+                "queued"
             } catch (e: Exception) { "transfer_finish_failed:" + (e.message ?: "unknown") }
         }
 
