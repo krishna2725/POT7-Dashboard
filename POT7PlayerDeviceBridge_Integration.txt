@@ -1,0 +1,57 @@
+MYPOT PLAYER — Native Device Scan Bridge Integration
+
+1) Add POT7PlayerDeviceBridge.kt to:
+   android-app/app/src/main/java/com/pot7/dashboard/POT7PlayerDeviceBridge.kt
+
+2) In MainActivity.kt, inside the setup code for the WebView that loads MYPOT PLAYER.html,
+   add this registration line alongside the other addJavascriptInterface calls:
+
+   wv.addJavascriptInterface(Pot7PlayerDeviceBridge(this), "POT7PlayerDeviceBridge")
+
+   If that WebView variable is named differently, use that WebView instance instead of `wv`.
+   Do not remove or rename the existing POT7NativeDevice bridge.
+
+3) AndroidManifest.xml must contain this permission (Android 11+):
+
+   <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+
+   The user must explicitly enable “Allow access to manage all files” in Android Settings.
+   Google Play policy may restrict distribution/use of MANAGE_EXTERNAL_STORAGE; use only where
+   the app's core file-manager/player functionality qualifies.
+
+4) The existing FileProvider must use authority:
+
+   ${applicationId}.pot7.files
+
+   and its paths XML must expose the relevant shared/external storage paths. The existing POT 7 provider path configuration uses an external-path covering shared
+   storage. The current MainActivity implementation already uses this authority. Do not
+   add a second provider with the same authority.
+
+5) MYPOT PLAYER.html now expects the JavaScript interface name:
+   POT7PlayerDeviceBridge
+
+   Required methods:
+   - hasAllFilesAccess(): Boolean
+   - requestAllFilesAccess(): Unit
+   - getDeviceStorageRoots(): JSON string
+   - listDeviceDirectory(path): JSON string
+   - openDeviceFile(path): JSON string containing name, mimeType, size, uri
+
+6) This is a read-only file browser. It browses folders on demand instead of recursively
+   crawling the entire storage at once, which avoids freezing the WebView on large devices.
+
+7) This integration does not require changing index.html or the Dashboard HTML.
+
+8) If GitHub Actions copies native source files into the Android app, add this to the
+   existing “Apply Latest Native Android Source” step after MainActivity.kt is copied:
+
+   test -s POT7PlayerDeviceBridge.kt
+   cp POT7PlayerDeviceBridge.kt android-app/app/src/main/java/com/pot7/dashboard/POT7PlayerDeviceBridge.kt
+
+   Optional build verification lines:
+   grep -q 'POT7PlayerDeviceBridge' android-app/app/src/main/java/com/pot7/dashboard/MainActivity.kt
+   grep -q 'class Pot7PlayerDeviceBridge' android-app/app/src/main/java/com/pot7/dashboard/POT7PlayerDeviceBridge.kt
+
+9) Register the bridge on the same WebView that hosts MYPOT PLAYER.html. JavaScript
+   interfaces are exposed to frames in that WebView; if MYPOT PLAYER is hosted in a
+   completely separate WebView, register the bridge on that WebView too.
