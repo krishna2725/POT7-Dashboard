@@ -63,8 +63,6 @@ jobs:
           test -s Pot7NativeMediaDialog.kt
           cp Pot7NativeMediaDialog.kt android-app/app/src/main/java/com/pot7/dashboard/Pot7NativeMediaDialog.kt
           cp AndroidManifest.xml android-app/app/src/main/AndroidManifest.xml
-          APP_GRADLE="android-app/app/build.gradle.kts"
-          grep -q 'org.videolan.android:libvlc-all' "$APP_GRADLE" || sed -i '/dependencies {/a\    implementation("org.videolan.android:libvlc-all:3.6.0")' "$APP_GRADLE"
           mkdir -p android-app/app/src/main/res/xml
           test -s pot7_file_paths.xml
           cp pot7_file_paths.xml android-app/app/src/main/res/xml/pot7_file_paths.xml
@@ -88,8 +86,7 @@ jobs:
           for file in V1.html V2.html V3.html V4.html V5.html V6.html V7.html; do
             if [ -s "$file" ]; then cp "$file" "$ASSET_DIR/$file"; fi
           done
-          # Bundle the shared POT 7 player. Device media playback is opened
-          # through the native in-app media dialog in MainActivity.
+          # Bundle the shared embedded POT 7 player for HTML/IndexedDB assets.
           test -s embedded_player.html
           cp embedded_player.html "$ASSET_DIR/embedded_player.html"
           cmp -s index.html "$ASSET_DIR/index.html"
@@ -125,8 +122,6 @@ jobs:
           grep -q 'fun appendNativeMediaChunk' "$MAIN"
           grep -q 'fun finishNativeMediaTransfer' "$MAIN"
           test -s "$ASSET_DIR/embedded_player.html"
-          grep -q 'org.videolan.android:libvlc-all:3.6.0' android-app/app/build.gradle.kts
-          ! grep -q 'NativeVlcPlayerActivity' "$MANIFEST"
 
       - name: Set Up JDK 17
         uses: actions/setup-java@v4
