@@ -1549,9 +1549,11 @@ async function openDeviceAsset(item){
    tta:'audio/tta',wv:'audio/wavpack'
   })[ext]||item.mime||'application/octet-stream';
   const mediaExt=new Set(('mp4 m4v mkv webm mov avi flv ts mts m2ts 3gp 3g2 mpg mpeg mpe vob wmv asf ogv ogm divx rm rmvb mpv mp2v h264 h265 hevc 264 265 av1 mp3 m4a m4b m4p aac ac3 eac3 dts flac wav wma ape opus oga ogg amr mid midi aiff aif au tta wv').split(' '));
-  const isMedia=(String(mime).startsWith('video/')||String(mime).startsWith('audio/')||mediaExt.has(ext));
-  // Use the dedicated POT 7 native media engine for every detected audio/video file.
-  // Native Android playback is handled by the POT 7 platform media player.
+  const imageExt=new Set(('jpg jpeg png webp bmp gif heic heif avif tif tiff').split(' '));
+  const htmlExt=new Set(('html htm').split(' '));
+  const isMedia=(String(mime).startsWith('video/')||String(mime).startsWith('audio/')||String(mime).startsWith('image/')||String(mime).includes('html')||mediaExt.has(ext)||imageExt.has(ext)||htmlExt.has(ext));
+  // Device media, images and HTML all open in the POT 7 in-app native viewer.
+  // Audio/video use Android MediaPlayer, images use Android decoders, HTML uses WebView.
   if(isMedia){
    if(typeof n.openNativeMedia!=='function')throw Error('Native POT 7 media engine bridge missing. Add Pot7DeviceScanBridge.openNativeMedia to MainActivity and rebuild APK.');
    const status=n.openNativeMedia(item.path,mime,item.name);
@@ -1596,7 +1598,7 @@ async function openAsset(a){try{
  const f=new File([a.blob],a.name,{type:a.type||a.blob.type||''});
  try{Object.defineProperty(f,'__pot7PlayerRecordId',{value:a.id,configurable:true});}catch(_){f.__pot7PlayerRecordId=a.id;}
  const meta=window.pot7DetectFileType(f);
- if(meta.kind==='video'||meta.kind==='music'){
+ if(meta.kind==='video'||meta.kind==='music'||meta.kind==='photo'||meta.kind==='html'){
   await pot7OpenStoredMediaNative(f);
   return;
  }

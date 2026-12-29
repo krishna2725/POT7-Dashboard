@@ -25,6 +25,9 @@ import android.net.Uri
 import android.media.MediaPlayer
 import android.view.SurfaceHolder
 import android.view.SurfaceView
+import android.webkit.WebView
+import android.webkit.WebChromeClient
+import android.webkit.WebSettings
 import java.io.File
 import kotlin.math.abs
 
@@ -101,6 +104,7 @@ class Pot7NativeMediaDialog(private val context: Context) {
         val isVideo = mime.startsWith("video/") || ext in setOf("mp4", "m4v", "mkv", "avi", "mov", "webm", "ts", "3gp", "flv", "wmv", "mpeg", "mpg", "ogv", "vob", "asf", "mts", "m2ts")
         val isAudio = mime.startsWith("audio/") || ext in setOf("mp3", "m4a", "aac", "wav", "ogg", "oga", "flac", "opus", "wma", "aiff", "aif")
         val isPdf = mime == "application/pdf" || ext == "pdf"
+        val isHtml = mime.contains("html") || ext in setOf("html", "htm")
         val isImage = mime.startsWith("image/") || ext in setOf("jpg", "jpeg", "png", "webp", "bmp", "gif", "heic", "heif", "avif", "tif", "tiff")
 
         if (isVideo || isAudio) {
@@ -136,8 +140,15 @@ class Pot7NativeMediaDialog(private val context: Context) {
                 }
                 player.setDataSource(file.absolutePath)
                 player.setOnBufferingUpdateListener { _, percent -> if (percent < 100 && !player.isPlaying) status.text = "Preparing… $percent%" }
-                player.prepareAsync()
                 status.text = "Preparing POT 7 Player…"
+                // Start preparation only after the fullscreen dialog is attached and visible.
+                // Otherwise a fast onPrepared callback can run before show() and release the player.
+                handler.post {
+                    if (dialog === d && d.isShowing) {
+                        try { player.prepareAsync() }
+                        catch (e: Exception) { status.text = "POT 7 playback failed: ${e.message ?: "prepare error"}" }
+                    }
+                }
                 playButton = toggle
                 toggle.setOnClickListener {
                     try {
@@ -177,6 +188,27 @@ class Pot7NativeMediaDialog(private val context: Context) {
                     stage.addView(audioTitle, FrameLayout.LayoutParams(-1, -1).apply { topMargin = dp(54); bottomMargin = dp(112) })
                 }
             } catch (e: Exception) { status.text = "POT 7 playback failed: ${e.message ?: "unsupported media"}" }
+        } else if (isHtml) {
+            val web = WebView(context)
+            web.setBackgroundColor(Color.BLACK)
+            web.settings.apply {
+                javaScriptEnabled = true
+                domStorageEnabled = true
+                allowFileAccess = true
+                allowContentAccess = true
+                javaScriptCanOpenWindowsAutomatically = false
+                mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            }
+            web.webChromeClient = WebChromeClient()
+            stage.addView(web, FrameLayout.LayoutParams(-1, -1).apply { topMargin = dp(54); bottomMargin = dp(112) })
+            controls.visibility = View.GONE
+            progress.visibility = View.GONE
+            try {
+                web.loadUrl(file.toURI().toString())
+                status.text = displayName
+            } catch (e: Exception) {
+                status.text = "HTML open failed: ${e.message ?: "unknown error"}"
+            }
         } else if (isImage) {
             val image = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER; adjustViewBounds = true }
             imageView = image
