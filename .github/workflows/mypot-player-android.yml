@@ -24,10 +24,7 @@ jobs:
         run: |
           set -euo pipefail
           ZIP='MYPOT-PLAYER-Standalone-InApp-Native-Gestures.zip'
-          if [ ! -f "$ZIP" ]; then
-            echo "::error::Missing $ZIP in repository root. Upload the MYPOT ZIP with this exact filename."
-            exit 1
-          fi
+          test -f "$ZIP" || { echo "::error::Missing $ZIP in repository root."; exit 1; }
           unzip -t "$ZIP"
 
       - name: Extract MYPOT Project
@@ -38,16 +35,71 @@ jobs:
           mkdir -p .mypot-extract
           unzip -q 'MYPOT-PLAYER-Standalone-InApp-Native-Gestures.zip' -d .mypot-extract
           PROJECT_FILE="$(find .mypot-extract -type f -path '*/app/build.gradle.kts' -print -quit)"
-          if [ -z "$PROJECT_FILE" ]; then
-            echo '::error::Could not find app/build.gradle.kts inside the MYPOT ZIP.'
-            find .mypot-extract -maxdepth 6 -type f | head -100
-            exit 1
-          fi
+          test -n "$PROJECT_FILE" || { echo "::error::Could not find app/build.gradle.kts inside ZIP."; exit 1; }
           PROJECT_DIR="$(dirname "$(dirname "$PROJECT_FILE")")"
           cp -a "$PROJECT_DIR" ./mypot-player-android
           test -f mypot-player-android/settings.gradle.kts
           test -f mypot-player-android/app/src/main/AndroidManifest.xml
-          echo 'MYPOT project extracted successfully.'
+
+      - name: Configure Stable Signing and Version
+        shell: bash
+        env:
+          MYPOT_KEYSTORE_BASE64: ${{ secrets.MYPOT_KEYSTORE_BASE64 }}
+          MYPOT_KEYSTORE_PASSWORD: ${{ secrets.MYPOT_KEYSTORE_PASSWORD }}
+          MYPOT_KEY_ALIAS: ${{ secrets.MYPOT_KEY_ALIAS }}
+          MYPOT_KEY_PASSWORD: ${{ secrets.MYPOT_KEY_PASSWORD }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          for name in MYPOT_KEYSTORE_BASE64 MYPOT_KEYSTORE_PASSWORD MYPOT_KEY_ALIAS MYPOT_KEY_PASSWORD; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Missing repository secret: $name"
+              exit 1
+            fi
+          done
+          KEYSTORE_PATH="$RUNNER_TEMP/mypot-player-release.jks"
+          printf '%s' "$MYPOT_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
+          echo "MYPOT_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+          echo "MYPOT_KEYSTORE_PASSWORD=$MYPOT_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "MYPOT_KEY_ALIAS=$MYPOT_KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "MYPOT_KEY_PASSWORD=$MYPOT_KEY_PASSWORD" >> "$GITHUB_ENV"
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          path = Path('mypot-player-android/app/build.gradle.kts')
+          source = path.read_text()
+          if 'signingConfigs {' in source or 'mypotStable' in source:
+              raise SystemExit('Gradle already has signing config; refusing duplicate patch.')
+          source, count = re.subn(r'versionCode\s*=\s*\d+', 'versionCode = providers.gradleProperty("VERSION_CODE").orElse("1001").get().toInt()', source, count=1)
+          if count != 1:
+              raise SystemExit('Could not safely locate versionCode.')
+          source, count = re.subn(r'versionName\s*=\s*"[^"]*"', 'versionName = providers.gradleProperty("VERSION_NAME").orElse("1.0").get()', source, count=1)
+          if count != 1:
+              raise SystemExit('Could not safely locate versionName.')
+          signing = '''
+              signingConfigs {
+                  create("mypotStable") {
+                      storeFile = file(System.getenv("MYPOT_KEYSTORE_PATH") ?: throw GradleException("MYPOT_KEYSTORE_PATH is not set"))
+                      storePassword = System.getenv("MYPOT_KEYSTORE_PASSWORD") ?: throw GradleException("MYPOT_KEYSTORE_PASSWORD is not set")
+                      keyAlias = System.getenv("MYPOT_KEY_ALIAS") ?: throw GradleException("MYPOT_KEY_ALIAS is not set")
+                      keyPassword = System.getenv("MYPOT_KEY_PASSWORD") ?: throw GradleException("MYPOT_KEY_PASSWORD is not set")
+                  }
+              }
+              buildTypes {
+                  getByName("debug") { signingConfig = signingConfigs.getByName("mypotStable") }
+                  getByName("release") {
+                      signingConfig = signingConfigs.getByName("mypotStable")
+                      isMinifyEnabled = false
+                  }
+              }
+          '''
+          marker = '\ndependencies {'
+          if marker not in source:
+              raise SystemExit('Could not locate dependencies block.')
+          path.write_text(source.replace(marker, '\n' + signing + marker, 1))
+          print('Stable signing and auto versioning added.')
+          PY
 
       - name: Set Up JDK 17
         uses: actions/setup-java@v4
@@ -58,7 +110,6 @@ jobs:
       - name: Set Up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          # Do not include the obsolete "tools" package; it makes sdkmanager fail.
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
           accept-android-sdk-licenses: true
           log-accepted-android-sdk-licenses: false
@@ -68,39 +119,28 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Verify Android Build Environment
-        shell: bash
-        run: |
-          set -euo pipefail
-          java -version
-          gradle --version
-          sdkmanager --list_installed
-          test -d "$ANDROID_HOME/platforms/android-35"
-          test -d "$ANDROID_HOME/build-tools/35.0.0"
-
-      - name: Build MYPOT Debug APK
+      - name: Build Signed MYPOT Player APK
         working-directory: mypot-player-android
-        shell: bash
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
         run: |
           set -euo pipefail
-          gradle --no-daemon clean assembleDebug
+          VERSION_CODE=$((1000 + RUN_NUMBER))
+          gradle --no-daemon clean assembleDebug -PVERSION_CODE="$VERSION_CODE" -PVERSION_NAME="1.0.${RUN_NUMBER}"
 
       - name: Verify APK
         shell: bash
         run: |
           set -euo pipefail
           APK='mypot-player-android/app/build/outputs/apk/debug/app-debug.apk'
-          if [ ! -s "$APK" ]; then
-            echo '::error::APK was not created at the expected path.'
-            find mypot-player-android/app/build/outputs -type f 2>/dev/null || true
-            exit 1
-          fi
+          test -s "$APK" || { echo "::error::APK was not created."; exit 1; }
           ls -lh "$APK"
+          apksigner verify --print-certs "$APK"
 
-      - name: Upload MYPOT APK Artifact
+      - name: Upload Signed MYPOT APK
         uses: actions/upload-artifact@v4
         with:
-          name: MYPOT-Player-Debug-APK
+          name: MYPOT-Player-Signed-APK
           path: mypot-player-android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
