@@ -1,37 +1,23 @@
-# POT 7 Android APK — Native Bridge + Latest Dashboard HTML
+# MYPOT Player Android APK
 
-This repository package combines both required parts in one APK build:
+This is a standalone Android application for the MYPOT PLAYER HTML. It is independent of the POT 7 Dashboard APK and does not modify or bundle `index.html`.
 
-1. Android Native Bridge / Native File Picker implementation in `MainActivity.kt`.
-2. The supplied updated POT 7 dashboard HTML at
-   `android-app/app/src/main/assets/POT7-Dashboard/index.html`.
+## Repository placement
 
-## Important loading fix
+Copy the `mypot-player-android/` folder into the root of the existing repository. Copy the workflow file at `mypot-player-android/.github/workflows/mypot-player-android.yml` to the repository root path `.github/workflows/mypot-player-android.yml` (GitHub Actions only discovers workflows under the repository-root `.github/workflows/` directory).
 
-The Android WebView now intercepts the dashboard URL through `WebViewAssetLoader`
-for the bundled `POT7-Dashboard` assets. This means the APK loads the HTML that was
-packaged by this GitHub Actions build, rather than silently loading a different
-newer/older copy from GitHub Pages at runtime.
+## Build
 
-The existing URL path is retained for the app's WebView origin compatibility.
-Only the matching bundled asset path is served locally; other web resources can
-continue to load normally.
+Push to `main` or `master`, or manually run **Build MYPOT Player Android APK** from the Actions tab. Download the `MYPOT-Player-APK` artifact.
 
-## Future HTML updates
+The first launch requires enabling Android **Allow access to manage all files** from the permission prompt. The device browser is read-only and opens selected files in the HTML player's built-in viewer.
 
-Replace only:
-`android-app/app/src/main/assets/POT7-Dashboard/index.html`
+## Native integrations
+- HTML file inputs open Android's system document picker (Storage Access Framework).
+- `POT7NativeGestureBridge.js` is the JavaScript bridge loaded by the player HTML. It calls the Android `POT7NativeGestureNative` interface for native music volume and per-window brightness, with safe browser fallbacks. The existing single-finger 18% left / 64% centre / 18% right layout is retained.
+- WebView popup windows are routed to the installed browser for external authentication flows.
+- Google Drive backup/restore still needs a valid Google OAuth Web Client ID and a completed OAuth token/callback flow; this Android popup fix does not itself configure Google Cloud credentials.
 
-Then commit/push to `main` or `master`. The `Build POT 7 Android APK` workflow
-runs on push and packages the updated HTML together with the existing native code.
-You can also start it manually from Actions → Build POT 7 Android APK → Run workflow.
 
-The Native Bridge and native file picker remain in the Android source. Ordinary HTML
-updates do not require rewriting native Kotlin code, provided the HTML keeps the
-expected WebView file input / bridge integration.
-
-## Build output
-
-GitHub Actions uploads the debug APK as the `POT7-debug-apk` artifact.
-This is a source/workflow package; it is not a prebuilt APK and has not been
-verified on a physical Android device in this environment.
+### In-app native back gesture
+A single-finger swipe from the left screen edge toward the right (minimum 96 dp) invokes the same in-app back handling as Android Back. It closes the current viewer/device browser first and exits only when no in-app page is open. Player volume/brightness gestures remain handled separately by the native gesture bridge.
