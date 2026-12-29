@@ -26,13 +26,61 @@ jobs:
       - name: Extract MYPOT Player ZIP
         run: |
           set -euo pipefail
-          unzip -tq MYPOT-PLAYER-Standalone-InApp-Native-Gestures.zip
-          unzip -o MYPOT-PLAYER-Standalone-InApp-Native-Gestures.zip -d .
+          ZIP_FILE="MYPOT-PLAYER-Standalone-InApp-Native-Gestures.zip"
+          test -s "$ZIP_FILE"
+          unzip -tq "$ZIP_FILE"
+          unzip -o "$ZIP_FILE" -d .
           test -s mypot-player-android/app/build.gradle.kts
           test -s mypot-player-android/app/src/main/java/com/mypot/player/MainActivity.kt
+          test -s mypot-player-android/app/src/main/java/com/mypot/player/Pot7PlayerDeviceBridge.kt
+
+      - name: Fix Kotlin Device Bridge Compilation
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path("mypot-player-android/app/src/main/java/com/mypot/player/Pot7PlayerDeviceBridge.kt")
+          s = p.read_text()
+
+          old = """    private fun safeDeviceFile(path: String): File? = try {
+                  if (path.isBlank()) return null
+                  val file = File(path).canonicalFile
+                  if (storageRoots().any { root -> file.path == root.path || file.path.startsWith(root.path + File.separator) }) file else null
+              } catch (_: Exception) { null }"""
+
+          new = """    private fun safeDeviceFile(path: String): File? {
+                  return try {
+                      if (path.isBlank()) {
+                          null
+                      } else {
+                          val file = File(path).canonicalFile
+                          if (storageRoots().any { root ->
+                              file.path == root.path ||
+                              file.path.startsWith(root.path + File.separator)
+                          }) file else null
+                      }
+                  } catch (_: Exception) {
+                      null
+                  }
+              }"""
+
+          if old not in s:
+              raise SystemExit("Expected safeDeviceFile source was not found. Build stopped safely.")
+
+          s = s.replace(old, new, 1)
+          p.write_text(s)
+
+          check = p.read_text()
+          if "if (path.isBlank()) return null" in check:
+              raise SystemExit("Kotlin return error still exists.")
+
+          print("Kotlin safeDeviceFile compilation fix applied and verified.")
+          PY
 
       - name: Configure Java and Kotlin JVM 17
         run: |
+          set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
 
@@ -51,13 +99,12 @@ jobs:
                   jvmTarget = "17"
               }
           """
-
               if marker not in s:
                   raise SystemExit("Android block not found in build.gradle.kts")
-
               s = s.replace(marker, "\n" + addition + "\n}\n\ndependencies {", 1)
 
           p.write_text(s)
+          print("Java and Kotlin JVM targets configured.")
           PY
 
       - name: Set Up JDK 17
@@ -81,6 +128,13 @@ jobs:
       - name: Build MYPOT Player Debug APK
         working-directory: mypot-player-android
         run: gradle --no-daemon assembleDebug
+
+      - name: Verify APK
+        run: |
+          set -euo pipefail
+          APK="mypot-player-android/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          ls -lh "$APK"
 
       - name: Upload MYPOT Player APK
         uses: actions/upload-artifact@v4
