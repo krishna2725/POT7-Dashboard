@@ -5,8 +5,8 @@ on:
   push:
     branches: [main, master]
     paths:
-      - "mypot-player-android/**"
-      - ".github/workflows/mypot-player-android.yml"
+      - 'MYPOT-PLAYER-Standalone-InApp-Native-Gestures.zip'
+      - '.github/workflows/mypot-player-android.yml'
 
 permissions:
   contents: read
@@ -19,55 +19,88 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
+      - name: Check MYPOT ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP='MYPOT-PLAYER-Standalone-InApp-Native-Gestures.zip'
+          if [ ! -f "$ZIP" ]; then
+            echo "::error::Missing $ZIP in repository root. Upload the MYPOT ZIP with this exact filename."
+            exit 1
+          fi
+          unzip -t "$ZIP"
+
+      - name: Extract MYPOT Project
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf .mypot-extract mypot-player-android
+          mkdir -p .mypot-extract
+          unzip -q 'MYPOT-PLAYER-Standalone-InApp-Native-Gestures.zip' -d .mypot-extract
+          PROJECT_FILE="$(find .mypot-extract -type f -path '*/app/build.gradle.kts' -print -quit)"
+          if [ -z "$PROJECT_FILE" ]; then
+            echo '::error::Could not find app/build.gradle.kts inside the MYPOT ZIP.'
+            find .mypot-extract -maxdepth 6 -type f | head -100
+            exit 1
+          fi
+          PROJECT_DIR="$(dirname "$(dirname "$PROJECT_FILE")")"
+          cp -a "$PROJECT_DIR" ./mypot-player-android
+          test -f mypot-player-android/settings.gradle.kts
+          test -f mypot-player-android/app/src/main/AndroidManifest.xml
+          echo 'MYPOT project extracted successfully.'
+
       - name: Set Up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
-
-      - name: Set Up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.9"
+          java-version: '17'
 
       - name: Set Up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          # Do not include the obsolete "tools" package; it makes sdkmanager fail.
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
 
-      - name: Configure Stable APK Signing
+      - name: Set Up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Verify Android Build Environment
         shell: bash
-        env:
-          MYPOT_KEYSTORE_BASE64: ${{ secrets.MYPOT_KEYSTORE_BASE64 }}
-          MYPOT_KEYSTORE_PASSWORD: ${{ secrets.MYPOT_KEYSTORE_PASSWORD }}
-          MYPOT_KEY_ALIAS: ${{ secrets.MYPOT_KEY_ALIAS }}
-          MYPOT_KEY_PASSWORD: ${{ secrets.MYPOT_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          test -n "$MYPOT_KEYSTORE_BASE64" || { echo "Missing MYPOT_KEYSTORE_BASE64 secret"; exit 1; }
-          test -n "$MYPOT_KEYSTORE_PASSWORD" || { echo "Missing MYPOT_KEYSTORE_PASSWORD secret"; exit 1; }
-          test -n "$MYPOT_KEY_ALIAS" || { echo "Missing MYPOT_KEY_ALIAS secret"; exit 1; }
-          test -n "$MYPOT_KEY_PASSWORD" || { echo "Missing MYPOT_KEY_PASSWORD secret"; exit 1; }
+          java -version
+          gradle --version
+          sdkmanager --list_installed
+          test -d "$ANDROID_HOME/platforms/android-35"
+          test -d "$ANDROID_HOME/build-tools/35.0.0"
 
-          KEYSTORE_PATH="$RUNNER_TEMP/mypot-player-release.jks"
-          echo "$MYPOT_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
-          test -s "$KEYSTORE_PATH"
-          echo "MYPOT_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
-          echo "MYPOT_KEYSTORE_PASSWORD=$MYPOT_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
-          echo "MYPOT_KEY_ALIAS=$MYPOT_KEY_ALIAS" >> "$GITHUB_ENV"
-          echo "MYPOT_KEY_PASSWORD=$MYPOT_KEY_PASSWORD" >> "$GITHUB_ENV"
-
-      - name: Build MYPOT Player Debug APK
+      - name: Build MYPOT Debug APK
         working-directory: mypot-player-android
-        env:
-          RUN_NUMBER: ${{ github.run_number }}
+        shell: bash
         run: |
-          gradle --no-daemon clean assembleDebug \
-            -PVERSION_CODE=$((1000 + RUN_NUMBER)) \
-            -PVERSION_NAME="1.0.${RUN_NUMBER}"
+          set -euo pipefail
+          gradle --no-daemon clean assembleDebug
 
-      - name: Upload MYPOT Player APK
+      - name: Verify APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK='mypot-player-android/app/build/outputs/apk/debug/app-debug.apk'
+          if [ ! -s "$APK" ]; then
+            echo '::error::APK was not created at the expected path.'
+            find mypot-player-android/app/build/outputs -type f 2>/dev/null || true
+            exit 1
+          fi
+          ls -lh "$APK"
+
+      - name: Upload MYPOT APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MYPOT-Player-APK
+          name: MYPOT-Player-Debug-APK
           path: mypot-player-android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
