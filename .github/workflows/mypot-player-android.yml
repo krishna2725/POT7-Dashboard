@@ -5,7 +5,7 @@ on:
   push:
     branches: [main, master]
     paths:
-      - "MYPOT-PLAYER-Standalone-InApp-Native-Gestures-FIXED.zip"
+      - "MYPOT-PLAYER-Standalone-InApp-Native-Gestures.zip"
       - ".github/workflows/mypot-player-android.yml"
 
 permissions:
@@ -23,7 +23,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ZIP="MYPOT-PLAYER-Standalone-InApp-Native-Gestures-FIXED.zip"
+          ZIP="MYPOT-PLAYER-Standalone-InApp-Native-Gestures.zip"
           test -f "$ZIP" || { echo "::error::Missing $ZIP in repository root"; exit 1; }
           rm -rf mypot-player-android .mypot-extract
           mkdir -p .mypot-extract
