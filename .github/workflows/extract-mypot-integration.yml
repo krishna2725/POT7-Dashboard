@@ -1,4 +1,4 @@
-name: Extract MyPOT Player Integration ZIP
+name: Extract MyPOT Player Integration ZIP Safely
 
 on:
   workflow_dispatch:
@@ -15,28 +15,33 @@ jobs:
         with:
           ref: ${{ github.ref_name }}
 
-      - name: Find and extract integration ZIP
+      - name: Find and safely extract integration ZIP
         shell: bash
         run: |
           set -euo pipefail
           ZIP_FILE="MyPOT-App-MYPOT-Player-InApp-Integration.zip"
+          DEST="integration-staging"
+
           if [[ ! -f "$ZIP_FILE" ]]; then
             echo "ERROR: $ZIP_FILE was not found in the repository root."
-            echo "Upload the ZIP to the root of the mypot-player-integration branch first."
             exit 1
           fi
-          unzip -o "$ZIP_FILE" -d .
 
-      - name: Commit extracted files
+          mkdir -p "$DEST"
+          unzip -o "$ZIP_FILE" -d "$DEST"
+
+          echo "Extracted files into $DEST. Existing app source files were not overwritten."
+
+      - name: Commit extracted staging files
         shell: bash
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
+          git add integration-staging
           if git diff --cached --quiet; then
-            echo "No extracted changes to commit."
+            echo "No new staging files to commit."
             exit 0
           fi
-          git commit -m "Extract MyPOT MYPOT Player integration source"
+          git commit -m "Safely extract MyPOT integration source to staging"
           git push origin "HEAD:${GITHUB_REF_NAME}"
