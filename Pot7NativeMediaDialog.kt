@@ -22,10 +22,9 @@ import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
 import android.net.Uri
-import org.videolan.libvlc.LibVLC
-import org.videolan.libvlc.Media
-import org.videolan.libvlc.MediaPlayer
-import org.videolan.libvlc.util.VLCVideoLayout
+import android.media.MediaPlayer
+import android.view.SurfaceHolder
+import android.view.SurfaceView
 import java.io.File
 import kotlin.math.abs
 
@@ -40,8 +39,9 @@ class Pot7NativeMediaDialog(private val context: Context) {
     private val handler = Handler(Looper.getMainLooper())
     private var volumeStart = 0
     private var brightnessStart = 0f
-    private var libVlc: LibVLC? = null
     private var mediaPlayer: MediaPlayer? = null
+    private var videoSurface: SurfaceView? = null
+    private var repeatEnabled = false
     private var seek: SeekBar? = null
     private var playButton: TextView? = null
     private var userSeeking = false
@@ -105,57 +105,78 @@ class Pot7NativeMediaDialog(private val context: Context) {
 
         if (isVideo || isAudio) {
             try {
-                val vlc = LibVLC(context, arrayListOf("--no-drop-late-frames", "--no-skip-frames", "--avcodec-hw=any", "--network-caching=1200"))
-                val player = MediaPlayer(vlc)
-                libVlc = vlc; mediaPlayer = player
-                // Keep the video surface until the fullscreen Dialog has a real window.
-                // Attaching/starting VLC before d.show() can leave an audio/video session
-                // alive behind a black, non-rendering surface on some Android devices.
-                val videoLayout = if (isVideo) VLCVideoLayout(context).also { layout ->
-                    stage.addView(layout, FrameLayout.LayoutParams(-1, -1).apply { topMargin = dp(54); bottomMargin = dp(112) })
-                } else null
-                val media = Media(vlc, Uri.fromFile(file)).apply {
-                    setHWDecoderEnabled(true, false)
-                    addOption(":file-caching=1200")
-                    addOption(":network-caching=1200")
+                val player = MediaPlayer()
+                mediaPlayer = player
+                if (isVideo) {
+                    val surface = SurfaceView(context)
+                    videoSurface = surface
+                    stage.addView(surface, FrameLayout.LayoutParams(-1, -1).apply { topMargin = dp(54); bottomMargin = dp(112) })
+                    surface.holder.addCallback(object : SurfaceHolder.Callback {
+                        override fun surfaceCreated(holder: SurfaceHolder) { try { player.setDisplay(holder) } catch (_: Exception) { } }
+                        override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) { }
+                        override fun surfaceDestroyed(holder: SurfaceHolder) { try { player.setDisplay(null) } catch (_: Exception) { } }
+                    })
                 }
-                player.media = media
-                media.release()
-                player.setEventListener { event ->
-                    when (event.type) {
-                        MediaPlayer.Event.EncounteredError -> status.post { status.text = "Playback error: unsupported or unreadable media" }
-                        MediaPlayer.Event.Playing -> status.post { status.text = "Playing · ${displayName}" }
-                        MediaPlayer.Event.Paused -> status.post { status.text = "Paused · ${displayName}" }
-                        MediaPlayer.Event.Stopped -> status.post { status.text = "Stopped · ${displayName}" }
-                    }
+                player.setOnPreparedListener { mp ->
+                    if (dialog !== d || !d.isShowing) { try { mp.release() } catch (_: Exception) { }; return@setOnPreparedListener }
+                    progress.isEnabled = true
+                    toggle.text = "Ⅱ"
+                    status.text = "00:00 / ${formatTime(mp.duration.toLong())}"
+                    mp.start()
+                    if (isVideo) try { videoSurface?.holder?.let { mp.setDisplay(it) } } catch (_: Exception) { }
                 }
-                toggle.text = "Ⅱ"
-                d.setOnShowListener {
-                    try {
-                        if (videoLayout != null) player.attachViews(videoLayout, null, false, false)
-                        player.play()
-                    } catch (e: Exception) {
-                        status.text = "Native playback failed: ${e.message ?: "unknown error"}"
-                    }
+                player.setOnCompletionListener { mp ->
+                    if (repeatEnabled) { try { mp.seekTo(0); mp.start(); toggle.text = "Ⅱ" } catch (_: Exception) { } }
+                    else toggle.text = "▶"
                 }
+                player.setOnErrorListener { _, what, extra ->
+                    status.text = "Android decoder error ($what/$extra) — format/codec unsupported"
+                    toggle.text = "▶"
+                    true
+                }
+                player.setDataSource(file.absolutePath)
+                player.setOnBufferingUpdateListener { _, percent -> if (percent < 100 && !player.isPlaying) status.text = "Preparing… $percent%" }
+                player.prepareAsync()
+                status.text = "Preparing POT 7 Player…"
                 playButton = toggle
-                toggle.setOnClickListener { if (player.isPlaying) { player.pause(); toggle.text = "▶" } else { player.play(); toggle.text = "Ⅱ" } }
-                prev.setOnClickListener { player.time = (player.time - 10_000).coerceAtLeast(0) }
-                next.setOnClickListener { val len = player.length; player.time = if (len > 0) (player.time + 10_000).coerceAtMost(len) else player.time + 10_000 }
-                var looping = false
-                repeat.setOnClickListener { looping = !looping; repeat.alpha = if (looping) 1f else .55f; player.setEventListener { ev -> if (ev.type == MediaPlayer.Event.EndReached && looping) player.play() } }
-                progress.isEnabled = true
+                toggle.setOnClickListener {
+                    try {
+                        if (player.isPlaying) { player.pause(); toggle.text = "▶" }
+                        else if (player.duration > 0) { player.start(); toggle.text = "Ⅱ" }
+                    } catch (_: Exception) { status.text = "Player is not ready" }
+                }
+                prev.setOnClickListener { try { if (player.duration > 0) player.seekTo((player.currentPosition - 10_000).coerceAtLeast(0)) } catch (_: Exception) { } }
+                next.setOnClickListener { try { if (player.duration > 0) player.seekTo((player.currentPosition + 10_000).coerceAtMost(player.duration)) } catch (_: Exception) { } }
+                repeat.setOnClickListener { repeatEnabled = !repeatEnabled; repeat.alpha = if (repeatEnabled) 1f else .55f }
                 progress.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                     override fun onStartTrackingTouch(bar: SeekBar?) { userSeeking = true }
-                    override fun onStopTrackingTouch(bar: SeekBar?) { userSeeking = false; val len = player.length; if (len > 0) player.time = len * (bar?.progress ?: 0) / 1000L }
-                    override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) { if (fromUser) { val len = player.length; if (len > 0) status.text = formatTime(len * value / 1000L) + " / " + formatTime(len) } }
+                    override fun onStopTrackingTouch(bar: SeekBar?) {
+                        userSeeking = false
+                        try { if (player.duration > 0) player.seekTo(player.duration * (bar?.progress ?: 0) / 1000) } catch (_: Exception) { }
+                    }
+                    override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
+                        if (fromUser) try { if (player.duration > 0) status.text = formatTime((player.duration * value / 1000).toLong()) + " / " + formatTime(player.duration.toLong()) } catch (_: Exception) { }
+                    }
                 })
-                handler.post(object : Runnable { override fun run() { if (dialog?.isShowing != true) return; val len = player.length; if (len > 0 && !userSeeking) progress.progress = ((player.time * 1000L) / len).toInt().coerceIn(0, 1000); status.text = if (len > 0) formatTime(player.time) + " / " + formatTime(len) else "POT 7 Native Player"; handler.postDelayed(this, 500) } })
+                handler.post(object : Runnable {
+                    override fun run() {
+                        if (dialog !== d || !d.isShowing) return
+                        try {
+                            val duration = player.duration
+                            val position = player.currentPosition
+                            if (duration > 0) {
+                                if (!userSeeking) progress.progress = (position.toLong() * 1000L / duration).toInt().coerceIn(0, 1000)
+                                status.text = formatTime(position.toLong()) + " / " + formatTime(duration.toLong())
+                            }
+                        } catch (_: Exception) { }
+                        handler.postDelayed(this, 500)
+                    }
+                })
                 if (isAudio) {
                     val audioTitle = TextView(context).apply { text = displayName; textSize = 20f; gravity = Gravity.CENTER; setTextColor(Color.WHITE); setPadding(dp(24), 0, dp(24), 0) }
                     stage.addView(audioTitle, FrameLayout.LayoutParams(-1, -1).apply { topMargin = dp(54); bottomMargin = dp(112) })
                 }
-            } catch (e: Exception) { status.text = "Native playback failed: ${e.message ?: "unknown error"}" }
+            } catch (e: Exception) { status.text = "POT 7 playback failed: ${e.message ?: "unsupported media"}" }
         } else if (isImage) {
             val image = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER; adjustViewBounds = true }
             imageView = image
@@ -293,10 +314,10 @@ class Pot7NativeMediaDialog(private val context: Context) {
 
     private fun releaseMedia() {
         handler.removeCallbacksAndMessages(null)
-        try { mediaPlayer?.stop(); mediaPlayer?.detachViews(); mediaPlayer?.release() } catch (_: Exception) { }
+        try { mediaPlayer?.setOnPreparedListener(null); mediaPlayer?.setOnCompletionListener(null); mediaPlayer?.setOnErrorListener(null); mediaPlayer?.stop() } catch (_: Exception) { }
+        try { mediaPlayer?.reset(); mediaPlayer?.release() } catch (_: Exception) { }
         mediaPlayer = null
-        try { libVlc?.release() } catch (_: Exception) { }
-        libVlc = null
+        videoSurface = null
         try { pdfRenderer?.close() } catch (_: Exception) { }
         pdfRenderer = null
         try { pdfDescriptor?.close() } catch (_: Exception) { }

@@ -1551,11 +1551,11 @@ async function openDeviceAsset(item){
   const mediaExt=new Set(('mp4 m4v mkv webm mov avi flv ts mts m2ts 3gp 3g2 mpg mpeg mpe vob wmv asf ogv ogm divx rm rmvb mpv mp2v h264 h265 hevc 264 265 av1 mp3 m4a m4b m4p aac ac3 eac3 dts flac wav wma ape opus oga ogg amr mid midi aiff aif au tta wv').split(' '));
   const isMedia=(String(mime).startsWith('video/')||String(mime).startsWith('audio/')||mediaExt.has(ext));
   // Use the dedicated POT 7 native media engine for every detected audio/video file.
-  // This avoids WebView codec limits and lets VLC/FFmpeg identify formats by content/extension.
+  // Native Android playback is handled by the POT 7 platform media player.
   if(isMedia){
    if(typeof n.openNativeMedia!=='function')throw Error('Native POT 7 media engine bridge missing. Add Pot7DeviceScanBridge.openNativeMedia to MainActivity and rebuild APK.');
    const status=n.openNativeMedia(item.path,mime,item.name);
-   if(status!=='ok'&&status!=='queued')throw Error(status||'Native player could not open this file');
+   if(status!=='ok')throw Error(status||'Native player could not open this file');
    return;
   }
   // Non-media files keep using the shared POT 7 viewer / Android URI access path.
