@@ -1,1 +1,0 @@
-MYPOT PLAYER Android App
