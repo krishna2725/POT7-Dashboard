@@ -57,6 +57,7 @@ jobs:
               exit 1
             fi
           done
+
           KEYSTORE_PATH="$RUNNER_TEMP/mypot-player-release.jks"
           printf '%s' "$MYPOT_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
           test -s "$KEYSTORE_PATH"
@@ -64,42 +65,62 @@ jobs:
           echo "MYPOT_KEYSTORE_PASSWORD=$MYPOT_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
           echo "MYPOT_KEY_ALIAS=$MYPOT_KEY_ALIAS" >> "$GITHUB_ENV"
           echo "MYPOT_KEY_PASSWORD=$MYPOT_KEY_PASSWORD" >> "$GITHUB_ENV"
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          path = Path('mypot-player-android/app/build.gradle.kts')
-          source = path.read_text()
-          if 'signingConfigs {' in source or 'mypotStable' in source:
-              raise SystemExit('Gradle already has signing config; refusing duplicate patch.')
-          source, count = re.subn(r'versionCode\s*=\s*\d+', 'versionCode = providers.gradleProperty("VERSION_CODE").orElse("1001").get().toInt()', source, count=1)
-          if count != 1:
-              raise SystemExit('Could not safely locate versionCode.')
-          source, count = re.subn(r'versionName\s*=\s*"[^"]*"', 'versionName = providers.gradleProperty("VERSION_NAME").orElse("1.0").get()', source, count=1)
-          if count != 1:
-              raise SystemExit('Could not safely locate versionName.')
-          signing = '''
+
+          cat > mypot-player-android/app/build.gradle.kts <<'GRADLE'
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
+
+          android {
+              namespace = "com.mypot.player"
+              compileSdk = 35
+
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+
+              defaultConfig {
+                  applicationId = "com.mypot.player"
+                  minSdk = 23
+                  targetSdk = 35
+                  versionCode = providers.gradleProperty("VERSION_CODE").orElse("1001").get().toInt()
+                  versionName = providers.gradleProperty("VERSION_NAME").orElse("1.0").get()
+              }
+
               signingConfigs {
                   create("mypotStable") {
-                      storeFile = file(System.getenv("MYPOT_KEYSTORE_PATH") ?: throw GradleException("MYPOT_KEYSTORE_PATH is not set"))
-                      storePassword = System.getenv("MYPOT_KEYSTORE_PASSWORD") ?: throw GradleException("MYPOT_KEYSTORE_PASSWORD is not set")
-                      keyAlias = System.getenv("MYPOT_KEY_ALIAS") ?: throw GradleException("MYPOT_KEY_ALIAS is not set")
-                      keyPassword = System.getenv("MYPOT_KEY_PASSWORD") ?: throw GradleException("MYPOT_KEY_PASSWORD is not set")
+                      storeFile = file(System.getenv("MYPOT_KEYSTORE_PATH")
+                          ?: throw GradleException("MYPOT_KEYSTORE_PATH is not set"))
+                      storePassword = System.getenv("MYPOT_KEYSTORE_PASSWORD")
+                          ?: throw GradleException("MYPOT_KEYSTORE_PASSWORD is not set")
+                      keyAlias = System.getenv("MYPOT_KEY_ALIAS")
+                          ?: throw GradleException("MYPOT_KEY_ALIAS is not set")
+                      keyPassword = System.getenv("MYPOT_KEY_PASSWORD")
+                          ?: throw GradleException("MYPOT_KEY_PASSWORD is not set")
                   }
               }
+
               buildTypes {
-                  getByName("debug") { signingConfig = signingConfigs.getByName("mypotStable") }
+                  getByName("debug") {
+                      signingConfig = signingConfigs.getByName("mypotStable")
+                  }
                   getByName("release") {
                       signingConfig = signingConfigs.getByName("mypotStable")
                       isMinifyEnabled = false
                   }
               }
-          '''
-          marker = '\ndependencies {'
-          if marker not in source:
-              raise SystemExit('Could not locate dependencies block.')
-          path.write_text(source.replace(marker, '\n' + signing + marker, 1))
-          print('Stable signing and auto versioning added.')
-          PY
+          }
+
+          dependencies {
+              implementation("androidx.core:core:1.15.0")
+          }
+          GRADLE
 
       - name: Set Up JDK 17
         uses: actions/setup-java@v4
@@ -126,16 +147,18 @@ jobs:
         run: |
           set -euo pipefail
           VERSION_CODE=$((1000 + RUN_NUMBER))
-          gradle --no-daemon clean assembleDebug -PVERSION_CODE="$VERSION_CODE" -PVERSION_NAME="1.0.${RUN_NUMBER}"
+          gradle --no-daemon clean assembleDebug \
+            -PVERSION_CODE="$VERSION_CODE" \
+            -PVERSION_NAME="1.0.${RUN_NUMBER}"
 
-      - name: Verify APK
+      - name: Verify APK Signature
         shell: bash
         run: |
           set -euo pipefail
           APK='mypot-player-android/app/build/outputs/apk/debug/app-debug.apk'
           test -s "$APK" || { echo "::error::APK was not created."; exit 1; }
           ls -lh "$APK"
-          apksigner verify --print-certs "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK"
 
       - name: Upload Signed MYPOT APK
         uses: actions/upload-artifact@v4
