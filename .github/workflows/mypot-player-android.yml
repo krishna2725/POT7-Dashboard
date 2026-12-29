@@ -31,27 +31,32 @@ jobs:
           test -s mypot-player-android/app/build.gradle.kts
           test -s mypot-player-android/app/src/main/java/com/mypot/player/MainActivity.kt
 
-      - name: Fix Java and Kotlin JVM Targets
+      - name: Configure Java and Kotlin JVM 17
         run: |
           python3 - <<'PY'
           from pathlib import Path
+
           p = Path("mypot-player-android/app/build.gradle.kts")
           s = p.read_text()
-          marker = "}\n\ndependencies {"
-          addition = '''    compileOptions {
-              sourceCompatibility = JavaVersion.VERSION_17
-              targetCompatibility = JavaVersion.VERSION_17
-          }
 
-          kotlinOptions {
-              jvmTarget = "17"
-          }
-          }
+          if "compileOptions" not in s:
+              marker = "\n}\n\ndependencies {"
+              addition = """
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
 
-          dependencies {'''
-          if marker not in s:
-              raise SystemExit("Could not locate Android block in app build.gradle.kts")
-          s = s.replace(marker, addition, 1)
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          """
+
+              if marker not in s:
+                  raise SystemExit("Android block not found in build.gradle.kts")
+
+              s = s.replace(marker, "\n" + addition + "\n}\n\ndependencies {", 1)
+
           p.write_text(s)
           PY
 
@@ -68,6 +73,10 @@ jobs:
 
       - name: Set Up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: 12266719
+          accept-android-sdk-licenses: true
+          packages: platform-tools
 
       - name: Build MYPOT Player Debug APK
         working-directory: mypot-player-android
