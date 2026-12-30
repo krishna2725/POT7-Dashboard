@@ -7,12 +7,9 @@ on:
       - main
       - master
     paths:
+      - "POT7-Dashboard-Player-Integration-Merged-v2.zip"
       - "index.html"
-      - "MainActivity.kt"
-      - "Pot7NativeMediaDialog.kt"
       - "embedded_player.html"
-      - "AndroidManifest.xml"
-      - "pot7-source-parts/**"
       - ".github/workflows/pot7-android-apk.yml"
 
 permissions:
@@ -26,84 +23,56 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Rebuild Android Source ZIP from uploaded text parts
-        run: |
-          set -euo pipefail
-          test -d pot7-source-parts
-          expected_parts=13
-          actual_parts=$(find pot7-source-parts -maxdepth 1 -type f -name 'part-*.txt' | wc -l)
-          test "$actual_parts" -eq "$expected_parts"
-          for n in $(seq -w 1 13); do test -s "pot7-source-parts/part-$n.txt"; done
-          cat $(for n in $(seq -w 1 13); do printf '%s ' "pot7-source-parts/part-$n.txt"; done) | base64 --decode > pot7-android-source-MYPOT-corrected.zip
-          test -s pot7-android-source-MYPOT-corrected.zip
-          unzip -tq pot7-android-source-MYPOT-corrected.zip
-
-      - name: Preserve Latest Repository HTML
-        run: |
-          set -euo pipefail
-          test -s index.html
-          cp index.html "$RUNNER_TEMP/POT7-latest-index.html"
-
-      - name: Extract Android Source
-        run: |
-          set -euo pipefail
-          unzip -o pot7-android-source-MYPOT-corrected.zip -d .
-
-      # Keep the Android project extracted from pot7-source-parts as the
-      # authoritative POT 7 Dashboard native source. Root-level Android files
-      # belong to the separate MYPOT Player app and must not overwrite it.
-      - name: Verify POT 7 Android Source
+      - name: Validate and Extract POT 7 Integration ZIP
         shell: bash
         run: |
           set -euo pipefail
-          APP="android-app/app/src/main"
-          MAIN="$APP/java/com/pot7/dashboard/MainActivity.kt"
-          MANIFEST="$APP/AndroidManifest.xml"
-          ASSET_DIR="$APP/assets/POT7-Dashboard"
-          test -s "$MAIN"
-          test -s "$MANIFEST"
-          test -s "$APP/assets/POT7-Dashboard/index.html"
-          echo "POT 7 Dashboard Android source found; embedded player is bundled in the next step."
-          echo "Native source from the extracted POT 7 Android project will be compiled as-is."
+          ZIP_FILE="POT7-Dashboard-Player-Integration-Merged-v2.zip"
+          test -s "$ZIP_FILE"
+          unzip -tq "$ZIP_FILE"
+          rm -rf "$RUNNER_TEMP/pot7-integration"
+          mkdir -p "$RUNNER_TEMP/pot7-integration"
+          unzip -oq "$ZIP_FILE" -d "$RUNNER_TEMP/pot7-integration"
+          SRC="$RUNNER_TEMP/pot7-integration"
+          test -s "$SRC/index.html"
+          test -s "$SRC/android-app/app/src/main/AndroidManifest.xml"
+          test -s "$SRC/android-app/app/src/main/java/com/pot7/dashboard/MainActivity.kt"
+          test -s "$SRC/android-app/app/src/main/assets/POT7-Dashboard/index.html"
+          test -s "$SRC/android-app/app/build.gradle.kts"
+          rm -rf android-app
+          cp -a "$SRC/android-app" ./android-app
+          cp "$SRC/index.html" ./index.html
+          echo "Integration ZIP extracted and POT 7 Dashboard Android project installed."
 
-      - name: Apply Latest Repository HTML
-        run: |
-          set -euo pipefail
-          test -s "$RUNNER_TEMP/POT7-latest-index.html"
-          cp "$RUNNER_TEMP/POT7-latest-index.html" index.html
-
-      - name: Bundle Latest POT 7 HTML
+      - name: Bundle Latest POT 7 HTML and Embedded Player
         shell: bash
         run: |
           set -euo pipefail
           ASSET_DIR="android-app/app/src/main/assets/POT7-Dashboard"
           mkdir -p "$ASSET_DIR"
           test -s index.html
-          cp index.html "$ASSET_DIR/index.html"
-          for file in V1.html V2.html V3.html V4.html V5.html V6.html V7.html; do
-            if [ -s "$file" ]; then cp "$file" "$ASSET_DIR/$file"; fi
-          done
-          # Bundle the shared embedded POT 7 player for HTML/IndexedDB assets.
           test -s embedded_player.html
+          cp index.html "$ASSET_DIR/index.html"
           cp embedded_player.html "$ASSET_DIR/embedded_player.html"
           cmp -s index.html "$ASSET_DIR/index.html"
           cmp -s embedded_player.html "$ASSET_DIR/embedded_player.html"
+          echo "Dashboard HTML and embedded player assets bundled."
 
-      - name: Verify POT 7 Native Source and Player Assets
+      - name: Verify POT 7 Dashboard Identity and Player Integration
         shell: bash
         run: |
           set -euo pipefail
           APP="android-app/app/src/main"
-          ASSET_DIR="$APP/assets/POT7-Dashboard"
           MAIN="$APP/java/com/pot7/dashboard/MainActivity.kt"
           MANIFEST="$APP/AndroidManifest.xml"
           test -s "$MAIN"
           test -s "$MANIFEST"
-          test -s "$ASSET_DIR/index.html"
-          test -s "$ASSET_DIR/embedded_player.html"
-          test -d "$APP/res"
-          echo "POT 7 Dashboard native source and player assets are present."
-          echo "Kotlin and Android manifest correctness will be validated by the Gradle build."
+          test -s "$APP/assets/POT7-Dashboard/index.html"
+          test -s "$APP/assets/POT7-Dashboard/embedded_player.html"
+          test -s "$APP/assets/POT7-Dashboard/MYPOT PLAYER.html"
+          grep -q 'com.pot7.dashboard' "$MAIN"
+          grep -q 'com.pot7.dashboard' "$MANIFEST"
+          echo "POT 7 Dashboard project verified; standalone MYPOT app files were not used as the app entry point."
 
       - name: Set Up JDK 17
         uses: actions/setup-java@v4
