@@ -49,25 +49,23 @@ jobs:
           set -euo pipefail
           unzip -o pot7-android-source-MYPOT-corrected.zip -d .
 
-      # IMPORTANT: these root-level files are the explicitly uploaded native source.
-      # The encoded source-parts archive can otherwise restore an older MainActivity
-      # and silently omit the Device Scan bridge from the APK.
-      - name: Apply Latest Native Android Source
+      # Keep the Android project extracted from pot7-source-parts as the
+      # authoritative POT 7 Dashboard native source. Root-level Android files
+      # belong to the separate MYPOT Player app and must not overwrite it.
+      - name: Verify POT 7 Android Source
+        shell: bash
         run: |
           set -euo pipefail
-          test -s MainActivity.kt
-          test -s AndroidManifest.xml
-          mkdir -p android-app/app/src/main/java/com/pot7/dashboard
-          mkdir -p android-app/app/src/main
-          cp MainActivity.kt android-app/app/src/main/java/com/pot7/dashboard/MainActivity.kt
-          test -s Pot7NativeMediaDialog.kt
-          cp Pot7NativeMediaDialog.kt android-app/app/src/main/java/com/pot7/dashboard/Pot7NativeMediaDialog.kt
-          cp AndroidManifest.xml android-app/app/src/main/AndroidManifest.xml
-          mkdir -p android-app/app/src/main/res/xml
-          test -s pot7_file_paths.xml
-          cp pot7_file_paths.xml android-app/app/src/main/res/xml/pot7_file_paths.xml
-          APP_GRADLE="android-app/app/build.gradle.kts"
-          grep -q 'androidx.core:core' "$APP_GRADLE" || sed -i '/dependencies {/a\    implementation("androidx.core:core:1.15.0")' "$APP_GRADLE"
+          APP="android-app/app/src/main"
+          MAIN="$APP/java/com/pot7/dashboard/MainActivity.kt"
+          MANIFEST="$APP/AndroidManifest.xml"
+          ASSET_DIR="$APP/assets/POT7-Dashboard"
+          test -s "$MAIN"
+          test -s "$MANIFEST"
+          test -s "$APP/assets/POT7-Dashboard/index.html"
+          test -s "$APP/assets/POT7-Dashboard/embedded_player.html"
+          echo "POT 7 Dashboard Android source and player assets found."
+          echo "Native source from the extracted POT 7 Android project will be compiled as-is."
 
       - name: Apply Latest Repository HTML
         run: |
