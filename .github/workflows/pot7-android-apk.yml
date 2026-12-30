@@ -107,7 +107,7 @@ jobs:
 
           required = [
               b"function pdbOpenFile",
-              b"getDeviceImageDataUrl",
+              b"getDeviceImageWebUrl",
               b"POT7PlayerDeviceBridge",
           ]
           for token in required:
