@@ -63,8 +63,7 @@ jobs:
           test -s "$MAIN"
           test -s "$MANIFEST"
           test -s "$APP/assets/POT7-Dashboard/index.html"
-          test -s "$APP/assets/POT7-Dashboard/embedded_player.html"
-          echo "POT 7 Dashboard Android source and player assets found."
+          echo "POT 7 Dashboard Android source found; embedded player is bundled in the next step."
           echo "Native source from the extracted POT 7 Android project will be compiled as-is."
 
       - name: Apply Latest Repository HTML
