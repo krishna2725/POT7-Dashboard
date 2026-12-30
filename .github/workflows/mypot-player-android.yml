@@ -5,7 +5,7 @@ on:
   push:
     branches: [main, master]
     paths:
-      - 'MYPOT-PLAYER-Standalone-InApp-Native-Gestures.zip'
+      - 'MyPOTPlayer.zip'
       - '.github/workflows/mypot-player-android.yml'
 
 permissions:
@@ -23,7 +23,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ZIP='MYPOT-PLAYER-Standalone-InApp-Native-Gestures.zip'
+          ZIP='MyPOTPlayer.zip'
           test -f "$ZIP" || { echo "::error::Missing $ZIP in repository root."; exit 1; }
           unzip -t "$ZIP"
 
@@ -33,7 +33,7 @@ jobs:
           set -euo pipefail
           rm -rf .mypot-extract mypot-player-android
           mkdir -p .mypot-extract
-          unzip -q 'MYPOT-PLAYER-Standalone-InApp-Native-Gestures.zip' -d .mypot-extract
+          unzip -q 'MyPOTPlayer.zip' -d .mypot-extract
           PROJECT_FILE="$(find .mypot-extract -type f -path '*/app/build.gradle.kts' -print -quit)"
           test -n "$PROJECT_FILE" || { echo "::error::Could not find app/build.gradle.kts inside ZIP."; exit 1; }
           PROJECT_DIR="$(dirname "$(dirname "$PROJECT_FILE")")"
