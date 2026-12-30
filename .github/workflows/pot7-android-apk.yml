@@ -8,6 +8,7 @@ on:
       - master
     paths:
       - "MYPOT.zip"
+      - "MyPOT.zip"
       - ".github/workflows/pot7-android-apk.yml"
 
 permissions:
@@ -27,8 +28,20 @@ jobs:
         run: |
           set -euo pipefail
 
-          ZIP_FILE="MYPOT.zip"
-          test -s "$ZIP_FILE"
+          # GitHub runners use a case-sensitive filesystem. Accept either
+          # spelling, preferring the canonical MYPOT.zip filename.
+          if [ -s "MYPOT.zip" ]; then
+            ZIP_FILE="MYPOT.zip"
+          elif [ -s "MyPOT.zip" ]; then
+            ZIP_FILE="MyPOT.zip"
+          else
+            echo "::error::Neither MYPOT.zip nor MyPOT.zip exists in the repository root."
+            echo "Repository root contents:"
+            ls -la
+            exit 1
+          fi
+
+          echo "Using integration archive: $ZIP_FILE"
           unzip -tq "$ZIP_FILE"
 
           SRC="$RUNNER_TEMP/pot7-integration"
@@ -36,14 +49,27 @@ jobs:
           mkdir -p "$SRC"
           unzip -oq "$ZIP_FILE" -d "$SRC"
 
-          test -s "$SRC/index.html"
-          test -s "$SRC/android-app/app/build.gradle.kts"
-          test -s "$SRC/android-app/app/src/main/AndroidManifest.xml"
-          test -s "$SRC/android-app/app/src/main/assets/POT7-Dashboard/index.html"
-          test -s "$SRC/android-app/app/src/main/assets/POT7-Dashboard/MYPOT PLAYER.html"
+          REQUIRED_FILES=(
+            "index.html"
+            "android-app/app/build.gradle.kts"
+            "android-app/app/src/main/AndroidManifest.xml"
+            "android-app/app/src/main/assets/POT7-Dashboard/index.html"
+            "android-app/app/src/main/assets/POT7-Dashboard/MYPOT PLAYER.html"
+            "android-app/app/src/main/java/com/pot7/dashboard/MainActivity.kt"
+            "android-app/app/src/main/java/com/pot7/dashboard/Pot7PlayerDeviceBridge.kt"
+          )
 
-          MAIN="$(find "$SRC/android-app/app/src/main" -type f -name 'MainActivity.kt' -print -quit)"
-          test -n "$MAIN"
+          for FILE in "${REQUIRED_FILES[@]}"; do
+            if [ ! -s "$SRC/$FILE" ]; then
+              echo "::error::Required file missing or empty inside $ZIP_FILE: $FILE"
+              echo "Archive file list:"
+              unzip -l "$ZIP_FILE"
+              exit 1
+            fi
+            echo "PASS: $FILE"
+          done
+
+          MAIN="$SRC/android-app/app/src/main/java/com/pot7/dashboard/MainActivity.kt"
           test -s "$MAIN"
 
           rm -rf android-app
