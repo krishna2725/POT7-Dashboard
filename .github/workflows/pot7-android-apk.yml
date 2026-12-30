@@ -7,7 +7,7 @@ on:
       - main
       - master
     paths:
-      - "POT7-Dashboard-Player-Integration-Merged-v2.zip"
+      - "MYPOT.zip"
       - ".github/workflows/pot7-android-apk.yml"
 
 permissions:
@@ -27,7 +27,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          ZIP_FILE="POT7-Dashboard-Player-Integration-Merged-v2.zip"
+          ZIP_FILE="MYPOT.zip"
           test -s "$ZIP_FILE"
           unzip -tq "$ZIP_FILE"
 
