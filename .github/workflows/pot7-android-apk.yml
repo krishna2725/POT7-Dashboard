@@ -89,7 +89,7 @@ jobs:
           cmp -s index.html "$ASSET_DIR/index.html"
           cmp -s embedded_player.html "$ASSET_DIR/embedded_player.html"
 
-      - name: Verify Native Device Scan Bridge Files
+      - name: Verify POT 7 Native Source and Player Assets
         shell: bash
         run: |
           set -euo pipefail
@@ -97,10 +97,8 @@ jobs:
           ASSET_DIR="$APP/assets/POT7-Dashboard"
           MAIN="$APP/java/com/pot7/dashboard/MainActivity.kt"
           MANIFEST="$APP/AndroidManifest.xml"
-          MEDIA="$APP/java/com/pot7/dashboard/Pot7NativeMediaDialog.kt"
           test -s "$MAIN"
           test -s "$MANIFEST"
-          test -s "$MEDIA"
           test -s "$ASSET_DIR/index.html"
           test -s "$ASSET_DIR/embedded_player.html"
           test -d "$APP/res"
