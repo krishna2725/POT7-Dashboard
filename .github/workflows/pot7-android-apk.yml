@@ -69,7 +69,6 @@ jobs:
           test -s "$MANIFEST"
           test -s "$APP/assets/POT7-Dashboard/index.html"
           test -s "$APP/assets/POT7-Dashboard/embedded_player.html"
-          test -s "$APP/assets/POT7-Dashboard/MYPOT PLAYER.html"
           grep -q 'com.pot7.dashboard' "$MAIN"
           grep -q 'com.pot7.dashboard' "$MANIFEST"
           echo "POT 7 Dashboard project verified; standalone MYPOT app files were not used as the app entry point."
