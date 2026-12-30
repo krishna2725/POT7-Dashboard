@@ -76,20 +76,18 @@ jobs:
           cmp -s index.html "$ASSET_DIR/index.html"
           cmp -s embedded_player.html "$ASSET_DIR/embedded_player.html"
 
-          echo "Dashboard HTML and embedded player assets bundled."
+          echo "Dashboard HTML and embedded player bundled."
 
-      - name: Verify POT 7 Dashboard Identity and Player Integration
+      - name: Verify POT 7 Dashboard Project
         shell: bash
         run: |
           set -euo pipefail
 
           APP="android-app/app"
           MAIN_DIR="$APP/src/main/java"
-          MANIFEST="$APP/src/main/AndroidManifest.xml"
-          GRADLE="$APP/build.gradle.kts"
 
-          test -s "$MANIFEST"
-          test -s "$GRADLE"
+          test -s "$APP/src/main/AndroidManifest.xml"
+          test -s "$APP/build.gradle.kts"
           test -s "$APP/src/main/assets/POT7-Dashboard/index.html"
           test -s "$APP/src/main/assets/POT7-Dashboard/embedded_player.html"
 
@@ -98,11 +96,11 @@ jobs:
           test -n "$MAIN"
           test -s "$MAIN"
 
-          echo "MainActivity found: $MAIN"
-          echo "POT 7 Dashboard project files verified."
+          echo "MainActivity: $MAIN"
+          echo "POT 7 Dashboard project verified."
 
       - name: Set Up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -114,18 +112,40 @@ jobs:
 
       - name: Set Up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          accept-android-sdk-licenses: true
 
-      - name: Install Android Build Tools
+      - name: Install Required Android SDK Packages
         shell: bash
         run: |
           set -euo pipefail
 
-          sdkmanager --install "build-tools;35.0.0"
           yes | sdkmanager --licenses >/dev/null || true
 
-      - name: Build Release APK
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
+
+          test -d "$ANDROID_HOME/platforms/android-35"
+          test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
+
+          echo "Required Android SDK packages installed."
+
+      - name: Build POT 7 Release APK
         working-directory: android-app
-        run: gradle --no-daemon assembleRelease
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          gradle --no-daemon :app:assembleRelease
+
+          APK="app/build/outputs/apk/release/app-release-unsigned.apk"
+          test -s "$APK"
+
+          echo "Release APK built successfully."
+          ls -lh "$APK"
 
       - name: Sign APK with Permanent Keystore
         env:
@@ -135,7 +155,8 @@ jobs:
         run: |
           set -euo pipefail
 
-          if [ -z "${POT7_KEYSTORE_BASE64:-}" ] || [ -z "${POT7_KEYSTORE_PASSWORD:-}" ]; then
+          if [ -z "${POT7_KEYSTORE_BASE64:-}" ] || \
+             [ -z "${POT7_KEYSTORE_PASSWORD:-}" ]; then
             echo "Required signing secrets are missing."
             exit 1
           fi
@@ -152,7 +173,8 @@ jobs:
 
           BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
 
-          "$BUILD_TOOLS/zipalign" -f -p 4 "$UNSIGNED_APK" "$ALIGNED_APK"
+          "$BUILD_TOOLS/zipalign" -f -p 4 \
+            "$UNSIGNED_APK" "$ALIGNED_APK"
 
           "$BUILD_TOOLS/apksigner" sign \
             --ks "$KEYSTORE" \
